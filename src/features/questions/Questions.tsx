@@ -56,16 +56,20 @@ function QuestionBody({ question, onOpen }: { question: Question; onOpen?: () =>
 }
 export function StockQuestion({
   stockId,
+  refresh,
   onQuestion,
+  onArticleRetry,
 }: {
   stockId: string;
+  refresh: number;
   onQuestion?: (id: string) => void;
+  onArticleRetry: () => void;
 }) {
   useLanguage();
   const [questions, setQuestions] = useState<Question[]>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [refresh, setRefresh] = useState(0);
+  const [questionRetry, setQuestionRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     const load = async () => {
@@ -89,7 +93,7 @@ export function StockQuestion({
       controller.abort();
       stop();
     };
-  }, [stockId, refresh]);
+  }, [stockId, refresh, questionRetry]);
   return (
     <div className="stock-question-list">
       {questions?.length
@@ -112,10 +116,12 @@ export function StockQuestion({
                     setBusy(true);
                     setError('');
                     try {
+                      const articleFailed = question.article_status === 'failed';
                       await send(
-                        `/api/v1/stocks/${stockId}/${question.article_status === 'failed' ? 'retry' : 'question/retry'}`,
+                        `/api/v1/stocks/${stockId}/${articleFailed ? 'retry' : 'question/retry'}`,
                       );
-                      setRefresh((value) => value + 1);
+                      if (articleFailed) onArticleRetry();
+                      else setQuestionRetry((value) => value + 1);
                     } catch (e) {
                       setError(applicationError((e as Error).message));
                     } finally {

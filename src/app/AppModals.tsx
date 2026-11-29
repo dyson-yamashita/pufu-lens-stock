@@ -102,6 +102,7 @@ export function AppModals({
           <SaveForm
             projects={projects}
             projectId={listProjectId}
+            onPartialSave={reload}
             onDone={(duplicate, youtube, stock) =>
               completed(
                 youtube

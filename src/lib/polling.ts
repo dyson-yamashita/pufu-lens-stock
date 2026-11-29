@@ -1,9 +1,8 @@
 const pendingInterval = 5000;
-const idleInterval = 15_000;
 
 export function pollWhileVisible(load: () => Promise<boolean | undefined>) {
   let timer: number | undefined;
-  let pending = false;
+  let pending: boolean | undefined;
   let inFlight = false;
   let stopped = false;
 
@@ -15,11 +14,15 @@ export function pollWhileVisible(load: () => Promise<boolean | undefined>) {
     if (stopped || inFlight) return;
     window.clearTimeout(timer);
     inFlight = true;
+    let retryInitial = false;
     try {
-      pending = (await load()) ?? pending;
+      const result = await load();
+      retryInitial = pending === undefined && result === undefined;
+      pending = result ?? pending ?? false;
     } finally {
       inFlight = false;
-      if (!stopped) timer = window.setTimeout(refresh, pending ? pendingInterval : idleInterval);
+      if (!stopped && (pending || retryInitial))
+        timer = window.setTimeout(refresh, pendingInterval);
     }
   }
 

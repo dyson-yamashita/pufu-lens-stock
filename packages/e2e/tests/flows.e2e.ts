@@ -38,9 +38,11 @@ test('STOCK-001 テキストを保存して再読込しても本文と保存先�
     );
   await screen.getByRole('button', 'ストックする').click();
   await expect(screen.getByText('ストックは保存済みです。', { exact: true })).toBeVisible();
+  await expect(
+    browser.locator('.article-card').filter({ hasText: 'E2Eで保存した本文' }),
+  ).toHaveCount(1);
   await screen.getByRole('button', '未保存の画像を再試行').click();
   await expect(screen.getByRole('heading', 'E2Eで保存した本文')).toBeVisible();
-  await app.open(`/#project/${fixture.projectId}`);
   const previews = browser.locator('.article-image-previews img');
   const previewPosition = browser.locator('.article-image-previews .stock-image-position');
   await expect(screen.getByRole('group', '画像', { exact: true })).toHaveCount(1);
@@ -295,11 +297,13 @@ test('STOCK-001 テキストを保存して再読込しても本文と保存先�
     text: verbatimText,
     skip_summary: true,
   });
-  await app.open(`/#project/${fixture.projectId}`);
+  await browser.reload();
+  const verbatimHeading = screen.getByRole('heading', 'E2E要約しない本文', { exact: true });
+  await expect(verbatimHeading).toBeVisible();
   await expect(
     browser.locator('.article-card').filter({ hasText: 'E2E要約しない本文' }).getByRole('img'),
   ).toHaveCount(0);
-  await screen.getByRole('heading', 'E2E要約しない本文', { exact: true }).click();
+  await verbatimHeading.click();
   await expect(browser.locator('.verbatim-content')).toHaveText(verbatimText);
   await expect(browser.locator('.verbatim-content a')).toHaveAttribute(
     'href',

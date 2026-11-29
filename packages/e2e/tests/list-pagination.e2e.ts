@@ -29,8 +29,9 @@ test('LIST-001 ストックと問いのスマホ表示件数とページ切替�
   const mobile = await browser.evaluate(() => window.matchMedia('(max-width: 760px)').matches);
   const pageSize = mobile ? 6 : 24;
   const pages = Math.ceil(25 / pageSize);
+  await browser.reload();
   for (const view of ['stocks', 'questions']) {
-    await app.open(view === 'stocks' ? '/#' : '/#questions');
+    if (view === 'questions') await app.open('/#questions');
     await browser.locator('#project-scope').selectOption({ value: fixture.projectId });
     const cards = browser.locator(view === 'stocks' ? '.article-card' : '.question-card');
     const titles = browser.locator(view === 'stocks' ? '.article-open' : '.question-open');
