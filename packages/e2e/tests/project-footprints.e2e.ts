@@ -345,10 +345,13 @@ test('FOOTPRINT-001 保存した間隔で足あとを作り、プロジェクト
     summary: '詳細なしのタイムライン表示',
   });
   await points.first().click();
-  await expect(
-    screen.getByText('再分析すると、公開されている記録から作った分析を公開ページにも表示します。'),
-  ).toBeVisible();
+  const sharePrompt = screen.getByText(
+    '再分析すると、公開されている記録から作った分析を公開ページにも表示します。',
+  );
+  await expect(sharePrompt).toBeVisible();
   await screen.getByRole('button', 'この期間を再分析', { exact: true }).click();
+  // Wait for the new request to start before checking a status the private result can also show.
+  await expect(sharePrompt).toBeHidden();
   await expect(screen.getByText('再分析の結果を保存しました。', { exact: true })).toBeVisible();
   const owner = (await fixture.request(firstPath)) as unknown as OwnedFootprintDetail;
   expect(owner.shared).toMatchObject({
