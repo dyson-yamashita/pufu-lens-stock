@@ -133,7 +133,7 @@ async function openStock() {
   await act(async () => window.dispatchEvent(new window.Event('hashchange')));
 }
 
-it('処理中は5秒で再確認し、完了後は30秒または画面復帰で更新する', async () => {
+it('処理中は5秒で再確認し、完了後は15秒または画面復帰で更新する', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   let visibility = 'visible';
   Object.defineProperty(document, 'visibilityState', { get: () => visibility });
@@ -146,13 +146,13 @@ it('処理中は5秒で再確認し、完了後は30秒または画面復帰で�
   stock = { ...stock, status: 'ready' };
   await act(async () => vi.advanceTimersByTimeAsync(5000));
   expect(stockRequests()).toBe(2);
-  await act(async () => vi.advanceTimersByTimeAsync(29_999));
+  await act(async () => vi.advanceTimersByTimeAsync(14_999));
   expect(stockRequests()).toBe(2);
   await act(async () => vi.advanceTimersByTimeAsync(1));
   expect(stockRequests()).toBe(3);
 
   visibility = 'hidden';
-  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
   expect(stockRequests()).toBe(3);
   visibility = 'visible';
   await act(async () => document.dispatchEvent(new window.Event('visibilitychange')));

@@ -1,5 +1,5 @@
 const pendingInterval = 5000;
-const idleInterval = 30_000;
+const idleInterval = 15_000;
 
 export function pollWhileVisible(load: () => Promise<boolean | undefined>) {
   let timer: number | undefined;
