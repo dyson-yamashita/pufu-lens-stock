@@ -58,9 +58,15 @@ export function registerQuestionDetailsRoutes(app: Hono<AppEnv>) {
     )
       .bind(reflectionId ?? question.id, principal.user.id, question.project_id)
       .all<PufuSummary>();
-    c.executionCtx.waitUntil(
-      observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
-    );
+    if (
+      [question, ...pufus.results].some(
+        ({ status }) => status === 'queued' || status === 'generating',
+      )
+    ) {
+      c.executionCtx.waitUntil(
+        observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
+      );
+    }
     return c.json({ question, pufus: pufus.results });
   });
 

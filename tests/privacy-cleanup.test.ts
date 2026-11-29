@@ -60,7 +60,7 @@ it('移行中に終了した旧プ譜のAI結果もDBへ書き戻さない', asy
 });
 
 it.each(['user_memory', 'pufu'])(
-  '%sのWorkflow状態の削除が失敗したら要求を残し、次の保守で削除を完了する',
+  '%sのWorkflow状態は正時に削除し、失敗したら次の正時に再試行する',
   async (kind) => {
     await app.env.DB.prepare("INSERT INTO privacy_cleanup_jobs(id,kind) VALUES ('old-job',?)")
       .bind(kind)
@@ -75,10 +75,14 @@ it.each(['user_memory', 'pufu'])(
       create: app.env.MEMORY_WORKFLOW.create,
     } as unknown as typeof app.env.MEMORY_WORKFLOW;
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    await scheduledMaintenance(app.env);
+    await scheduledMaintenance(app.env, Date.parse('2026-11-28T00:59Z'));
+    expect(remove).not.toHaveBeenCalled();
+    await scheduledMaintenance(app.env, Date.parse('2026-11-28T01:00Z'));
     expect(deleted).toBe(false);
     expect(await app.env.DB.prepare('SELECT id FROM privacy_cleanup_jobs').first()).not.toBeNull();
-    await scheduledMaintenance(app.env);
+    await scheduledMaintenance(app.env, Date.parse('2026-11-28T01:01Z'));
+    expect(remove).toHaveBeenCalledOnce();
+    await scheduledMaintenance(app.env, Date.parse('2026-11-28T02:00Z'));
     expect(deleted).toBe(true);
     expect(await app.env.DB.prepare('SELECT id FROM privacy_cleanup_jobs').first()).toBeNull();
   },
@@ -96,7 +100,7 @@ it.each(['instance.not_found', 'workflows.api.error.instance.not_found'])(
       }),
       create: app.env.MEMORY_WORKFLOW.create,
     } as unknown as typeof app.env.MEMORY_WORKFLOW;
-    await scheduledMaintenance(app.env);
+    await scheduledMaintenance(app.env, Date.parse('2026-11-28T01:00Z'));
     expect(await app.env.DB.prepare('SELECT id FROM privacy_cleanup_jobs').first()).toBeNull();
   },
 );
@@ -119,7 +123,7 @@ it('一時失敗した要求があっても他の要求の削除を進める', a
     create: app.env.MEMORY_WORKFLOW.create,
   } as unknown as typeof app.env.MEMORY_WORKFLOW;
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  await scheduledMaintenance(app.env);
+  await scheduledMaintenance(app.env, Date.parse('2026-11-28T01:00Z'));
   expect(remove).toHaveBeenCalledOnce();
   expect(
     (await app.env.DB.prepare('SELECT id FROM privacy_cleanup_jobs ORDER BY id').all()).results,

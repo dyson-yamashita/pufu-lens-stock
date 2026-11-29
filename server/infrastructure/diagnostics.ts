@@ -13,6 +13,7 @@ export type Operation =
   | 'article_short_text_save'
   | 'scheduled_maintenance'
   | 'hourly_job_history_cleanup'
+  | 'failed_article_job_cleanup'
   | 'dispatch_superseded'
   | 'dispatch_expired'
   | 'dispatch_pending'

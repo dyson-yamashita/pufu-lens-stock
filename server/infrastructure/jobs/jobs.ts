@@ -10,6 +10,7 @@ import { admitJob, retryAt } from '../../features/usage/usage';
 import { syncSearchIndex } from '../ai/search-index';
 import { jobFailureStatements, now, queueQuestionJobStatement } from '../db';
 import { logDiagnosticError, observeOperation } from '../diagnostics';
+import { cleanupFailedArticleJobs } from './failed-article-jobs';
 import { deferJob, MAX_ATTEMPTS, MAX_WAIT_MS, stopWaitingJob } from './job-retries';
 
 export async function dispatchJobs(env: Env): Promise<void> {
@@ -82,7 +83,6 @@ export async function dispatchJobs(env: Env): Promise<void> {
   }
 }
 export async function scheduledMaintenance(env: Env, scheduledAt = Date.now()): Promise<void> {
-  await cleanupLegacyUserMemory(env);
   await env.DB.prepare(
     "UPDATE ai_calls SET status='failed',retry_blocked=1 WHERE status='running' AND job_id IN ('search-query','search-index') AND updated_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 minutes')",
   ).run();
@@ -170,32 +170,27 @@ export async function scheduledMaintenance(env: Env, scheduledAt = Date.now()): 
       /* 接続失敗時には次回のCronで再確認する。 */
     }
   }
-  const beforeHistory = [
+  await env.DB.batch([
     queueQuestionJobStatement(env),
     env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now()),
     env.DB.prepare('DELETE FROM oauth_states WHERE expires_at < ?').bind(now()),
     env.DB.prepare(
       "DELETE FROM idempotency_keys WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days')",
     ),
-  ];
-  const afterHistory = [
-    env.DB.prepare(
-      "DELETE FROM stock_usage WHERE created_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days')",
-    ),
-    env.DB.prepare(
-      "DELETE FROM ai_operations WHERE created_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days') AND NOT EXISTS (SELECT 1 FROM processing_jobs WHERE id=ai_operations.id)",
-    ),
-    env.DB.prepare(
-      'DELETE FROM ai_deferrals WHERE NOT EXISTS (SELECT 1 FROM processing_jobs WHERE id=ai_deferrals.job_id)',
-    ),
-  ];
+  ]);
   const minute = new Date(scheduledAt).getUTCMinutes();
-  // 親を先に削除し、毎分の ai_operations / ai_deferrals 掃除にも孤立行が見えるようにする。
   if (minute === 0) {
-    await env.DB.batch(beforeHistory);
+    // 移行時に登録した削除要求を再試行する。失敗しても通常のジョブ処理を続ける。
+    try {
+      await cleanupLegacyUserMemory(env);
+    } catch {
+      console.error('legacy_profile_cleanup_pending');
+    }
+    await cleanupFailedArticleJobs(env, scheduledAt);
     try {
       await observeOperation('d1', 'hourly_job_history_cleanup', () =>
         env.DB.batch([
+          // 親を先に削除し、同じバッチで孤立した付随データを掃除する。
           env.DB.prepare(
             "DELETE FROM processing_jobs WHERE status = 'done' AND updated_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days')",
           ),
@@ -208,14 +203,20 @@ export async function scheduledMaintenance(env: Env, scheduledAt = Date.now()): 
           env.DB.prepare(
             'DELETE FROM job_dispatch_attempts WHERE NOT EXISTS (SELECT 1 FROM processing_jobs WHERE id=job_dispatch_attempts.job_id)',
           ),
+          env.DB.prepare(
+            "DELETE FROM stock_usage WHERE created_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days')",
+          ),
+          env.DB.prepare(
+            "DELETE FROM ai_operations WHERE created_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days') AND NOT EXISTS (SELECT 1 FROM processing_jobs WHERE id=ai_operations.id)",
+          ),
+          env.DB.prepare(
+            'DELETE FROM ai_deferrals WHERE NOT EXISTS (SELECT 1 FROM processing_jobs WHERE id=ai_deferrals.job_id)',
+          ),
         ]),
       );
     } catch {
       // observeOperation が障害を記録する。毎分の保守と dispatch は続行する。
     }
-    await env.DB.batch(afterHistory);
-  } else {
-    await env.DB.batch([...beforeHistory, ...afterHistory]);
   }
   // 周期の締めは日本時間。処理の遅延や複数ユーザーを拾えるよう、10分ごとに予約を確認する。
   if (minute % 10 === 0) {

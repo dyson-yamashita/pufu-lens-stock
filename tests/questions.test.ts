@@ -63,6 +63,23 @@ describe('問い・ストック・プロジェクトの関連', () => {
     await new ArticleWorkflow(app.ctx, app.env).run(mockEvent(job!.id), mockStep());
     return job!;
   }
+  it('ストックの問いを読み取る際、対象に生成待ちがある場合だけジョブを起動する', async () => {
+    const id = await save();
+    const create = vi.mocked(app.env.ARTICLE_WORKFLOW.create);
+    create.mockClear();
+    await app.env.DB.prepare(
+      "INSERT INTO processing_jobs (id,user_id,kind,target_id,revision) VALUES ('unrelated','bob','cleanup','bob/old-content',1)",
+    ).run();
+    expect(await question(id)).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+
+    await ready(id);
+    expect(await question(id)).toMatchObject({ status: 'queued' });
+    expect(create).toHaveBeenCalledWith({
+      id: `q-${id}-1`,
+      params: { jobId: `q-${id}-1` },
+    });
+  });
   it('新規保存では単体の問いを作らず、移行前に登録された問いは要約後に完了する', async () => {
     const id = await save();
     expect(await question(id)).toBeNull();

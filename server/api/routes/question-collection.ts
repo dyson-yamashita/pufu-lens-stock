@@ -98,9 +98,11 @@ export function registerQuestionCollectionRoutes(app: Hono<AppEnv>) {
         ).bind(...params),
       ]),
     );
-    c.executionCtx.waitUntil(
-      observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
-    );
+    if (rows.results.some(({ status }) => status === 'queued' || status === 'generating')) {
+      c.executionCtx.waitUntil(
+        observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
+      );
+    }
     return c.json({
       questions: rows.results.map(withRelations),
       total: totals.results[0].count,

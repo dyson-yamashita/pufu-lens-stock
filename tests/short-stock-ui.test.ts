@@ -121,6 +121,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -131,6 +132,49 @@ async function openStock() {
   await act(async () => button.click());
   await act(async () => window.dispatchEvent(new window.Event('hashchange')));
 }
+
+it('処理中は5秒で再確認し、完了後は30秒または画面復帰で更新する', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  let visibility = 'visible';
+  Object.defineProperty(document, 'visibilityState', { get: () => visibility });
+  const stockRequests = () =>
+    vi.mocked(api).mock.calls.filter(([path]) => path.startsWith('/api/v1/stocks?')).length;
+  stock = { ...stock, status: 'queued' };
+  await act(async () => root.render(createElement(App)));
+  expect(stockRequests()).toBe(1);
+
+  stock = { ...stock, status: 'ready' };
+  await act(async () => vi.advanceTimersByTimeAsync(5000));
+  expect(stockRequests()).toBe(2);
+  await act(async () => vi.advanceTimersByTimeAsync(29_999));
+  expect(stockRequests()).toBe(2);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(stockRequests()).toBe(3);
+
+  visibility = 'hidden';
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  expect(stockRequests()).toBe(3);
+  visibility = 'visible';
+  await act(async () => document.dispatchEvent(new window.Event('visibilitychange')));
+  expect(stockRequests()).toBe(4);
+});
+
+it('ショートカットではプロジェクトとトークンを取得し、ストック一覧とメモリは取得しない', async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation((path, options) =>
+    path === '/api/v1/tokens' ? Promise.resolve({ tokens: [] }) : original(path, options),
+  );
+  window.location.hash = '#shortcuts';
+  await act(async () => root.render(createElement(App)));
+  const requested = vi
+    .mocked(api)
+    .mock.calls.map(([path]) => new URL(path, window.location.href).pathname);
+  expect(requested).toContain('/api/v1/projects');
+  expect(requested).toContain('/api/v1/tokens');
+  expect(requested).not.toContain('/api/v1/stocks');
+  expect(requested).not.toContain('/api/v1/memory');
+});
+
 it('要約本文の直後に添付画像を表示し、画像タブから戻ると追加分も表示する', async () => {
   const original = vi.mocked(api).getMockImplementation()!;
   let count = 1;

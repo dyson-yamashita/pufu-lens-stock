@@ -14,7 +14,12 @@ import type { Project, Question } from '../../../shared/domain';
 import SearchField from '../../components/SearchField';
 import { applicationError, intlLocale, t, useLanguage } from '../../i18n/i18n';
 import { api, send } from '../../lib/api';
+import { pollWhileVisible } from '../../lib/polling';
 import QuestionLabels from './QuestionLabels';
+
+const isPending = (question: Question) =>
+  question.status === 'queued' || question.status === 'generating';
+
 function QuestionBody({ question, onOpen }: { question: Question; onOpen?: () => void }) {
   useLanguage();
   return (
@@ -63,10 +68,7 @@ export function StockQuestion({
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    let inFlight = false;
     const load = async () => {
-      if (inFlight) return;
-      inFlight = true;
       try {
         const result = await api<{
           questions: Question[];
@@ -77,19 +79,15 @@ export function StockQuestion({
           setQuestions(result.questions);
           setError('');
         }
+        return result.questions.some(isPending);
       } catch (e) {
         if (!controller.signal.aborted) setError(applicationError((e as Error).message));
-      } finally {
-        inFlight = false;
       }
     };
-    void load();
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void load();
-    }, 5000);
+    const stop = pollWhileVisible(load);
     return () => {
       controller.abort();
-      window.clearInterval(interval);
+      stop();
     };
   }, [stockId, refresh]);
   return (
@@ -190,21 +188,18 @@ export default function Questions({
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    let inFlight = false;
     setLoading(true);
+    const params = new URLSearchParams({
+      q: search,
+      source: filter === 'favorites' ? 'all' : filter,
+      page: String(page),
+      limit: String(pageSize),
+      include_reflections: 'true',
+    });
+    if (filter === 'favorites') params.set('favorite', 'true');
+    if (projectId) params.set('project_id', projectId);
     const load = async () => {
-      if (inFlight) return;
-      inFlight = true;
       const version = favoriteVersion.current;
-      const params = new URLSearchParams({
-        q: search,
-        source: filter === 'favorites' ? 'all' : filter,
-        page: String(page),
-        limit: String(pageSize),
-        include_reflections: 'true',
-      });
-      if (filter === 'favorites') params.set('favorite', 'true');
-      if (projectId) params.set('project_id', projectId);
       try {
         const result = await api<{
           questions: Question[];
@@ -217,20 +212,17 @@ export default function Questions({
           if (page > Math.max(1, Math.ceil(result.total / pageSize)))
             setPage(Math.max(1, Math.ceil(result.total / pageSize)));
         }
+        return result.questions.some(isPending);
       } catch (e) {
         if (!controller.signal.aborted) setError(applicationError((e as Error).message));
       } finally {
-        inFlight = false;
         if (!controller.signal.aborted) setLoading(false);
       }
     };
-    void load();
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void load();
-    }, 5000);
+    const stop = pollWhileVisible(load);
     return () => {
       controller.abort();
-      window.clearInterval(interval);
+      stop();
     };
   }, [projectId, search, filter, page, pageSize, refresh, reload, active]);
   return (

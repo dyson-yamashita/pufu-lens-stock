@@ -57,12 +57,19 @@ it('UTCの正時だけ履歴を掃除し、同じイベントの再実行でも�
     db.prepare(
       "INSERT INTO job_dispatch_attempts(job_id) VALUES ('removed'),('failed'),('orphan')",
     ),
-    db.prepare("INSERT INTO ai_deferrals(job_id,retry_at) VALUES ('removed',?)").bind(recent),
+    db
+      .prepare("INSERT INTO ai_deferrals(job_id,retry_at) VALUES ('removed',?),('orphan',?)")
+      .bind(recent, recent),
     db
       .prepare(
-        "INSERT INTO ai_operations(id,user_id,kind,created_at) VALUES ('removed','alice','article',?)",
+        "INSERT INTO ai_operations(id,user_id,kind,created_at) VALUES ('removed','alice','article',?),('failed','alice','article',?),('fresh','alice','article',?)",
       )
-      .bind(old),
+      .bind(old, old, recent),
+    db
+      .prepare(
+        "INSERT INTO stock_usage(stock_id,user_id,created_at) VALUES ('old','alice',?),('recent','alice',?)",
+      )
+      .bind(old, recent),
   ]);
   const log = vi.spyOn(console, 'info');
   for (const [time, count] of [
@@ -82,11 +89,25 @@ it('UTCの正時だけ履歴を掃除し、同じイベントの再実行でも�
     expect(await db.prepare("SELECT COUNT(*) n FROM ai_attempts WHERE id='old'").first('n')).toBe(
       count ? 0 : 1,
     );
-    if (!count) continue;
+    if (!count) {
+      expect(
+        await db.prepare("SELECT stock_id FROM stock_usage WHERE stock_id='old'").first(),
+      ).not.toBeNull();
+      expect(
+        await db.prepare("SELECT id FROM ai_operations WHERE id='removed'").first(),
+      ).not.toBeNull();
+      expect(
+        await db.prepare("SELECT job_id FROM ai_deferrals WHERE job_id='orphan'").first(),
+      ).not.toBeNull();
+      continue;
+    }
     for (const [table, column, expected] of [
       ['processing_jobs', 'id', ['failed', 'recent']],
       ['ai_calls', 'id', ['failed', 'fresh', 'running']],
       ['ai_attempts', 'id', ['recent']],
+      ['ai_deferrals', 'job_id', []],
+      ['ai_operations', 'id', ['failed', 'fresh']],
+      ['stock_usage', 'stock_id', ['recent']],
       ['job_dispatch_attempts', 'job_id', ['failed']],
     ] as const) {
       const rows = await db
@@ -94,16 +115,13 @@ it('UTCの正時だけ履歴を掃除し、同じイベントの再実行でも�
         .all<{ id: string }>();
       expect(rows.results.map((row) => row.id)).toEqual(expected);
     }
-    expect(await db.prepare("SELECT id FROM ai_operations WHERE id='removed'").first()).toBeNull();
-    expect(
-      await db.prepare("SELECT job_id FROM ai_deferrals WHERE job_id='removed'").first(),
-    ).toBeNull();
   }
 });
 
-it('正時の削除バッチが失敗しても毎分の復旧・掃除・dispatchを完了する', async () => {
+it('正時の削除処理がそれぞれ失敗しても毎分の復旧・掃除・dispatchを完了する', async () => {
   const db = app.env.DB;
   await db.batch([
+    db.prepare('DROP TABLE privacy_cleanup_jobs'),
     db.prepare("INSERT INTO ai_attempts(id,user_id,created_at) VALUES ('old','alice','2000')"),
     db.prepare(
       "CREATE TRIGGER fail_hourly BEFORE DELETE ON ai_attempts BEGIN SELECT RAISE(ABORT,'cleanup unavailable'); END",
@@ -118,6 +136,7 @@ it('正時の削除バッチが失敗しても毎分の復旧・掃除・dispatc
   ]);
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   await tick('2026-11-28T01:00Z');
+  expect(error).toHaveBeenCalledWith('legacy_profile_cleanup_pending');
   expect(error).toHaveBeenCalledWith(
     expect.objectContaining({ event: 'operation_failed', operation: 'hourly_job_history_cleanup' }),
   );

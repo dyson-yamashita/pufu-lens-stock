@@ -128,6 +128,8 @@
     "title": "URL記事の取得状態と失敗後の再試行",
     "sources": [
       "src/app/App.tsx",
+      "src/app/useAppData.ts",
+      "src/lib/polling.ts",
       "server/features/stocks/ingest.ts",
       "server/features/stocks/article-text.ts",
       "server/features/stocks/speaker-deck.ts",
@@ -152,6 +154,7 @@
     ],
     "aspects": [
       "URL入力から実際の取得・本文抽出・要約・保存と再読込までを確認。取得中を確認してからテスト専用HTTP fixtureを解放する",
+      "処理中と完了後の再取得間隔、画面復帰での更新、画面に不要なデータの取得省略はVitestで確認",
       "取得した本文を表示し、本文を編集するボタンがないことを確認",
       "短い本文しか取得できないURLは取得失敗のまま、詳細画面の再読込後も『取得した本文』に抽出文字列を表示",
       "Speaker Deck資料のURLを保存すると、スライド順のTranscriptが『取得した本文』に表示される。広告とPDF取得条件はVitestで照合する",
@@ -485,6 +488,7 @@
       "src/features/questions/QuestionForm.tsx",
       "src/features/questions/Questions.tsx",
       "src/app/App.tsx",
+      "src/app/useAppData.ts",
       "server/api/app.ts",
       "shared/domain.ts",
       "src/features/stocks/SaveForm.tsx",
