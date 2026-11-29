@@ -892,6 +892,8 @@ export const en: Record<string, string> = {
   'share.native_failed': 'The share menu could not open. Copy the link instead.',
   'ui.public_projects.pagination': 'Pagination',
   'ui.public_projects.public_projects': 'Public projects',
+  'ui.public_projects.directory': 'Public project directory',
+  'ui.public_projects.open_directory': 'View all public projects',
   'ui.public_projects.discover_your_next_idea_through_someone_else_s_interests':
     'Explore other people’s stocks, questions, and Pufu to see how PufuLens works and find your next idea.',
   'ui.public_projects.public': 'Public',
@@ -925,12 +927,12 @@ export const en: Record<string, string> = {
     'While a project is public, its owner can see total views through the previous day by page type in the Public page views section of project settings. Select See view count details to switch the top five between This week, By month, and All time, and to see total views for every published item by type. Weeks start on Monday in Japan time, and By month lets you select past months. Weekly and monthly rankings use available daily records.',
   'ui.public_projects.publication_settings': 'Publication settings',
   'ui.public_projects.publication_settings_saved_the_project_is_also_listed_on':
-    'Publication settings saved. The project is also listed on the home page.',
+    'Publication settings saved. The project is listed in the public project directory.',
   'ui.public_projects.the_project_is_private_its_public_url_is_no':
     'The project is private. Its public URL is no longer accessible.',
   'ui.public_projects.publish_a_project': 'Publish a project',
   'ui.public_projects.publishing_creates_a_url_viewable_without_sign_in_and':
-    'Publishing creates a URL viewable without sign-in and lists the project in the public-project directory on the home page.',
+    'Publishing creates a URL anyone can open without signing in and lists the project in the public project directory.',
   'ui.public_projects.what_will_be_published': 'What will be published',
   'ui.public_projects.project_name_and_public_introduction': 'Project name and public introduction',
   'ui.public_projects.stock_titles_urls_summaries_key_points_and_topics':
@@ -957,7 +959,7 @@ export const en: Record<string, string> = {
   'ui.public_projects.i_have_checked_that_the_text_images_and_other':
     'I have checked that the text, images and other published content do not infringe copyright or other third-party rights.',
   'ui.public_projects.i_understand_that_anyone_can_view_the_project_without':
-    "I understand that anyone can view the project without signing in and that it will be listed in the home page's public-project directory.",
+    'I understand that anyone can view the project without signing in and that it will be listed in the public project directory.',
   'ui.public_projects.before_publishing': 'Before publishing',
   'ui.public_projects.review_the_content_for_safe_sharing_check_every_box':
     'Review the content for safe sharing, check every box, then press OK.',
@@ -1361,9 +1363,9 @@ export const en: Record<string, string> = {
   'ui.user_manual.in_publication_settings_enable_publishing_enter_a_public_introduction':
     'In Publication settings, enable publishing, enter a public introduction and save.',
   'ui.user_manual.under_before_publishing_review_personal_or_private_information_copyright':
-    'Under Before publishing, review personal or private information, copyright and other rights, and listing on the home page. Check every box and press OK to publish.',
+    'Under Before publishing, review personal or private information, copyright and other rights, and listing in the public project directory. Check every box and press OK to publish.',
   'ui.user_manual.share_the_displayed_public_url_the_project_is_also':
-    'Share the displayed public URL. The project is also listed in the public-project directory on the home page.',
+    'Share the displayed public URL. The project is also listed in the public project directory.',
   'ui.user_manual.public_pages_can_be_viewed_without_signing_in_and':
     'Public pages can be viewed without signing in and cannot be edited. Switch lists with the Stocks, Questions & insights, and Pufu tabs. Press the related stocks or questions & insights heading to expand or collapse it. Use ◀ and ▶ to switch phases, and press the image to enlarge the selected phase. Published information includes stock titles, URLs, summaries (or original bodies saved without summarizing), key points and topics, questions, and all phases and reflections of linked Pufu.',
   'ui.user_manual.memories_private_notes_comments_in_details_retrieved_article_text':

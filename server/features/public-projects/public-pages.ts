@@ -20,7 +20,14 @@ import type {
 import { publicPathPattern, publicProjectViews } from '../../../shared/public-route';
 import { elementKeys, pufuDisplayTitle, type PufuScore } from '../../../shared/pufu';
 import { articleJsonLd } from '../../../shared/seo';
-import { faqPath, homePath, legalPath, manualPath, siteOrigin } from '../../../shared/site-paths';
+import {
+  faqPath,
+  homePath,
+  legalPath,
+  manualPath,
+  publicProjectsPath,
+  siteOrigin,
+} from '../../../shared/site-paths';
 import { textLinks } from '../../../shared/text-links';
 import type { AppEnv } from '../../env';
 import { documentSecureHeaders } from './document-headers';
@@ -417,6 +424,7 @@ Pufu Lens is a web app at ${root}/. Product terms: Stock, Pufu, Memory, MCP.
 - Home: ${root}/ and ${root}/en
 - User manual: ${root}/manual and ${root}/en/manual
 - FAQ: ${root}/faq and ${root}/en/faq
+- Public project directory: ${root}${publicProjectsPath('ja')} and ${root}${publicProjectsPath('en')}
 - Public projects: ${root}/p/<public-id>
 - Public stocks / questions / Pufu: ${root}/p/<public-id>/stocks/<id> , .../questions/<id> , .../pufus/<id>
 - Privacy / Terms: ${root}/privacy , ${root}/terms and /en/... variants
@@ -452,7 +460,9 @@ export function publicPagesApp() {
   );
 
   for (const [path, assetPath] of Object.entries(publicDocumentAssetPaths)) {
-    app.on(['GET', 'HEAD'], path, (c) => assetDocument(c, assetPath));
+    // Local Vite serves the React entry from /; the localized documents are generated on build.
+    const documentPath = import.meta.env.PUFU_VITE_DEV_SERVER === 'true' ? '/' : assetPath;
+    app.on(['GET', 'HEAD'], path, (c) => assetDocument(c, documentPath));
   }
 
   app.get('/p/*', projectPage);
@@ -501,6 +511,8 @@ export function publicPagesApp() {
       manualPath('en'),
       faqPath('ja'),
       faqPath('en'),
+      publicProjectsPath('ja'),
+      publicProjectsPath('en'),
       legalPath('privacy', 'ja'),
       legalPath('privacy', 'en'),
       legalPath('terms', 'ja'),

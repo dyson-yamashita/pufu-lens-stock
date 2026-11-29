@@ -1,6 +1,7 @@
 import { ArrowUp, BookOpen } from 'lucide-react';
 import { Children, cloneElement, isValidElement, useEffect, type ReactNode } from 'react';
 import type { Language } from '../../../shared/locale';
+import { publicProjectsPath } from '../../../shared/site-paths';
 import {
   deepenQuestionsInstallCommand,
   skillsSourceUrl,
@@ -598,6 +599,9 @@ export default function UserManual({ language: forced }: { language?: Language }
             <p>
               {tr('ui.user_manual.a_basic_guide_to_collecting_articles_developing_questions_and')}
             </p>
+            <a className="manual-directory-link" href={publicProjectsPath(language)}>
+              {tr('ui.public_projects.open_directory')}
+            </a>
             <nav className="legal-links" aria-label={tr('language.label')}>
               <a href="/manual" lang="ja" aria-current={language === 'ja' ? 'page' : undefined}>
                 日本語

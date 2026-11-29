@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.mocked(api).mockImplementation(async (path) => {
     if (path === '/api/config') return { demo: true, googleConfigured: true, aiEnabled: false };
     if (path === '/api/v1/me') throw new ApiError('Unauthorized', 401);
-    if (path.startsWith('/api/public/projects'))
+    if (path === '/api/public/featured-projects')
       return {
         items: [
           {
@@ -46,8 +46,6 @@ beforeEach(() => {
             pufu_count: 4,
           },
         ],
-        total: 1,
-        has_more: false,
       };
     return {};
   });
@@ -97,6 +95,9 @@ it.each([
       `${prefix}/manual`,
     );
     expect(document.querySelectorAll('#use-cases article')).toHaveLength(3);
+    expect(document.querySelector('#public-projects .text-link')?.getAttribute('href')).toBe(
+      `${prefix}/public/projects`,
+    );
     expect(document.querySelector('.public-project-card')?.getAttribute('href')).toBe('/p/sample');
     expect(document.querySelector('.public-card-footer')?.textContent).toContain(
       language === 'ja' ? '4 プ譜' : '4 Pufu',
@@ -107,6 +108,7 @@ it.each([
     const { default: HomeShell } = await import('../src/features/auth/HomeShell');
     const shell = parseHTML(renderToStaticMarkup(createElement(HomeShell, { language }))).document;
     expect(shell.querySelector('h1')?.textContent).toBe(headline);
+    expect(shell.querySelector(`a[href="${prefix}/public/projects"]`)).not.toBeNull();
     expect(shell.querySelector('#what-you-can-do')?.textContent).toBe(section.textContent);
     expect(shell.querySelector('#use-cases')?.textContent).toBe(
       document.querySelector('#use-cases')?.textContent,
@@ -120,7 +122,7 @@ it.each([true, false])(
     vi.mocked(api).mockImplementation(async (path) => {
       if (path === '/api/config') return { demo, googleConfigured: false, aiEnabled: false };
       if (path === '/api/v1/me') throw new ApiError('Unauthorized', 401);
-      if (path.startsWith('/api/public/projects')) return { items: [], total: 0, has_more: false };
+      if (path === '/api/public/featured-projects') return { items: [] };
       return {};
     });
     await render();

@@ -1,4 +1,5 @@
 import { publicPathPattern } from '../../../shared/public-route';
+import { publicProjectsPathPattern } from '../../../shared/site-paths';
 import BrandLogo from '../../components/BrandLogo';
 import { t, useLanguage } from '../../i18n/i18n';
 
@@ -25,8 +26,8 @@ export function Pagination({
   useLanguage();
   if (page === 1 && !hasMore && totalPages === undefined) return null;
   const change = (next: number) => {
-    const route = publicPathPattern.exec(window.location.pathname ?? '');
-    if (route) {
+    const pathname = window.location.pathname ?? '';
+    if (publicPathPattern.test(pathname) || publicProjectsPathPattern.test(pathname)) {
       const url = new URL(window.location.href);
       if (next === 1) url.searchParams.delete('page');
       else url.searchParams.set('page', String(next));

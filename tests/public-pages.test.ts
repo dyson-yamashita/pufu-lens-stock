@@ -193,6 +193,8 @@ it('robotsと分割サイトマップには掲載を許可した公開ページ�
   expect(xml).toContain(`${app.env.APP_URL}/manual</loc>`);
   expect(xml).toContain(`${app.env.APP_URL}/faq</loc>`);
   expect(xml).toContain(`${app.env.APP_URL}/en/faq</loc>`);
+  expect(xml).toContain(`${app.env.APP_URL}/public/projects</loc>`);
+  expect(xml).toContain(`${app.env.APP_URL}/en/public/projects</loc>`);
   expect(xml).not.toContain('hidden');
   await allow(false);
   expect(await sitemapUrls()).toEqual(['/sitemaps/site.xml']);
@@ -215,8 +217,8 @@ it('サイトマップを固定範囲1000行以下で分割し、削除したプ
     expect(urls.length).toBeLessThanOrEqual(1000);
     all.push(...urls);
   }
-  // site.xml (10) + project + 1001 questions + 1 pufu + existing stocks in fixture
-  expect(all.length).toBeGreaterThanOrEqual(1003 + 10);
+  // site.xml (12) + project + 1001 questions + 1 pufu + existing stocks in fixture
+  expect(all.length).toBeGreaterThanOrEqual(1003 + 12);
   expect(paths).toContain(`/sitemaps/${key}/questions-2.xml`);
   await app.env.DB.prepare("DELETE FROM pufu_scores WHERE id='pf'").run();
   expect((await read(`/p/${key}/pufus/pf`)).status).toBe(404);

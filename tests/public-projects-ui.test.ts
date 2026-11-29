@@ -3,6 +3,8 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import PublicProjectPage from '../src/features/public-projects';
+import FeaturedPublicProjects from '../src/features/public-projects/FeaturedPublicProjects';
+import { PublicProjectDirectory } from '../src/features/public-projects/PublicProjectDirectory';
 import { PublicStockCard } from '../src/features/public-projects/PublicStocks';
 import { api } from '../src/lib/api';
 import { setLanguage } from '../src/i18n/i18n';
@@ -142,6 +144,70 @@ async function navigate(hash: string) {
     window.dispatchEvent(new window.Event('hashchange'));
   });
 }
+
+it.each([
+  { scenario: '指定あり', publicIds: ['project-z', 'project-a'] },
+  { scenario: '指定なし', publicIds: [] },
+])('トップは一覧へのリンクと指定されたカードを表示する（$scenario）', async ({ publicIds }) => {
+  vi.mocked(api).mockResolvedValue({
+    items: publicIds.map((publicId) => ({
+      public_id: publicId,
+      name: publicId,
+      stock_count: 1,
+      question_count: 1,
+      pufu_count: 1,
+    })),
+  });
+  await act(async () => root.render(createElement(FeaturedPublicProjects)));
+
+  expect(api).toHaveBeenCalledWith('/api/public/featured-projects', expect.anything());
+  expect(document.querySelector('a[href="/public/projects"]')?.textContent).toBe(
+    '公開プロジェクト一覧',
+  );
+  expect(
+    [...document.querySelectorAll('a.public-project-card')].map((card) =>
+      card.getAttribute('href'),
+    ),
+  ).toEqual(publicIds.map((id) => `/p/${id}`));
+});
+
+it('一覧の次ページを表示し、URLにもページ番号を反映する', async () => {
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: new URL('https://example.com/public/projects'),
+  });
+  const replaceState = vi.fn();
+  Object.defineProperty(window, 'history', { configurable: true, value: { replaceState } });
+  vi.mocked(api).mockImplementation(async (path) => {
+    const page = Number(new URL(path, 'https://example.com').searchParams.get('page'));
+    return {
+      page,
+      has_more: page === 1,
+      items: [
+        {
+          public_id: `project-${page}`,
+          name: `プロジェクト ${page}`,
+          stock_count: 0,
+          question_count: 0,
+          pufu_count: 0,
+        },
+      ],
+    };
+  });
+  await act(async () => root.render(createElement(PublicProjectDirectory)));
+
+  expect(document.querySelector('main h1')?.textContent).toBe('公開プロジェクト一覧');
+  expect(document.querySelector('.public-project-card')?.getAttribute('href')).toBe('/p/project-1');
+  const next = [...document.querySelectorAll<HTMLButtonElement>('.public-pagination button')].find(
+    (button) => button.textContent === '次へ',
+  );
+  await act(async () => next!.click());
+
+  expect(api).toHaveBeenCalledWith('/api/public/projects?page=2', expect.anything());
+  expect(replaceState).toHaveBeenCalledWith(null, '', '/public/projects?page=2');
+  expect(document.querySelector('.public-project-card')?.getAttribute('href')).toBe('/p/project-2');
+});
+
 it('公開ストックの一覧と詳細で添付画像を切り替え、一覧ではOGP画像も要約の下に表示する', async () => {
   stock.images = ['first', 'second'].map((id) => ({
     id,

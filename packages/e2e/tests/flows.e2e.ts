@@ -790,12 +790,33 @@ test('PUBLIC-001 公開前に確認し匿名で閲覧でき非公開化後は取
   const cookies = await browser.cookies();
   await app.clearState();
   const publicViewCounts = browser.locator('.public-view-count');
+  const projectHref = `.public-project-card[href="/p/${publicId}"]`;
+  const projectCard = browser.locator(projectHref);
+  const directoryHeading = screen.getByRole('heading', '公開プロジェクト一覧', { exact: true });
   await app.open('/');
-  await expect(
-    browser.locator(`.public-project-card[href="/p/${publicId}"] .public-card-footer`),
-  ).toContainText('1 プ譜');
+  const homeDirectoryLink = browser.locator('#public-projects a[href="/public/projects"]');
+  await expect(homeDirectoryLink).toBeVisible();
+  await expect(browser.locator('#public-projects [aria-busy="true"]')).toHaveCount(0);
+  await expect(browser.locator('#public-projects [role="alert"]')).toHaveCount(0);
+  await expect(projectCard).toHaveCount(0);
+  await homeDirectoryLink.click();
+  await expect(directoryHeading).toBeVisible();
+  await expect(browser.locator(`${projectHref} .public-card-footer`)).toContainText('1 プ譜');
   await expect(publicViewCounts).toHaveCount(0);
-  await app.open(`/p/${publicId}`);
+  await app.open('/manual');
+  const manualDirectoryLink = screen.getByRole('link', '公開プロジェクト一覧を見る', {
+    exact: true,
+  });
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await browser.emulateMedia({ colorScheme });
+    await expect(browser.locator('html')).toHaveAttribute('data-theme', colorScheme);
+    await expect(manualDirectoryLink).toBeVisible();
+  }
+  await manualDirectoryLink.click();
+  await expect(directoryHeading).toBeVisible();
+  await expect(projectCard).toBeVisible();
+  await expect(publicViewCounts).toHaveCount(0);
+  await projectCard.click();
   await expect(screen.getByRole('heading', fixture.projectName)).toBeVisible();
   await expect(browser.locator('.public-tabs a')).toHaveText([
     'ストック',

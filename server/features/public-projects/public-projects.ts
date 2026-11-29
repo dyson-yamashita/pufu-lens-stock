@@ -94,6 +94,24 @@ export function publicProjectsApp() {
     c.header('X-Robots-Tag', 'noindex');
     await next();
   });
+  app.get('/featured-projects', async (c) => {
+    const ids = [
+      ...new Set(
+        (c.env.FEATURED_PUBLIC_PROJECT_IDS ?? '')
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean),
+      ),
+    ];
+    if (!ids.length) return c.json({ items: [] });
+    const { results } = await c.env.DB.prepare(
+      `SELECT ${projectColumns} FROM json_each(?) AS featured
+       JOIN projects p ON p.public_id=featured.value WHERE p.is_public=1 ORDER BY featured.key`,
+    )
+      .bind(JSON.stringify(ids))
+      .all<PublicProject>();
+    return c.json({ items: results });
+  });
   app.get('/projects', async (c) => {
     const { page, limit, offset } = pageOptions(c.req.query('page'));
     let cache: Cache | undefined;

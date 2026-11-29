@@ -7,6 +7,7 @@ import { faqAnswerText, faqCategories } from '../shared/faq';
 import LegalPage from '../src/features/legal/LegalPage';
 import UserManual from '../src/features/manual/UserManual';
 import HomeShell from '../src/features/auth/HomeShell';
+import { PublicProjectDirectoryShell } from '../src/features/public-projects/PublicProjectDirectory';
 import { setServerLanguage, translateUi } from '../src/i18n/i18n';
 import {
   hreflangLinks,
@@ -23,6 +24,7 @@ import {
   homePath,
   legalPath,
   manualPath,
+  publicProjectsPath,
   siteOrigin,
   type LegalPage as LegalPageName,
 } from '../shared/site-paths';
@@ -172,6 +174,40 @@ export function legalPagesPlugin(): Plugin {
             hreflang: manualHreflang(site),
             jsonLd: manualJsonLd(language, site),
             body: manualBody,
+            keepModule: true,
+          }),
+        });
+
+        const directoryPath = publicProjectsPath(language);
+        const directoryTitle = translateUi(language, 'ui.public_projects.directory');
+        this.emitFile({
+          type: 'asset',
+          fileName: `${directoryPath.slice(1)}/index.html`,
+          source: prepareDocument(template, {
+            language,
+            title: `${directoryTitle} | Pufu Lens`,
+            description: translateUi(
+              language,
+              'ui.public_projects.discover_your_next_idea_through_someone_else_s_interests',
+            ),
+            path: directoryPath,
+            hreflang: hreflangLinks(
+              [
+                { language: 'ja', path: publicProjectsPath('ja') },
+                { language: 'en', path: publicProjectsPath('en') },
+                { language: 'x-default', path: publicProjectsPath('ja') },
+              ],
+              site,
+            ),
+            jsonLd: {
+              '@context': 'https://schema.org',
+              '@type': 'CollectionPage',
+              name: directoryTitle,
+              url: absoluteUrl(directoryPath, site),
+              inLanguage: language,
+              isPartOf: { '@id': `${site}/#website` },
+            },
+            body: renderToStaticMarkup(createElement(PublicProjectDirectoryShell, { language })),
             keepModule: true,
           }),
         });

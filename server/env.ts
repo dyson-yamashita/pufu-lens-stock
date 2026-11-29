@@ -34,6 +34,7 @@ export interface Env {
   BROWSER?: Fetcher;
   SEARCH_INDEX?: Pick<Vectorize, 'query' | 'upsert' | 'deleteByIds'>;
   APP_URL: string;
+  FEATURED_PUBLIC_PROJECT_IDS?: string;
   LOCAL_DEMO_ENABLED?: string;
   LOCAL_DEMO_LAN_ORIGIN?: string;
   INTEGRATION_ENCRYPTION_KEY?: string;

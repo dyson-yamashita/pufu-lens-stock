@@ -13,6 +13,7 @@ import type {
 import { elementKeys, type PufuScore } from '../shared/pufu';
 import { hash } from '../server/infrastructure/security';
 import { createApp } from '../server/api/app';
+import { requestAccountDeletion } from '../server/features/auth/account';
 
 function score(text: string): PufuScore {
   const node = (id: string) => ({
@@ -77,6 +78,38 @@ describe('公開プロジェクトの参照専用API', () => {
   });
   afterEach(async () => {
     await app.dispose();
+  });
+
+  it('指定した公開IDを順番どおりに掲載し、非公開のプロジェクトを返さない', async () => {
+    const first = await publish();
+    const second = await publish('alice-second');
+    expect((await publication('bob-project', true, { user: 'bob' })).status).toBe(200);
+    const getFeatured = (query = '') =>
+      app.request(`/api/public/featured-projects${query}`, anonymous);
+    expect(await (await getFeatured()).json()).toEqual({ items: [] });
+    const listing = (await (await get('')).json()) as PublicList<PublicProject>;
+    const excluded = listing.items.find((project) => ![first, second].includes(project.public_id));
+    const expected = listing.items
+      .filter((project) => [first, second].includes(project.public_id))
+      .reverse();
+    const [leading, trailing] = expected.map((project) => project.public_id);
+    const configured = ` ${leading},,${trailing}, ${leading}, missing `;
+    app.env.FEATURED_PUBLIC_PROJECT_IDS = configured;
+    const featured = await getFeatured(`?ids=${encodeURIComponent(excluded!.public_id)}`);
+    expect(featured.status).toBe(200);
+    expect(featured.headers.get('Cache-Control')).toBe('no-store');
+    expect(await featured.json()).toEqual({ items: expected });
+    app.env.FEATURED_PUBLIC_PROJECT_IDS = ' , , ';
+    expect(await (await getFeatured()).json()).toEqual({ items: [] });
+    expect((await (await get('')).json()) as PublicList<PublicProject>).toMatchObject({ total: 3 });
+
+    app.env.FEATURED_PUBLIC_PROJECT_IDS = configured;
+    expect((await publication('alice-project', false)).status).toBe(200);
+    expect(await (await getFeatured()).json()).toEqual({
+      items: listing.items.filter((project) => project.public_id === second),
+    });
+    await requestAccountDeletion(app.env, 'alice');
+    expect(await (await getFeatured()).json()).toEqual({ items: [] });
   });
 
   it('検索掲載は初期OFFで、所有者の明示設定だけで有効になり非公開化すると解除する', async () => {

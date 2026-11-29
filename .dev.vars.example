@@ -1,5 +1,7 @@
 APP_URL=http://localhost:5173
 LOCAL_DEMO_ENABLED=true
+# トップページに掲載する公開URLの /p/ に続くIDを表示順にカンマ区切りで指定します。
+FEATURED_PUBLIC_PROJECT_IDS=
 # trueにすると、WranglerのCloudflare認証を使ってWorkers AIへ接続します。
 # 変更後は開発サーバーを再起動してください。
 WORKERS_AI_ENABLED=false

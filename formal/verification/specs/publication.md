@@ -22,6 +22,15 @@
 
 追加テストは既存 `testApp` の実際のRequest/Response入口からHonoルート、MiniflareのD1・Cache APIまでを通す。公開IDの直接DB変更はキャッシュトリガーと旧URL拒否の照合用であり、公開IDを回転させる新しい製品APIを設けたものではない。公開画像・本文・privateフィールドの返却制限は既存public-projects/public-pagesテストを再利用する。
 
+## トップページに掲載する公開プロジェクト
+
+`GET /api/public/featured-projects` は、Workerの `FEATURED_PUBLIC_PROJECT_IDS` をカンマで区切り、前後の空白と空の項目を取り除き、最初に現れた順で重複を除く。空なら空の一覧を返す。指定がある場合は `json_each(?)` の値と `projects.public_id` を結合し、`is_public=1` の行を指定順に返す。返却項目は公開一覧と同じ `projectColumns` を使う。
+
+- `featured_membership` は、掲載結果に入るためには指定された公開IDと、同じIDで存在する公開行が必要であり、その条件を満たすと掲載されることを証明する。`featured_preserves_order` は掲載結果が指定順の部分列であることを証明する。重複除去はモデルの入力前提とし、実装テストで確認する。
+- `featured_current_rejection` は、D1照会時の状態で条件を満たさないIDは掲載されないことを証明する。退会時はD1でユーザーの削除と同時にプロジェクト行が連鎖削除される。掲載の指定がある場合、Workerは要求ごとにD1を照会する。応答には `Cache-Control: no-store` を設定する。照会後に非公開化・削除・退会が確定した実行中の応答を取り消す保証はモデルに含めない。
+- `featured_read_preserves_state` は、掲載の可否にかかわらず読み取りが業務データ、版、履歴、利用記録を維持することを証明する。実装は公開カードのSELECTのみを実行する。`featured_success_and_refusal_reachable` は、掲載順、非公開、存在しないID、空設定、非公開化後と削除後の具体例を確認する。
+- [public-projects.test.ts](../../../tests/public-projects.test.ts) の「指定した公開IDを順番どおりに掲載し、非公開のプロジェクトを返さない」で、匿名HTTPルートからローカルD1までを照合する。公開IDは自然数に、返却項目は掲載されたIDに抽象化する。文字列の解析、SQLの実行、返却列やキャッシュヘッダーは実装側で確認する。
+
 ## 判定時点と保護状態
 
 匿名詳細の公開状態とpublic_idは各SQL照会時に判定する。公開HTMLもその都度公開APIを呼ぶ。ディレクトリのキャッシュヒットはprimary DB bindingでrevisionを取得した後、その世代・pageのキーに対してだけ行う。revisionが存在しない場合、Cache APIが利用可能な経路は500になり旧キャッシュを返さない。Cache APIなし・open失敗の経路はDBで `is_public=1` を再評価するため、revision照会なしでDBへ進む。
@@ -51,4 +60,4 @@
 
 ## 変異
 
-`mutations/publication.json` は、非公開条件、世代一致、revision欠損時の拒否と、足あと掲載原稿の限定、所属、根拠現行性、メモリ設定、編集権限を一つずつ崩し、対応する定理の証明が失敗することを確認する。型や構文の不正による失敗は検出成功に数えない。
+`mutations/publication.json` は、非公開条件、世代一致、revision欠損時の拒否、トップページ掲載の公開条件・指定・順序と、足あと掲載原稿の限定、所属、根拠現行性、メモリ設定、編集権限を一つずつ崩し、対応する定理の証明が失敗することを確認する。型や構文の不正による失敗は検出成功に数えない。

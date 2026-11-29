@@ -21,6 +21,12 @@ export function manualPath(language: Language): string {
   return language === 'en' ? '/en/manual' : '/manual';
 }
 
+export function publicProjectsPath(language: Language): string {
+  return language === 'en' ? '/en/public/projects' : '/public/projects';
+}
+
+export const publicProjectsPathPattern = /^\/(?:(en)\/)?public\/projects\/?$/;
+
 export function legalPath(page: LegalPage, language: Language): string {
   return language === 'en' ? `/en/${page}` : `/${page}`;
 }
@@ -34,7 +40,12 @@ export function absoluteUrl(path: string, origin?: string | null): string {
 /** Language forced by a public documentation / marketing URL. Null for app or /p routes. */
 export function pathLanguage(pathname: string): Language | null {
   if (/^\/en(?:\/|$)/.test(pathname)) return 'en';
-  if (pathname === '/' || /^\/(?:faq|manual|privacy|terms)\/?$/.test(pathname) || pathname === '') {
+  if (
+    pathname === '/' ||
+    /^\/(?:faq|manual|privacy|terms)\/?$/.test(pathname) ||
+    publicProjectsPathPattern.test(pathname) ||
+    pathname === ''
+  ) {
     return 'ja';
   }
   return null;

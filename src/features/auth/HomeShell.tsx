@@ -1,5 +1,5 @@
 import type { Language } from '../../../shared/locale';
-import { faqPath, homePath, manualPath } from '../../../shared/site-paths';
+import { faqPath, homePath, manualPath, publicProjectsPath } from '../../../shared/site-paths';
 import BrandLogo from '../../components/BrandLogo';
 import { translateUi } from '../../i18n/i18n';
 import LegalLinks from '../legal/LegalLinks';
@@ -34,6 +34,9 @@ export default function HomeShell({ language }: { language: Language }) {
         </p>
         <a href={manualPath(language)}>{tr('home.view_manual')}</a>
         <HomeSections language={language} />
+        <p>
+          <a href={publicProjectsPath(language)}>{tr('ui.public_projects.directory')}</a>
+        </p>
         <LegalLinks language={language} />
         <noscript>
           {language === 'en'

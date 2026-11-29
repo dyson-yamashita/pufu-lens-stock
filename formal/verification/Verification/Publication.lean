@@ -123,6 +123,29 @@ theorem missing_public_id_denied (s : State) (key : Nat) (h : s.publicId = none)
 
 theorem read_preserves_state (s : State) (key : Nat) : (detail s key).1 = s := rfl
 
+/-- The configured IDs are already normalized. The projects are read from the current database. -/
+def featured (projects : List State) (configured : List Nat) : List State × List Nat :=
+  let eligible := fun key => projects.any (fun s => decide (detailAllowed s key))
+  (projects, configured.filter eligible)
+
+theorem featured_membership (projects : List State) (configured : List Nat) (key : Nat) :
+    key ∈ (featured projects configured).2 ↔
+      key ∈ configured ∧ ∃ s ∈ projects, detailAllowed s key := by
+  simp [featured, List.any_eq_true]
+
+theorem featured_preserves_order (projects : List State) (configured : List Nat) :
+    (featured projects configured).2.Sublist configured := by
+  exact List.filter_sublist
+
+theorem featured_read_preserves_state (projects : List State) (configured : List Nat) :
+    (featured projects configured).1 = projects := rfl
+
+theorem featured_current_rejection (projects : List State) (configured : List Nat) (key : Nat)
+    (h : ∀ s ∈ projects, ¬ detailAllowed s key) : key ∉ (featured projects configured).2 := by
+  intro shown
+  obtain ⟨_, s, member, allowed⟩ := (featured_membership projects configured key).mp shown
+  exact h s member allowed
+
 theorem edit_rejected_unchanged (s : State) (e : Editor) (publish : Bool) (newId : Nat)
     (h : ¬ mayEdit s e) : changePublication s e publish newId = s := by
   simp [changePublication, h]
@@ -209,6 +232,14 @@ theorem changed_publication_invalidates_old_cache (s : State) (e : Editor)
 
 def exampleState : State := ⟨true, 1, true, some 7, 10, 100, 2, 3, 4⟩
 def exampleEditor : Editor := ⟨1, true, true, true⟩
+
+theorem featured_success_and_refusal_reachable :
+    let otherPublic := { exampleState with publicId := some 8 }
+    let privateProject := { exampleState with publicId := some 9, isPublic := false }
+    (featured [exampleState, otherPublic, privateProject] [8, 9, 10, 7]).2 = [8, 7] ∧
+    (featured [exampleState] []).2 = [] ∧
+    (featured [changePublication exampleState exampleEditor false 99] [7]).2 = [] ∧
+    (featured [] [7]).2 = [] := by decide
 
 theorem success_reachable :
     (detail exampleState 7).2 = true ∧

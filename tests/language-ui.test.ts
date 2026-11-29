@@ -62,7 +62,7 @@ beforeEach(() => {
     if (path === '/api/v1/me/usage') return new Promise(() => {});
     if (path.startsWith('/api/v1/stocks')) return { stocks: [], total: 0 };
     if (path.startsWith('/api/v1/memory')) return { memory: null, pending: false, error: null };
-    if (path.startsWith('/api/public/projects')) return { items: [], total: 0, has_more: false };
+    if (path === '/api/public/featured-projects') return { items: [] };
     return {};
   });
   vi.mocked(send).mockImplementation(async (_path, body) => {
