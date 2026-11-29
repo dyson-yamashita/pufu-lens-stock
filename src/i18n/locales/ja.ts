@@ -896,6 +896,9 @@ export const ja: Record<string, string> = {
   'ui.public_projects.questions_insights': ' 問い・気づき',
   'ui.public_projects.pufus': ' プ譜',
   'ui.public_projects.no_public_projects_yet': '公開プロジェクトはまだありません。',
+  'ui.public_projects.directory_sort': '並び順',
+  'ui.public_projects.published_newest_first': '公開日が新しい順',
+  'ui.public_projects.published_oldest_first': '公開日が古い順',
   'ui.public_projects.allow_search_indexing': '検索エンジンへの掲載を許可する',
   'ui.public_projects.search_indexing_help':
     '初期状態はOFFです。ONにすると、このプロジェクトと公開する問い・プ譜を検索対象として案内します。公開後の追加・編集も対象です。OFFでもURLを知る人は閲覧できます。検索掲載は保証されず、解除後も検索結果や第三者のコピーが残る場合があります。',
@@ -1345,7 +1348,7 @@ export const ja: Record<string, string> = {
   'ui.user_manual.under_before_publishing_review_personal_or_private_information_copyright':
     '「公開前のご確認」で、個人情報や公開を控えたい情報、著作権などの権利、公開プロジェクト一覧への掲載について確認します。すべての項目にチェックを入れて「OK」を押すと公開されます。',
   'ui.user_manual.share_the_displayed_public_url_the_project_is_also':
-    '表示された参照用URLを共有します。公開プロジェクト一覧にも掲載されます。',
+    '表示された参照用URLを共有します。公開プロジェクト一覧にも掲載されます。一覧では、公開日が新しい順・古い順に並べ替えられます。',
   'ui.user_manual.public_pages_can_be_viewed_without_signing_in_and':
     '公開ページはログインなしで閲覧でき、編集はできません。「ストック」「問い・気づき」「プ譜」のタブで一覧を切り替えられます。公開プ譜の関連ストックと問い・気づきは、見出しを押すと開閉できます。「◀」「▶」で前後の局面へ移動でき、画像を押すと選択中の局面を拡大して閲覧できます。ストックの添付画像・タイトル・URL・要約（要約せず保存した場合は原文）・要点・トピック、問い、紐づくプ譜の各局面・振り返りが公開されます。',
   'ui.user_manual.memories_private_notes_comments_in_details_retrieved_article_text':

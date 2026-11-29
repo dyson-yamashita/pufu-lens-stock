@@ -235,7 +235,9 @@ D1の`comments`テーブルに`target_type`（`stock / question / pufu`）、`ta
 - 公開後の追加・編集も反映されます。非公開にすると一覧・トップページへの掲載とURLからの参照が停止します。再公開時は同じURLを使います。
 - 公開ページと `/api/public/projects` 以下および `/api/public/featured-projects` のAPIは参照専用です。公開設定は所有者のログインセッションからのみ変更でき、MCPやショートカットのトークンでは変更できません。
 
-トップページに紹介するプロジェクトは Worker 環境変数 `FEATURED_PUBLIC_PROJECT_IDS` で指定します。参照URLの `/p/` に続く公開IDをカンマ区切りで並べます（例 `first-id,second-id`）。`GET /api/public/featured-projects` は現在公開中の指定プロジェクトを記載順に返します。未設定または空の場合は一覧へのリンクだけを表示します。公開プロジェクト一覧ではすべての公開プロジェクトをページごとに表示します。
+トップページに紹介するプロジェクトは Worker 環境変数 `FEATURED_PUBLIC_PROJECT_IDS` で指定します。参照URLの `/p/` に続く公開IDをカンマ区切りで並べます（例 `first-id,second-id`）。`GET /api/public/featured-projects` は現在公開中の指定プロジェクトを記載順に返します。未設定または空の場合は一覧へのリンクだけを表示します。
+
+公開プロジェクト一覧では、すべての公開プロジェクトを公開日が新しい順または古い順に表示します。切り替えると最初のページに戻ります。古い順ではページと `GET /api/public/projects` に `sort=oldest` を使い、未指定やその他の値は新しい順になります。並び順はページを移動しても保ちます。
 
 本番では、Cloudflare ダッシュボードで `pufu-lens-stock` Worker の **Settings → Variables and Secrets** を開き、`FEATURED_PUBLIC_PROJECT_IDS` を **Text** 型で設定します。本番デプロイ時は Worker に設定した値を保持します。ローカル開発では `.dev.vars` に同名の設定を渡します。
 
@@ -255,7 +257,7 @@ D1の`comments`テーブルに`target_type`（`stock / question / pufu`）、`ta
 
 公開プロジェクト一覧（`GET /api/public/projects`）だけは、ページごとのJSONをWorkers Cache APIに60秒保存します。各取得でD1の最新revisionを1行確認し、キャッシュがあれば一覧の取得・件数集計を省きます。公開プロジェクトの追加・公開設定・名前・紹介文・削除と、公開プロジェクト内のストック・問い・プ譜の追加・削除・所属・公開件数の変更（プ譜の完成状態・問いとの関連・局面を含む）は、DBトリガーが同じトランザクションでrevisionを更新します。非公開化や退会後の取得では、他拠点に残る旧revisionのキャッシュも再利用しません。キャッシュ投入が更新より遅れても旧revisionにだけ保存します。
 
-共有するのは従来の公開フィールドだけです。Cookieや認証情報をキャッシュキー・保存レスポンスに含めず、キーにはサーバー設定のorigin・revision・正規化したページ番号だけを使います。ブラウザ向けは引き続き`Cache-Control: no-store`です。個別の公開ページAPIと認証済みAPIはキャッシュしません。Cache APIが利用できない環境や読み書き障害時はDBから取得し、revisionを確認できない場合は旧キャッシュを返さずエラーにします。追加Secret・bindingは不要です。
+共有するのは従来の公開フィールドだけです。Cookieや認証情報をキャッシュキー・保存レスポンスに含めず、キーにはサーバー設定のorigin・revision・正規化したページ番号と並び順を使います。ブラウザ向けは引き続き`Cache-Control: no-store`です。個別の公開ページAPIと認証済みAPIはキャッシュしません。Cache APIが利用できない環境や読み書き障害時はDBから取得し、revisionを確認できない場合は旧キャッシュを返さずエラーにします。追加Secret・bindingは不要です。
 
 [本番環境の設定](#cloudflareの本番設定)に沿って本番ビルドを行った後、デプロイ前に `pnpm run db:migrate:production` で `0020_public_projects.sql`・`0035_public_directory_cache.sql`・`0043_public_directory_pufu_counts.sql` を含む未適用のマイグレーションを適用してください。既存プロジェクトも非公開のまま移行します。
 
