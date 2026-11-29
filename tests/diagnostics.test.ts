@@ -157,6 +157,14 @@ describe('応答・operation・背景処理の相関と失敗保持', () => {
       expect((await app.request('/api/v1/stocks', { headers: { Cookie: '' } })).status).toBe(401);
       expect((await app.request('/api/v1/questions?q=secret')).status).toBe(200);
       expect((await app.request('/api/v1/stocks?q=secret')).status).toBe(200);
+      expect(
+        (
+          await app.request('/api/v1/stocks', {
+            method: 'POST',
+            body: { type: 'text', project_id: 'alice-project', text: 'private-secret' },
+          })
+        ).status,
+      ).toBe(202);
       const failure = new Error('D1_ERROR: SELECT private-secret');
       const original = app.env.DB;
       app.env.DB = new Proxy(original, {
@@ -172,12 +180,16 @@ describe('応答・operation・背景処理の相関と失敗保持', () => {
         records
           .filter((record) => record.event === 'http_response_ready')
           .map((record) => record.status),
-      ).toEqual([200, 401, 200, 200, 500]);
+      ).toEqual([200, 401, 200, 200, 202, 500]);
       expect(records).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ operation: 'questions_list' }),
           expect.objectContaining({ operation: 'stocks_keyword' }),
-          expect.objectContaining({ phase: 'background', operation: 'dispatch_jobs' }),
+          expect.objectContaining({
+            method: 'POST',
+            phase: 'background',
+            operation: 'dispatch_jobs',
+          }),
         ]),
       );
       expect(errors.mock.calls).toEqual(

@@ -14,10 +14,12 @@ import type { SavedStock } from './types';
 export function SaveForm({
   projects,
   projectId,
+  onPartialSave,
   onDone,
 }: {
   projects: Project[];
   projectId: string | null;
+  onPartialSave: () => void;
   onDone: (duplicate: boolean, youtube: boolean, stock: SavedStock) => void;
 }) {
   useLanguage();
@@ -46,6 +48,7 @@ export function SaveForm({
       }
       onDone(result.duplicate, result.youtube, result.stock);
     } catch (e) {
+      onPartialSave();
       setError(t('stock_images.partial_save') + ' ' + applicationError((e as Error).message));
     } finally {
       setBusy(false);

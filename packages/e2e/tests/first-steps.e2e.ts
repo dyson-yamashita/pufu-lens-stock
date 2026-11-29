@@ -50,7 +50,8 @@ test('FIRST-001 はじめの3ステップから記事を保存し、その記事
       show_in_all_lists: false,
     });
     const destination = String(other.id);
-    await app.open(`/#project/${projectId}`);
+    expect(await browser.evaluate(() => window.location.hash)).toBe(`#project/${projectId}`);
+    await browser.reload();
     const guide = browser.locator('.first-steps');
     await expect(guide).toBeVisible();
     await expect(browser.locator('.first-steps .first-step-done')).toHaveCount(1);

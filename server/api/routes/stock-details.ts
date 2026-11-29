@@ -75,9 +75,11 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
     )
       .bind(c.req.param('id'), c.get('principal').user.id)
       .all<Question>();
-    c.executionCtx.waitUntil(
-      observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
-    );
+    if (rows.results.some(({ status }) => status === 'queued' || status === 'generating')) {
+      c.executionCtx.waitUntil(
+        observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
+      );
+    }
     return c.json({
       question: rows.results[0]
         ? withRelations(

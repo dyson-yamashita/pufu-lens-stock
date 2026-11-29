@@ -386,6 +386,8 @@ export default function App({
                     stock={openedStock}
                     projects={projects}
                     initialTab={stockOrigin.tab}
+                    refresh={refresh}
+                    onArticleRetry={reload}
                     onDone={completed}
                     onQuestion={openQuestion}
                     onDeleted={(message) => {

@@ -6,6 +6,7 @@ import type { MemoryResponse } from '../features/memory/types';
 import type { ProjectSettings } from '../features/projects/ProjectForm';
 import { applicationError } from '../i18n/i18n';
 import { api, ApiError, send } from '../lib/api';
+import { pollWhileVisible } from '../lib/polling';
 import type { useAppNavigation } from './useAppNavigation';
 type Options = {
   session: ReturnType<typeof useAppSession>;
@@ -67,54 +68,63 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
   useEffect(() => {
     if (!user?.onboarding_completed_at) return;
     const controller = new AbortController();
+    const showStockList = route.view === 'stocks';
+    const showMemory = showStockList || route.view === 'memory';
     setLoading(true);
-    let inFlight = false;
+    const params = new URLSearchParams({
+      q: search,
+      source: stockSource === 'favorites' ? 'all' : stockSource,
+      page: String(page),
+      limit: String(pageSize),
+    });
+    if (stockSource === 'favorites') params.set('favorite', 'true');
+    if (listProjectId) params.set('project_id', listProjectId);
     const load = async () => {
-      if (inFlight) return;
-      inFlight = true;
       const version = stockMutationVersion.current;
       const projectVersion = projectMutationVersion.current;
-      const params = new URLSearchParams({
-        q: search,
-        source: stockSource === 'favorites' ? 'all' : stockSource,
-        page: String(page),
-        limit: String(pageSize),
-      });
-      if (stockSource === 'favorites') params.set('favorite', 'true');
-      if (listProjectId) params.set('project_id', listProjectId);
       try {
+        const options = { signal: controller.signal };
         const [projectData, stockData, memoryData, tokenData] = await Promise.all([
-          api<{
-            projects: Project[];
-          }>('/api/v1/projects?include_reflections=true', { signal: controller.signal }),
-          api<{
-            stocks: Stock[];
-            total: number;
-          }>(`/api/v1/stocks?${params}`, {
-            signal: controller.signal,
-          }),
-          api<MemoryResponse>(
-            `/api/v1/memory${route.projectId ? `?project_id=${encodeURIComponent(route.projectId)}` : ''}`,
-            { signal: controller.signal },
-          ),
+          api<{ projects: Project[] }>('/api/v1/projects?include_reflections=true', options),
+          showStockList
+            ? api<{ stocks: Stock[]; total: number }>(`/api/v1/stocks?${params}`, options)
+            : undefined,
+          showMemory
+            ? api<MemoryResponse>(
+                `/api/v1/memory${route.projectId ? `?project_id=${encodeURIComponent(route.projectId)}` : ''}`,
+                options,
+              )
+            : undefined,
           route.view === 'shortcuts'
-            ? api<{
-                tokens: TokenInfo[];
-              }>('/api/v1/tokens', { signal: controller.signal })
-            : Promise.resolve({ tokens: [] }),
+            ? api<{ tokens: TokenInfo[] }>('/api/v1/tokens', options)
+            : undefined,
         ]);
-        if (!controller.signal.aborted) {
-          if (projectVersion === projectMutationVersion.current) setProjects(projectData.projects);
-          if (version === stockMutationVersion.current) {
-            setStocks(stockData.stocks);
-            setTotal(stockData.total);
-            if (page > 1 && page > Math.max(1, Math.ceil(stockData.total / pageSize)))
-              setPage(Math.max(1, Math.ceil(stockData.total / pageSize)));
+        if (controller.signal.aborted) return;
+        if (projectVersion === projectMutationVersion.current) {
+          setProjects(projectData.projects);
+          const scope = route.projectId ?? listProjectId;
+          if (scope && !projectData.projects.some((project) => project.id === scope)) {
+            if (route.projectId) navigate('stocks');
+            else if (scope === libraryProjectId) filterProject(null);
           }
-          setMemoryResponse(memoryData);
-          setTokens(tokenData.tokens);
-          setError('');
         }
+        if (stockData && version === stockMutationVersion.current) {
+          setStocks(stockData.stocks);
+          setTotal(stockData.total);
+          const lastPage = Math.max(1, Math.ceil(stockData.total / pageSize));
+          if (page > lastPage) setPage(lastPage);
+        }
+        if (memoryData) setMemoryResponse(memoryData);
+        setTokens(tokenData?.tokens ?? []);
+        setError('');
+        return (
+          Boolean(memoryData?.pending) ||
+          Boolean(
+            stockData?.stocks.some(
+              (stock) => stock.status !== 'ready' && stock.status !== 'failed',
+            ),
+          )
+        );
       } catch (e) {
         if (controller.signal.aborted) return;
         if ((e as ApiError).status === 401) setUser(null);
@@ -122,17 +132,13 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
         else if ((e as ApiError).status === 404 && libraryProjectId) filterProject(null);
         else setError(applicationError((e as Error).message));
       } finally {
-        inFlight = false;
         if (!controller.signal.aborted) setLoading(false);
       }
     };
-    void load();
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void load();
-    }, 5000);
+    const stop = pollWhileVisible(load);
     return () => {
       controller.abort();
-      window.clearInterval(interval);
+      stop();
     };
   }, [
     user,
@@ -150,37 +156,31 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
   useEffect(() => {
     if (!user?.onboarding_completed_at || route.view !== 'stock' || !route.detailId) return;
     const controller = new AbortController();
-    let inFlight = false;
+    const { detailId } = route;
     const load = async () => {
-      if (inFlight) return;
-      inFlight = true;
       const version = stockMutationVersion.current;
       try {
         const { stock } = await api<{ stock: Stock }>(
-          `/api/v1/stocks/${encodeURIComponent(route.detailId!)}`,
+          `/api/v1/stocks/${encodeURIComponent(detailId)}`,
           { signal: controller.signal },
         );
         if (!controller.signal.aborted && version === stockMutationVersion.current) {
           setOpenedStock(stock);
           setStockError('');
         }
+        return stock.status !== 'ready' && stock.status !== 'failed';
       } catch (error) {
         if (!controller.signal.aborted) {
           if ((error as ApiError).status === 401) setUser(null);
           if ([403, 404].includes((error as ApiError).status)) setOpenedStock(null);
           setStockError(applicationError((error as Error).message));
         }
-      } finally {
-        inFlight = false;
       }
     };
-    void load();
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void load();
-    }, 5000);
+    const stop = pollWhileVisible(load);
     return () => {
       controller.abort();
-      window.clearInterval(interval);
+      stop();
     };
   }, [user, route.view, route.detailId, refresh]);
 

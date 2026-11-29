@@ -25,6 +25,8 @@ export function StockDetail({
   stock,
   projects,
   initialTab,
+  refresh,
+  onArticleRetry,
   onDone,
   onDeleted,
   onQuestion,
@@ -35,6 +37,8 @@ export function StockDetail({
   stock: Stock;
   projects: Project[];
   initialTab: 'summary' | 'question';
+  refresh: number;
+  onArticleRetry: () => void;
   onDone: (message: string) => void;
   onDeleted: (message: string) => void;
   onQuestion: (id: string) => void;
@@ -367,7 +371,15 @@ export function StockDetail({
           )}
         </div>
       ) : tab === 'question' ? (
-        <StockQuestion stockId={stock.id} onQuestion={onQuestion} />
+        <StockQuestion
+          stockId={stock.id}
+          refresh={refresh}
+          onQuestion={onQuestion}
+          onArticleRetry={() => {
+            setContent(undefined);
+            onArticleRetry();
+          }}
+        />
       ) : tab === 'images' ? (
         <StockImages key={stock.id} stockId={stock.id} />
       ) : tab === 'content' ? (

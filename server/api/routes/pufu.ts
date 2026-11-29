@@ -91,9 +91,11 @@ export function registerPufuRoutes(app: Hono<AppEnv>) {
     if (!row) throw new HTTPException(404, { message: 'プ譜が見つかりません。' });
     const { score_json, input_json, ...pufu } = row;
     const phaseRows = phases.results as (Omit<PufuPhase, 'score'> & { score_json: string })[];
-    c.executionCtx.waitUntil(
-      observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
-    );
+    if (pufu.status === 'queued' || pufu.status === 'generating') {
+      c.executionCtx.waitUntil(
+        observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
+      );
+    }
     return c.json({
       pufu: {
         ...pufu,

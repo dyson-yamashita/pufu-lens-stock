@@ -11,3 +11,15 @@ export function isDocumentationPath(path: string): boolean {
 export function requiresApplicationValidation(paths: string[]): boolean {
   return paths.length === 0 || paths.some((path) => !isDocumentationPath(path));
 }
+
+export function requiresProductionDeployment(paths: string[]): boolean {
+  return (
+    paths.length === 0 ||
+    paths.some(
+      (path) =>
+        path !== 'README.md' &&
+        !(path.startsWith('docs/') && isDocumentationPath(path)) &&
+        !/^docs\/screenshots\/[^/]+\.(?:png|jpe?g|webp)$/.test(path),
+    )
+  );
+}

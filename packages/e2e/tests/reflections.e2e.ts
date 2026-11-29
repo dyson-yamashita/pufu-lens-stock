@@ -70,6 +70,18 @@ test('REFLECTION-001 周期を設定し、振り返りの問いが通常の一�
     await setOtherSchedules(true);
   }
 
+  await expect
+    .poll(
+      async () => {
+        const result = (await fixture.request(
+          `/questions?project_id=${fixture.projectId}&include_reflections=true`,
+        )) as { questions: { is_reflection: number }[] };
+        return result.questions.some(({ is_reflection }) => is_reflection === 1);
+      },
+      { timeout: 30000 },
+    )
+    .toBe(true);
+  await browser.reload();
   const card = browser.locator('.question-grid .question-card');
   const source = card.getByRole('button', title, { exact: true });
   await expect(source).toBeVisible({ timeout: 30000 });

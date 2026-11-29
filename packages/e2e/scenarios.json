@@ -78,6 +78,9 @@
     "title": "テキストの保存と再表示",
     "sources": [
       "src/app/App.tsx",
+      "src/app/AppModals.tsx",
+      "src/app/useAppData.ts",
+      "src/lib/polling.ts",
       "src/features/stocks/StockImages.tsx",
       "src/features/stocks/StockImageCarousel.tsx",
       "src/features/stocks/StockImageDialog.tsx",
@@ -113,9 +116,9 @@
       "要約直下の画像表示、単一画像では切替なし、複数画像では前後移動と枚数表示（左右キー・横swipe・読み込み再試行はVitest、画像5枚上限はAPI/MCPでVitest）",
       "要約と画像タブの添付画像を同じ詳細URL上のモーダルで拡大。desktop・phone・568×320の横向き画面で縦長画像の収まりを確認し、閉じるボタンとEscape、閉じた後の選択とフォーカスの復帰を確認",
       "ストック一覧の要約直下に本文幅（最大320px）の画像プレビューを表示。1枚では切替なし、複数枚では前後ボタン・左右キー・横スワイプのイベントで切り替え、枚数を表示する。縦長画像全体を表示し切替前後の高さを維持。画像クリックで詳細を開き、削除後の一覧への反映と添付なしの非表示、両幅のlight/darkを確認。検索方式別の添付順・未保存画像の除外・所有者分離はVitestで確認",
-      "新規保存時の画像選択、画像保存だけ失敗した後の再試行で本文と画像を重複作成しない",
+      "新規保存時の画像選択、画像保存だけ失敗した時点で本文を一覧に表示し、再試行後は本文と画像を重複作成せず画像も一覧に反映する",
       "画像タブでファイル添付、実画像の表示、再読込後の保持、削除キャンセルと削除後の不在、匿名の画像取得拒否（形式・枚数・権限・障害時の後処理はVitest）",
-      "MCPの本文採用と同じ保存APIで長文・改行・空白を保持し、再読込後も要約欄へ原文を表示。本文中のURLは詳細画面で別タブのリンクとして表示（MCPの引数・再送・権限・URL・通常保存との共存はVitest）",
+      "MCPの本文採用と同じ保存APIで長文・改行・空白を保持し、一覧を再読み込みして開いた詳細と、その詳細の再読込後に要約欄へ原文を表示。本文中のURLは別タブのリンクとして表示（MCPの引数・再送・権限・URL・通常保存との共存はVitest）",
       "詳細の入力した本文を編集し、キャンセル時は元の本文、保存失敗時は入力内容を保持。再試行で保存し、要約を更新。再読込後も同じストックに編集した本文・保存先が残る",
       "同じ記事の明示的な次ページを制限付きで取得（取得処理はVitestで検証）",
       "Canvas要素を含む記事でも本文と次ページを取得（本番用ビルド後の取得処理はVitestで検証）",
@@ -128,6 +131,8 @@
     "title": "URL記事の取得状態と失敗後の再試行",
     "sources": [
       "src/app/App.tsx",
+      "src/app/useAppData.ts",
+      "src/lib/polling.ts",
       "server/features/stocks/ingest.ts",
       "server/features/stocks/article-text.ts",
       "server/features/stocks/speaker-deck.ts",
@@ -152,6 +157,7 @@
     ],
     "aspects": [
       "URL入力から実際の取得・本文抽出・要約・保存と再読込までを確認。取得中を確認してからテスト専用HTTP fixtureを解放する",
+      "処理中の再取得と完了後の停止、画面復帰での更新、画面に不要なデータの取得省略はVitestで確認",
       "取得した本文を表示し、本文を編集するボタンがないことを確認",
       "短い本文しか取得できないURLは取得失敗のまま、詳細画面の再読込後も『取得した本文』に抽出文字列を表示",
       "Speaker Deck資料のURLを保存すると、スライド順のTranscriptが『取得した本文』に表示される。広告とPDF取得条件はVitestで照合する",
@@ -485,6 +491,8 @@
       "src/features/questions/QuestionForm.tsx",
       "src/features/questions/Questions.tsx",
       "src/app/App.tsx",
+      "src/app/useAppData.ts",
+      "src/lib/polling.ts",
       "server/api/app.ts",
       "shared/domain.ts",
       "src/features/stocks/SaveForm.tsx",
@@ -502,7 +510,7 @@
     ],
     "aspects": [
       "プロジェクト作成済みから記事保存・問い追加で3ステップを完了",
-      "保存先と記事を問いフォームへ引き継ぐ",
+      "別の保存先を準備したあとに一覧を再読み込みし、記事を保存した先と記事自体を問いフォームへ引き継ぐ",
       "再読込後も完了した案内は非表示"
     ]
   },
@@ -533,6 +541,7 @@
     "sources": [
       "src/features/projects/ProjectForm.tsx",
       "src/features/questions/Questions.tsx",
+      "src/lib/polling.ts",
       "src/features/questions/QuestionPage.tsx",
       "src/features/questions/QuestionSettings.tsx",
       "src/features/questions/questions.css",
@@ -547,7 +556,7 @@
     ],
     "aspects": [
       "プロジェクト設定を開いた直後はプロジェクト名の入力欄にフォーカスが移らない",
-      "毎月の周期を保存し、月初に問い・気づきの一覧へカードが自動で追加されること、参照ストックの表示とメモの保存・再表示を両画面幅で確認",
+      "毎月の周期を保存し、月初の処理後に問い・気づきの一覧を再読み込みして自動追加されたカードを確認。参照ストックの表示とメモの保存・再表示を両画面幅で確認",
       "すべての周期の締め時刻、未回答の問いの追加、保存済みの回答のメモ表示、見送り済みを除くこと、本人に限定したカードの読み書きはVitestで検証"
     ]
   },
@@ -802,6 +811,8 @@
     "title": "スマホの一覧件数とページ切替",
     "sources": [
       "src/app/App.tsx",
+      "src/app/useAppData.ts",
+      "src/lib/polling.ts",
       "src/features/questions/Questions.tsx",
       "server/api/app.ts",
       "src/features/stocks/ArticleCard.tsx",
@@ -816,7 +827,7 @@
     ],
     "aspects": [
       "すべてのストック・問いを保存先で絞り、phoneは6件、desktopは従来どおり24件。次へ・前へで重複なく切り替わり、先頭ページに戻ると同じ項目を表示。総ページ数・末尾ページ1件・前後ボタンの無効化を確認",
-      "phoneは次へ・前へで画面先頭へ移動。PCで明示的にスクロールしないこと、取得件数の入力検証と所有者分離はVitestで確認。データは通常APIからURLのみ保存するダミーYouTubeリンクと手動の問いを登録し、メモリ生成枠や他シナリオへ影響させない"
+      "phoneは次へ・前へで画面先頭へ移動。PCで明示的にスクロールしないこと、取得件数の入力検証と所有者分離はVitestで確認。データは通常APIからURLのみ保存するダミーYouTubeリンクと手動の問いを登録し、メモリ生成枠や他シナリオへ影響させない。ストック一覧を再読み込みしてから検証する"
     ]
   }
 ]

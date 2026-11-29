@@ -116,7 +116,7 @@ Web記事や入力テキストを保存し、要約・問い・メモリ・プ�
 
 Worker更新前に `0033_privacy_onboarding.sql` を適用します。メール列を削除し、由来を判別できない旧表示名とGoogleプロフィール画像を消去して、既存利用者にも登録・同意を求めます。内部ユーザーID・セッション・プロジェクト等を維持し、Google名を入力に使ったユーザーメモリは破棄します。旧世代のユーザーメモリ処理を無効化し、登録完了時に保存済みコンテンツからの再生成を予約します。自由入力された本文の個人情報や、過去の基盤ログ・バックアップの消去はこのマイグレーションの対象外です。
 
-AI生成結果のD1キャッシュも削除し、旧ユーザーメモリのWorkflow状態は永続キュー `privacy_cleanup_jobs` を使って毎分のCronで10件ずつ削除します。外部削除の失敗時は要求を残し、次回再試行します。ローカルデモではMiniflareの制約によりWorkflowの停止まで行います。古いAI処理が後から終了しても、世代と登録状態を確認して結果をDBへ書き戻しません。
+AI生成結果のD1キャッシュも削除し、旧ユーザーメモリとプ譜のWorkflow状態は永続キュー `privacy_cleanup_jobs` を使ってUTC毎時0分の保守で最大10件ずつ削除します。外部削除の失敗時は要求を残し、次の保守で再試行します。ローカルデモではMiniflareの制約によりWorkflowの停止まで行います。古いAI処理が後から終了しても、世代と登録状態を確認して結果をDBへ書き戻しません。
 
 続けて `0034_pufu_memory_privacy.sql` を適用し、プ譜生成用の内部入力に複製された旧ユーザーメモリも消去します。現在のプ譜生成は個人・プロジェクトのメモリをAI入力に含めず、旧Workflowの入力キャッシュに残るメモリも送信しません。完成済みのプ譜本文・局面や、利用者自身の補足は保持します。
 
@@ -620,7 +620,7 @@ AI処理はD1の利用枠を原子的に確保してからWorkflowを起動し�
 
 同じジョブの利用枠は再計上せず、完了済みのAIステップはD1に保存した結果を再利用します。応答受領後の形式エラーは初回を含め同じステップにつき最大10試行で、再試行の間隔は5秒固定です。すべて実呼び出し枠を消費します。通信断など生成の成否が不明な場合は同じステップの自動再発行を禁止します。結果保存前に中断した記録は10分経過後、CronがWorkflowの終端状態を確認して失敗に移し、枠を解放します。Workflow状態を取得できない間は安全側で枠を保持します。失敗後の新しい再試行は再び利用枠を消費します。API受付時の予約は失敗でも返却しません。
 
-保存履歴・実呼び出し履歴は30日で整理し、実行中の呼び出しと必要な再実行結果は保持します。生成結果・履歴にはユーザーの資料を含むためD1の既存のアクセス制御下で管理します。
+保存履歴・AI利用履歴は、UTC毎時0分のCronで30日を過ぎたものを整理します。実行中の呼び出しと必要な再実行結果は保持します。失敗から30日を過ぎた記事取得ジョブは、記事が削除されたか後続世代に切り替わったものを対象に、同じCronで最大10件ずつ確認します。対応するWorkflowが消去済み、または終端状態を確認して保存状態を削除できた場合にジョブを整理します。最新世代の記事のエラー表示と手動再試行は引き続き利用できます。生成結果・履歴にはユーザーの資料を含むためD1の既存のアクセス制御下で管理します。
 
 プロフィールの「利用状況」では、今週・今月・全体のストック・問い・プ譜・局面の登録数とAI使用量を表示します。プ譜登録数の横に、細い区切り線を挟んで局面登録数を表示します。日本時間で、週は月曜、月は1日を開始日とします。登録数は一覧で非表示にしたプロジェクトも含む全プロジェクトの現存レコードを登録日で集計し、削除済みを除きます。局面登録数には最初の局面も含め、各局面の登録日で集計します。
 
@@ -778,7 +778,7 @@ Workers AI、Browser Run、Workflowsの利用量に応じた費用が発生し�
 
 ### GitHub Actionsによる自動デプロイ
 
-[CI](../.github/workflows/ci.yml) は、`main` 向けPRの作成・更新時に検証のみを実行します。[Cloudflare Deploy](../.github/workflows/cloudflare-deploy.yml) は、PRのマージなどで `main` が更新されたときだけ起動し、本番設定でビルドしてから既存の本番環境へデプロイします。PRの更新時はデプロイ用ワークフロー自体が起動しません。元リポジトリ `dyson-yamashita/pufu-lens-stock` の `main` 更新だけがデプロイ対象です。forkのPRや別ブランチからはデプロイしません。文書だけの変更でも、main更新時はデプロイ用ワークフローの対象です。
+[CI](../.github/workflows/ci.yml) は、`main` 向けPRの作成・更新時に検証のみを実行します。[Cloudflare Deploy](../.github/workflows/cloudflare-deploy.yml) は、PRのマージなどで `main` が更新されたとき、または `main` を指定した手動実行で起動し、本番設定でビルドしてから既存の本番環境へデプロイします。PRの更新時はデプロイ用ワークフロー自体が起動しません。元リポジトリ `dyson-yamashita/pufu-lens-stock` の `main` だけがデプロイ対象です。forkのPRや別ブランチからはデプロイしません。main更新時の差分がREADME、通常の文書、または `docs/screenshots/` の説明画像だけの場合、本番デプロイを省略します。前回の失敗からの復旧などで再デプロイする場合は、Actionsから `main` を指定して手動実行できます。
 
 初期設定として、リポジトリの **Settings → Environments → New environment** で `production` を作成し、Environment secretsに次の2つを登録してください。値をIssue・PR・チャットや設定ファイルに貼り付けないでください。
 
@@ -821,7 +821,7 @@ gh api repos/{owner}/{repo}/rulesets
 実行順は次のとおりです。
 
 1. マージ前にPRの [CI](../.github/workflows/ci.yml) で検証し、必須チェック `Check` を通過させます。マージ後のデプロイではこの検証を繰り返しません。
-2. デプロイジョブの `pnpm install --frozen-lockfile` はSecretsを渡さず実行します。`pnpm run build:production` にだけEnvironment secretsの `APP_URL`、`D1_DATABASE_ID`、`OAUTH_KV_ID` を渡します。Cloudflareのデプロイ認証情報やGoogle OAuthのSecretはビルドに渡しません。
+2. デプロイジョブは同時に1つだけ実行し、開始時点の `main` を取得します。デプロイジョブの `pnpm install --frozen-lockfile` はSecretsを渡さず実行します。`pnpm run build:production` にだけEnvironment secretsの `APP_URL`、`D1_DATABASE_ID`、`OAUTH_KV_ID` を渡します。Cloudflareのデプロイ認証情報やGoogle OAuthのSecretはビルドに渡しません。
 3. 最後のステップだけに `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` のSecretsを渡し、未設定なら値を表示せず停止します。未適用の本番D1マイグレーションを順に適用し、成功後に `pnpm run deploy:workers` でPDF専用Worker、本体Workerの順に更新します。PDF専用Workerの配置が失敗したら本体の更新を行いません。
 
 依存関係は `pnpm-lock.yaml` と `pnpm install --frozen-lockfile` で固定します。脆弱性対策のoverrideと依存パッケージのビルド許可は `pnpm-workspace.yaml` にまとめ、許可済みの `esbuild`・`sharp`・`workerd` のビルドスクリプトだけを実行します。従来から実行していない `core-js-pure` のインストールスクリプトは、pnpm 11でも実行しないよう明示しています。開発用のWranglerも明示的な依存として固定しています。

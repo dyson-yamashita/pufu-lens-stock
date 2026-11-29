@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { requiresApplicationValidation } from '../scripts/change-scope';
+import {
+  requiresApplicationValidation,
+  requiresProductionDeployment,
+} from '../scripts/change-scope';
 
 describe('変更内容によるアプリ検証の選択', () => {
   it('通常の文書だけならアプリ検証を要求しない', () => {
@@ -61,9 +64,9 @@ describe('CIのGit差分判定', () => {
       git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-m', message);
       return git('rev-parse', 'HEAD');
     };
-    const classify = (base: string, head: string) => {
+    const classify = (base: string, head: string, mode?: 'deployment') => {
       writeFileSync(output, '');
-      execFileSync(process.execPath, [script, base, head], {
+      execFileSync(process.execPath, [script, base, head, ...(mode ? [mode] : [])], {
         cwd: directory,
         env: { ...process.env, GITHUB_OUTPUT: output },
         stdio: 'pipe',
@@ -80,18 +83,21 @@ describe('CIのGit差分判定', () => {
       writeFileSync(join(directory, 'README.md'), 'updated\n');
       const docs = commit('docs');
       expect(classify(base, docs)).toBe('application=false\n');
+      expect(classify(base, docs, 'deployment')).toBe('deploy=false\n');
       expect(classify(base, base)).toBe('application=true\n');
 
       git('switch', 'main');
       writeFileSync(join(directory, 'src/feature.ts'), 'export const value = 2;\n');
       const advancedBase = commit('advance main');
       expect(classify(advancedBase, docs)).toBe('application=false\n');
+      expect(classify(advancedBase, docs, 'deployment')).toBe('deploy=true\n');
 
       git('switch', 'docs');
       mkdirSync(join(directory, 'docs'));
       git('mv', 'src/feature.ts', 'docs/feature.md');
       const renamed = commit('move implementation into docs');
       expect(classify(base, renamed)).toBe('application=true\n');
+      expect(classify(base, renamed, 'deployment')).toBe('deploy=true\n');
       expect(() => classify('0'.repeat(40), docs)).toThrow();
       expect(readFileSync(output, 'utf8')).toBe('');
       expect(() => classify('--invalid', docs)).toThrow();
@@ -100,4 +106,21 @@ describe('CIのGit差分判定', () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+});
+
+describe('変更内容による本番デプロイの選択', () => {
+  it('README、通常の文書と説明用スクリーンショットだけなら省略する', () => {
+    expect(
+      requiresProductionDeployment(['README.md', 'docs/SPEC.md', 'docs/screenshots/setup.png']),
+    ).toBe(false);
+  });
+
+  it.each([
+    'migrations/0065_new.sql',
+    '.github/workflows/cloudflare-deploy.yml',
+    'public/fonts/README.md',
+    'docs/AGENTS.md',
+  ])('文書と %s が混在する場合はデプロイする', (path) =>
+    expect(requiresProductionDeployment(['README.md', path])).toBe(true),
+  );
 });
