@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Response as CacheResponse } from 'miniflare';
+import type { PublicList, PublicProject } from '../shared/public-project';
 import { testApp } from './helpers';
 import { publishPublicViews } from '../server/features/public-projects/public-views';
 
@@ -124,9 +125,11 @@ describe('公開プロジェクト一覧のキャッシュ', () => {
     ['退会の連鎖削除', "DELETE FROM users WHERE id='alice'"],
   ])('%s後は、他拠点に旧キャッシュが残っていても一覧に表示しない', async (_, sql) => {
     expect(await (await directory()).json()).toMatchObject({ total: 1 });
+    expect(await (await directory('?sort=oldest')).json()).toMatchObject({ total: 1 });
     // 失効は拠点内のdeleteではなくDB側のrevisionで決まる。
     await app.env.DB.prepare(sql).run();
     expect(await (await directory()).json()).toMatchObject({ total: 0, items: [] });
+    expect(await (await directory('?sort=oldest')).json()).toMatchObject({ total: 0, items: [] });
   });
 
   it.each([
@@ -212,27 +215,47 @@ describe('公開プロジェクト一覧のキャッシュ', () => {
     expect(await (await directory()).json()).toMatchObject({ items: [{ question_count: 0 }] });
   });
 
-  it('ページ・公開範囲を分離し、Cookieや任意クエリを共有内容に混ぜない', async () => {
+  it('ページと並び順ごとに公開一覧を分離し、Cookieや任意クエリを共有内容に混ぜない', async () => {
     await app.env.DB.batch(
       Array.from({ length: 13 }, (_, i) =>
         app.env.DB.prepare(
-          "INSERT INTO projects (id,user_id,name,is_public,public_id,published_at) VALUES (?,'bob',?,1,?,'2026-10-30')",
-        ).bind(`extra-${i}`, `公開 ${i}`, `public-${String(i).padStart(2, '0')}`),
+          "INSERT INTO projects (id,user_id,name,is_public,public_id,published_at) VALUES (?,'bob',?,1,?,?)",
+        ).bind(
+          `extra-${i}`,
+          `公開 ${i}`,
+          `public-${String(i).padStart(2, '0')}`,
+          `2026-10-${15 + Math.floor(i / 2)}`,
+        ),
       ),
     );
     await app.env.DB.prepare(
       "UPDATE projects SET name='SECRET_PRIVATE',description='SECRET_DESCRIPTION' WHERE id='alice-second'",
     ).run();
-    const page1 = await (await directory('?page=1&ignored=malicious')).json();
-    const page2 = await (await directory('?page=2')).json();
+    const listing = async (query: string): Promise<PublicList<PublicProject>> =>
+      (await directory(query)).json();
+    const page1 = await listing('?page=1&ignored=malicious');
+    const page2 = await listing('?page=2');
     expect(page1).toMatchObject({ total: 14, page: 1, has_more: true });
     expect(page2).toMatchObject({ total: 14, page: 2, has_more: false });
-    expect((page1 as { items: unknown[] }).items).toHaveLength(12);
-    expect((page2 as { items: unknown[] }).items).toHaveLength(2);
+    expect(page1.items).toHaveLength(12);
+    expect(page2.items).toHaveLength(2);
+    const oldest1 = await listing('?sort=oldest');
+    const oldest2 = await listing('?page=2&sort=oldest');
+    expect(oldest1.items).toHaveLength(12);
+    expect(oldest2.items).toHaveLength(2);
+    const oldestIds = [...oldest1.items, ...oldest2.items].map((project) => project.public_id);
+    expect(oldestIds).toEqual([
+      ...Array.from({ length: 13 }, (_, i) => `public-${String(i).padStart(2, '0')}`),
+      'public-alice',
+    ]);
+    const newestIds = [...page1.items, ...page2.items].map((project) => project.public_id);
+    expect(newestIds).toEqual([...oldestIds].reverse());
+    expect(await listing('?page=1&sort=unsupported')).toEqual(page1);
+    expect(await listing('?sort=oldest&ignored=malicious')).toEqual(oldest1);
     expect(await (await directory('', { Cookie: 'stock_session=bob-session' })).json()).toEqual(
       page1,
     );
-    const text = JSON.stringify([page1, page2]);
+    const text = JSON.stringify([page1, page2, oldest1, oldest2]);
     expect(text).not.toContain('SECRET');
     expect(text).not.toContain('user_id');
     expect(text).not.toContain('malicious');

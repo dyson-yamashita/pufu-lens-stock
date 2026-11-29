@@ -1,7 +1,11 @@
 import { ArrowRight } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { Language } from '../../../shared/locale';
-import type { PublicList, PublicProject } from '../../../shared/public-project';
+import {
+  normalizePublicProjectSort,
+  type PublicList,
+  type PublicProject,
+} from '../../../shared/public-project';
 import { homePath } from '../../../shared/site-paths';
 import BrandLogo from '../../components/BrandLogo';
 import { t, translateUi, useLanguage } from '../../i18n/i18n';
@@ -46,9 +50,15 @@ export function PublicProjectDirectoryShell({
 
 export function PublicProjectDirectory() {
   const { language } = useLanguage();
+  const sortId = useId();
   const [page, setPage] = useState(initialPublicPage);
+  const [sort, setSort] = useState(() =>
+    normalizePublicProjectSort(new URLSearchParams(window.location.search).get('sort')),
+  );
+  const params = new URLSearchParams({ page: String(page) });
+  if (sort === 'oldest') params.set('sort', sort);
   const { data, error, reload } = useResource<PublicList<PublicProject>>(
-    `/api/public/projects?page=${page}`,
+    `/api/public/projects?${params}`,
   );
   useEffect(() => {
     document.title = `${translateUi(language, 'ui.public_projects.directory')} | Pufu Lens`;
@@ -63,8 +73,26 @@ export function PublicProjectDirectory() {
       );
   }, [language]);
 
+  function changeSort(value: string) {
+    const next = normalizePublicProjectSort(value);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('page');
+    if (next === 'oldest') url.searchParams.set('sort', next);
+    else url.searchParams.delete('sort');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    setSort(next);
+    setPage(1);
+  }
+
   return (
     <PublicProjectDirectoryShell language={language}>
+      <div className="public-directory-sort">
+        <label htmlFor={sortId}>{t('ui.public_projects.directory_sort')}</label>
+        <select id={sortId} value={sort} onChange={(event) => changeSort(event.target.value)}>
+          <option value="newest">{t('ui.public_projects.published_newest_first')}</option>
+          <option value="oldest">{t('ui.public_projects.published_oldest_first')}</option>
+        </select>
+      </div>
       {!data ? (
         <ResourceState error={error} retry={reload} />
       ) : (

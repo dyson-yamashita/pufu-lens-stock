@@ -6,6 +6,12 @@ import type { StockImage } from './stock-images';
 export const publicListPageSize = 12;
 export const publicListPageLimit = 5000;
 
+export type PublicProjectSort = 'newest' | 'oldest';
+
+export function normalizePublicProjectSort(value: string | null | undefined): PublicProjectSort {
+  return value === 'oldest' ? 'oldest' : 'newest';
+}
+
 export type PublicViewTotals = Record<'project' | 'stocks' | 'questions' | 'pufus', number>;
 
 export type PublicViewRankingItem = {

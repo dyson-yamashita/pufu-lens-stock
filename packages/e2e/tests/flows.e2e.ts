@@ -803,6 +803,15 @@ test('PUBLIC-001 公開前に確認し匿名で閲覧でき非公開化後は取
   await expect(directoryHeading).toBeVisible();
   await expect(browser.locator(`${projectHref} .public-card-footer`)).toContainText('1 プ譜');
   await expect(publicViewCounts).toHaveCount(0);
+  const directorySort = screen.getByLabel('並び順', { exact: true });
+  await expect(directorySort).toHaveValue('newest');
+  await directorySort.selectOption({ label: '公開日が古い順' });
+  expect(await browser.evaluate(() => window.location.search)).toBe('?sort=oldest');
+  await app.open('/public/projects?sort=oldest');
+  await expect(directorySort).toHaveValue('oldest');
+  await expect(projectCard).toBeVisible();
+  await directorySort.selectOption({ label: '公開日が新しい順' });
+  expect(await browser.evaluate(() => window.location.search)).toBe('');
   await app.open('/manual');
   const manualDirectoryLink = screen.getByRole('link', '公開プロジェクト一覧を見る', {
     exact: true,

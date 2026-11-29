@@ -2,7 +2,11 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import type { ArticleSummary } from '../../../shared/domain';
-import { publicListPageLimit, publicListPageSize } from '../../../shared/public-project';
+import {
+  normalizePublicProjectSort,
+  publicListPageLimit,
+  publicListPageSize,
+} from '../../../shared/public-project';
 import type {
   Publication,
   PublicProject,
@@ -114,6 +118,8 @@ export function publicProjectsApp() {
   });
   app.get('/projects', async (c) => {
     const { page, limit, offset } = pageOptions(c.req.query('page'));
+    const sort = normalizePublicProjectSort(c.req.query('sort'));
+    const direction = sort === 'oldest' ? 'ASC' : 'DESC';
     let cache: Cache | undefined;
     try {
       if (typeof caches !== 'undefined') cache = await caches.open('public-project-directory');
@@ -128,7 +134,7 @@ export function publicProjectsApp() {
       ).first<string>('revision');
       if (!revision) throw new Error('Public directory revision is missing');
       cacheKey = new Request(
-        new URL(`/__cache/public-projects/v3/${revision}?page=${page}`, c.env.APP_URL),
+        new URL(`/__cache/public-projects/v4/${revision}?page=${page}&sort=${sort}`, c.env.APP_URL),
       );
       try {
         const cached = await cache.match(cacheKey);
@@ -140,7 +146,7 @@ export function publicProjectsApp() {
     }
     const [rows, count] = await c.env.DB.batch<Record<string, unknown>>([
       c.env.DB.prepare(
-        `SELECT ${projectColumns} FROM projects p WHERE p.is_public=1 ORDER BY p.published_at DESC,p.public_id DESC LIMIT ? OFFSET ?`,
+        `SELECT ${projectColumns} FROM projects p WHERE p.is_public=1 ORDER BY p.published_at ${direction},p.public_id ${direction} LIMIT ? OFFSET ?`,
       ).bind(limit, offset),
       c.env.DB.prepare('SELECT COUNT(*) AS total FROM projects WHERE is_public=1'),
     ]);

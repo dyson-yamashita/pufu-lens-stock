@@ -178,9 +178,15 @@ theorem edit_retains_public_id (s : State) (e : Editor) (publish : Bool) (newId 
   simp only [changePublication]
   split <;> simp [h]
 
+inductive DirectorySort where
+  | newest
+  | oldest
+  deriving DecidableEq, Repr
+
 structure CacheEntry where
   generation : Nat
   page : Nat
+  sort : DirectorySort
   deriving DecidableEq, Repr
 
 inductive DirectoryResult where
@@ -189,24 +195,24 @@ inductive DirectoryResult where
   | cached (generation : Nat) (page : Nat)
   deriving DecidableEq, Repr
 
-/-- Called only with a validated page. Revision failure denies only the available-cache path. -/
+/-- Called with a validated page and normalized sort. Revision failure denies the cache path. -/
 def directory (cacheAvailable : Bool) (revision : Option Nat) (entry : CacheEntry)
-    (page : Nat) : DirectoryResult :=
+    (page : Nat) (sort : DirectorySort) : DirectoryResult :=
   if cacheAvailable then
     match revision with
     | none => .denied
     | some current =>
-      if entry.generation = current ∧ entry.page = page then .cached current page
+      if entry.generation = current ∧ entry.page = page ∧ entry.sort = sort then .cached current page
       else .database
   else .database
 
-theorem missing_revision_fail_closed (entry : CacheEntry) (page : Nat) :
-    directory true none entry page = .denied := rfl
+theorem missing_revision_fail_closed (entry : CacheEntry) (page : Nat) (sort : DirectorySort) :
+    directory true none entry page sort = .denied := rfl
 
 theorem cached_requires_current_generation (revision : Option Nat) (entry : CacheEntry)
-    (page gen cachedPage : Nat)
-    (h : directory true revision entry page = .cached gen cachedPage) :
-    revision = some gen ∧ entry.generation = gen ∧ entry.page = page := by
+    (page gen cachedPage : Nat) (sort : DirectorySort)
+    (h : directory true revision entry page sort = .cached gen cachedPage) :
+    revision = some gen ∧ entry.generation = gen ∧ entry.page = page ∧ entry.sort = sort := by
   cases revision with
   | none => simp [directory] at h
   | some current =>
@@ -217,15 +223,15 @@ theorem cached_requires_current_generation (revision : Option Nat) (entry : Cach
       exact ⟨rfl, ok.1, ok.2⟩
     next => cases h
 
-theorem stale_cache_not_used (current : Nat) (entry : CacheEntry) (page : Nat)
-    (h : entry.generation ≠ current) : directory true (some current) entry page = .database := by
+theorem stale_cache_not_used (current : Nat) (entry : CacheEntry) (page : Nat) (sort : DirectorySort)
+    (h : entry.generation ≠ current) : directory true (some current) entry page sort = .database := by
   simp [directory, h]
 
 theorem changed_publication_invalidates_old_cache (s : State) (e : Editor)
-    (publish : Bool) (newId page : Nat) (h : mayEdit s e)
+    (publish : Bool) (newId page : Nat) (sort : DirectorySort) (h : mayEdit s e)
     (active : s.isPublic = true ∨ publish = true) :
     directory true (some (changePublication s e publish newId).generation)
-      ⟨s.generation, page⟩ page = .database := by
+      ⟨s.generation, page, sort⟩ page sort = .database := by
   rcases active with oldPublic | newPublic
   · simp [changePublication, h, oldPublic, directory]
   · simp [changePublication, h, newPublic, directory]
@@ -243,12 +249,14 @@ theorem featured_success_and_refusal_reachable :
 
 theorem success_reachable :
     (detail exampleState 7).2 = true ∧
-    directory true (some 10) ⟨10, 1⟩ 1 = .cached 10 1 ∧
+    directory true (some 10) ⟨10, 1, .newest⟩ 1 .newest = .cached 10 1 ∧
+    directory true (some 10) ⟨10, 1, .oldest⟩ 1 .oldest = .cached 10 1 ∧
     (changePublication exampleState exampleEditor false 99).isPublic = false := by decide
 
 theorem refusal_reachable :
     (detail exampleState 8).2 = false ∧
-    directory true none ⟨10, 1⟩ 1 = .denied ∧
+    directory true none ⟨10, 1, .newest⟩ 1 .newest = .denied ∧
+    directory true (some 10) ⟨10, 1, .newest⟩ 1 .oldest = .database ∧
     changePublication exampleState { exampleEditor with user := 2 } false 99 = exampleState := by decide
 
 /-- The private analysis and the approved copy are separate values. -/

@@ -903,6 +903,9 @@ export const en: Record<string, string> = {
   'ui.public_projects.questions_insights': ' questions & insights',
   'ui.public_projects.pufus': ' Pufu',
   'ui.public_projects.no_public_projects_yet': 'No public projects yet.',
+  'ui.public_projects.directory_sort': 'Sort by',
+  'ui.public_projects.published_newest_first': 'Newest published first',
+  'ui.public_projects.published_oldest_first': 'Oldest published first',
   'ui.public_projects.allow_search_indexing': 'Allow search engine indexing',
   'ui.public_projects.search_indexing_help':
     'Off by default. When on, this project and its public questions and Pufu are submitted for discovery, including later additions and edits. Anyone with the URL can still view public content when off. Search inclusion is not guaranteed; results and third-party copies may remain after turning this off.',
@@ -1365,7 +1368,7 @@ export const en: Record<string, string> = {
   'ui.user_manual.under_before_publishing_review_personal_or_private_information_copyright':
     'Under Before publishing, review personal or private information, copyright and other rights, and listing in the public project directory. Check every box and press OK to publish.',
   'ui.user_manual.share_the_displayed_public_url_the_project_is_also':
-    'Share the displayed public URL. The project is also listed in the public project directory.',
+    'Share the displayed public URL. The project is also listed in the public project directory, where you can sort by publication date.',
   'ui.user_manual.public_pages_can_be_viewed_without_signing_in_and':
     'Public pages can be viewed without signing in and cannot be edited. Switch lists with the Stocks, Questions & insights, and Pufu tabs. Press the related stocks or questions & insights heading to expand or collapse it. Use ◀ and ▶ to switch phases, and press the image to enlarge the selected phase. Published information includes stock titles, URLs, summaries (or original bodies saved without summarizing), key points and topics, questions, and all phases and reflections of linked Pufu.',
   'ui.user_manual.memories_private_notes_comments_in_details_retrieved_article_text':

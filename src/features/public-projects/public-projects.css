@@ -24,6 +24,23 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.public-directory-sort {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 22px 0 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.public-directory-sort label {
+  margin: 0;
+}
+.public-directory-sort select {
+  width: auto;
+  max-width: 100%;
+}
 .public-project-grid,
 .public-content-grid {
   display: grid;

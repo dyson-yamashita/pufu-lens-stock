@@ -171,12 +171,14 @@ it.each([
   ).toEqual(publicIds.map((id) => `/p/${id}`));
 });
 
-it('一覧の次ページを表示し、URLにもページ番号を反映する', async () => {
+it('並び順の変更で先頭に戻り、ページ送りでも選んだ順序を使う', async () => {
   Object.defineProperty(window, 'location', {
     configurable: true,
     value: new URL('https://example.com/public/projects'),
   });
-  const replaceState = vi.fn();
+  const replaceState = vi.fn((_state, _unused, path: string) => {
+    window.location.href = new URL(path, window.location.href).href;
+  });
   Object.defineProperty(window, 'history', { configurable: true, value: { replaceState } });
   vi.mocked(api).mockImplementation(async (path) => {
     const page = Number(new URL(path, 'https://example.com').searchParams.get('page'));
@@ -206,6 +208,30 @@ it('一覧の次ページを表示し、URLにもページ番号を反映する'
   expect(api).toHaveBeenCalledWith('/api/public/projects?page=2', expect.anything());
   expect(replaceState).toHaveBeenCalledWith(null, '', '/public/projects?page=2');
   expect(document.querySelector('.public-project-card')?.getAttribute('href')).toBe('/p/project-2');
+
+  const sort = document.querySelector(
+    '.public-directory-sort select',
+  )! as unknown as HTMLSelectElement;
+  await act(async () => {
+    for (const option of sort.options) option.selected = option.value === 'oldest';
+    sort.dispatchEvent(new window.Event('change', { bubbles: true }));
+  });
+  expect(api).toHaveBeenLastCalledWith(
+    '/api/public/projects?page=1&sort=oldest',
+    expect.anything(),
+  );
+  expect(replaceState).toHaveBeenLastCalledWith(null, '', '/public/projects?sort=oldest');
+  expect(document.querySelector('.public-project-card')?.getAttribute('href')).toBe('/p/project-1');
+
+  const nextSorted = [
+    ...document.querySelectorAll<HTMLButtonElement>('.public-pagination button'),
+  ].find((button) => button.textContent === '次へ');
+  await act(async () => nextSorted!.click());
+  expect(api).toHaveBeenLastCalledWith(
+    '/api/public/projects?page=2&sort=oldest',
+    expect.anything(),
+  );
+  expect(replaceState).toHaveBeenLastCalledWith(null, '', '/public/projects?sort=oldest&page=2');
 });
 
 it('公開ストックの一覧と詳細で添付画像を切り替え、一覧ではOGP画像も要約の下に表示する', async () => {
