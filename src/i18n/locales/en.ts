@@ -895,7 +895,7 @@ export const en: Record<string, string> = {
   'ui.public_projects.directory': 'Public project directory',
   'ui.public_projects.open_directory': 'View all public projects',
   'ui.public_projects.discover_your_next_idea_through_someone_else_s_interests':
-    'Explore other people’s stocks, questions, and Pufu to see how PufuLens works and find your next idea.',
+    'Explore other people’s stocks, questions, and Pufu to find your next idea.',
   'ui.public_projects.public': 'Public',
   'ui.public_projects.sharing_collected_stocks_and_the_questions_and_insights_they':
     'Sharing collected stocks and the questions and insights they inspired.',
