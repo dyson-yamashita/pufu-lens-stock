@@ -18,7 +18,12 @@ export default function FeaturedPublicProjects() {
       aria-labelledby="public-directory-heading"
     >
       <div className="public-section-heading">
-        <h2 id="public-directory-heading">{t('ui.public_projects.public_projects')}</h2>
+        <div>
+          <h2 id="public-directory-heading">{t('ui.public_projects.public_projects')}</h2>
+          <p className="public-lead">
+            {t('ui.public_projects.discover_your_next_idea_through_someone_else_s_interests')}
+          </p>
+        </div>
         <a className="text-link" href={publicProjectsPath(language)}>
           {t('ui.public_projects.directory')}
           <ArrowRight size={16} aria-hidden="true" />
