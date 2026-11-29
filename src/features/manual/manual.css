@@ -35,8 +35,9 @@
   padding: 20px 0;
   margin-bottom: 8px;
 }
-.manual-toc a {
-  display: flex;
+.manual-toc a,
+.manual-directory-link {
+  display: inline-flex;
   align-items: center;
   min-height: 44px;
   color: var(--primary);

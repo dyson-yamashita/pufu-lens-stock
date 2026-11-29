@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-10-30T05:40:44.283Z",
+  "createdAt": "2026-11-29T05:10:15.596Z",
   "payload": {
     "actions": [
       {
@@ -25,10 +25,10 @@
       },
       {
         "name": "check",
-        "summary": "check checkbox \"公開すると、ログインしていない方も閲覧でき、トップページの公開プロジェクト一覧…\" in \"公開前のご確認\"",
+        "summary": "check checkbox \"公開すると、ログインしていない方も閲覧でき、公開プロジェクト一覧に掲載されるこ…\" in \"公開前のご確認\"",
         "target": {
           "role": "checkbox",
-          "name": "公開すると、ログインしていない方も閲覧でき、トップページの公開プロジェクト一覧に掲載されることを確認しました。",
+          "name": "公開すると、ログインしていない方も閲覧でき、公開プロジェクト一覧に掲載されることを確認しました。",
           "within": "公開前のご確認"
         },
         "checked": true
@@ -56,12 +56,12 @@
       "agent": "default"
     },
     "summary": "実画面で操作しました。後続のexpectで検証します。",
-    "startPath": "/#settings/fe027c4c-e77a-4f16-832a-4e3e0a9e232d",
-    "endPath": "/#settings/fe027c4c-e77a-4f16-832a-4e3e0a9e232d",
+    "startPath": "/#settings/a2be97f8-5e8f-46ba-bc3f-e1132775f422",
+    "endPath": "/#settings/a2be97f8-5e8f-46ba-bc3f-e1132775f422",
     "endAnchors": [
       {
         "role": "status",
-        "name": "公開設定を保存しました。トップページにも掲載されています。"
+        "name": "公開設定を保存しました。公開プロジェクト一覧に掲載されています。"
       },
       {
         "text": "公開URL"
@@ -76,6 +76,17 @@
       },
       {
         "text": "現在：公開中"
+      },
+      {
+        "role": "heading",
+        "name": "公開ページの閲覧数"
+      },
+      {
+        "role": "link",
+        "name": "閲覧数の詳細を見る"
+      },
+      {
+        "text": "公開URLをブラウザーで開いた回数の累計です。再読み込みも含め、前日までの閲覧を毎日、日本時間の午前0時5分に集計します。"
       }
     ],
     "goneAnchors": [
@@ -105,10 +116,10 @@
       },
       {
         "role": "checkbox",
-        "name": "公開すると、ログインしていない方も閲覧でき、トップページの公開プロジェクト一覧に掲載されることを確認しました。"
+        "name": "公開すると、ログインしていない方も閲覧でき、公開プロジェクト一覧に掲載されることを確認しました。"
       }
     ],
-    "endWaitMs": 10133,
+    "endWaitMs": 10329,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

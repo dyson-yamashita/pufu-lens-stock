@@ -66,7 +66,9 @@ test('THEME-001 トップのスイッチでテーマを選び、再読込と言�
     await expect(browser.locator('.home-integration')).toContainText('MCP');
     const prefix = language === 'ja' ? '' : '/en';
     await expect(browser.locator('.login-manual-link')).toHaveAttribute('href', `${prefix}/manual`);
-    await expect(browser.locator('#public-projects')).toBeVisible();
+    await expect(
+      browser.locator(`#public-projects a[href="${prefix}/public/projects"]`),
+    ).toBeVisible();
     expect(
       await browser.evaluate(() => {
         const selectors = ['.login-copy', '.home-entry', '.home-integration', '#use-cases article'];
@@ -137,6 +139,11 @@ test('THEME-001 トップのスイッチでテーマを選び、再読込と言�
   await browser.keyboard.press('Enter');
   await expect(html).toHaveAttribute('data-theme', 'light');
   await expect(englishToggle).toHaveAttribute('aria-checked', 'false');
+  await browser.locator('#public-projects a[href="/en/public/projects"]').click();
+  await expect(
+    screen.getByRole('heading', 'Public project directory', { exact: true }),
+  ).toBeVisible();
+  await expect(html).toHaveAttribute('lang', 'en');
   // The anonymous bundle must retain styles for infrequent account states too.
   await app.open('/en/?login_error=1&withdrawn=pending');
   await expect(browser.locator('.form-error')).toBeVisible();

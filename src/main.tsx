@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { config as configureZod } from 'zod/v4/core';
 import { publicHref, publicPathPattern } from '../shared/public-route';
+import { publicProjectsPathPattern } from '../shared/site-paths';
 import HomeEntry from './features/auth/HomeEntry';
 import PageLoadError from './components/PageLoadError';
 import { initializeLanguage } from './i18n/i18n';
@@ -16,12 +17,13 @@ if (publicRoute && window.location.hash) {
 const legalRoute = /^\/(?:(en)\/)?(privacy|terms)\/?$/.exec(window.location.pathname);
 const faqRoute = /^\/(?:(en)\/)?faq\/?$/.exec(window.location.pathname);
 const manualRoute = /^\/(?:(en)\/)?manual\/?$/.exec(window.location.pathname);
+const directoryRoute = publicProjectsPathPattern.exec(window.location.pathname);
 
 // Keep the crawlable HTML visible until the selected route AND its CSS are ready.
 async function start() {
   configureZod({ jitless: true });
   let page;
-  if (legalRoute || faqRoute || manualRoute || publicRoute) {
+  if (legalRoute || faqRoute || manualRoute || directoryRoute || publicRoute) {
     await import('./styles/styles.css');
     if (legalRoute) {
       const { default: LegalPage } = await import('./features/legal/LegalPage');
@@ -43,6 +45,14 @@ async function start() {
       page = (
         <PageLanguage browserOnly>
           <UserManual language={manualRoute[1] === 'en' ? 'en' : 'ja'} />
+        </PageLanguage>
+      );
+    } else if (directoryRoute) {
+      const { PublicProjectDirectory } =
+        await import('./features/public-projects/PublicProjectDirectory');
+      page = (
+        <PageLanguage browserOnly>
+          <PublicProjectDirectory />
         </PageLanguage>
       );
     } else if (publicRoute) {

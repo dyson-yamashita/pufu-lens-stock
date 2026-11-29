@@ -8,6 +8,24 @@
       "theorem": "detail_requires_public"
     },
     {
+      "name": "B06-featured-private",
+      "old": "let eligible := fun key => projects.any (fun s => decide (detailAllowed s key))",
+      "new": "let eligible := fun key => projects.any (fun s => s.present && s.publicId == some key)",
+      "theorem": "featured_membership"
+    },
+    {
+      "name": "B06-featured-config",
+      "old": "(projects, configured.filter eligible)",
+      "new": "(projects, (projects.filterMap State.publicId).filter eligible)",
+      "theorem": "featured_membership"
+    },
+    {
+      "name": "B06-featured-order",
+      "old": "(projects, configured.filter eligible)",
+      "new": "(projects, configured.reverse.filter eligible)",
+      "theorem": "featured_preserves_order"
+    },
+    {
       "name": "B06-cache-generation",
       "old": "if entry.generation = current ∧ entry.page = page then .cached current page",
       "new": "if True ∧ entry.page = page then .cached current page",

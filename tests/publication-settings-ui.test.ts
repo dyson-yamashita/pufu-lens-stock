@@ -100,7 +100,7 @@ it('公開への変更は3項目すべてを確認してOKを押した後だけ�
   expect(checks).toHaveLength(3);
   expect(confirmation.textContent).toContain('個人情報');
   expect(confirmation.textContent).toContain('著作権');
-  expect(confirmation.textContent).toContain('トップページ');
+  expect(confirmation.textContent).toContain('公開プロジェクト一覧');
   expect(focus.mock.contexts.at(-1)).toBe(button('キャンセル', confirmation));
   expect(document.querySelector('.form-actions .public-help')?.textContent).toContain('非公開');
   expect(send).not.toHaveBeenCalled();

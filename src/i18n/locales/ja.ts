@@ -885,6 +885,8 @@ export const ja: Record<string, string> = {
   'share.native_failed': '共有メニューを開けませんでした。リンクをコピーしてください。',
   'ui.public_projects.pagination': 'ページ切り替え',
   'ui.public_projects.public_projects': '公開プロジェクト',
+  'ui.public_projects.directory': '公開プロジェクト一覧',
+  'ui.public_projects.open_directory': '公開プロジェクト一覧を見る',
   'ui.public_projects.discover_your_next_idea_through_someone_else_s_interests':
     '他の人のストックや問い、プ譜をのぞいて、PufuLensの使い方や次のアイデアを見つけてみましょう。',
   'ui.public_projects.public': '公開',
@@ -918,12 +920,12 @@ export const ja: Record<string, string> = {
     'プロジェクトの所有者は、公開中にプロジェクト設定の「公開ページの閲覧数」で画面別に前日までの累計を確認できます。「閲覧数の詳細を見る」を開くと、上位5件を「今週」「月別」「全期間」で切り替えられ、種類ごとの全項目の累計閲覧数も確認できます。「今週」は日本時間の月曜始まりで、「月別」では過去の月を選べます。「今週」と「月別」は日別の記録がある期間の集計です。',
   'ui.public_projects.publication_settings': '公開設定',
   'ui.public_projects.publication_settings_saved_the_project_is_also_listed_on':
-    '公開設定を保存しました。トップページにも掲載されています。',
+    '公開設定を保存しました。公開プロジェクト一覧に掲載されています。',
   'ui.public_projects.the_project_is_private_its_public_url_is_no':
     '非公開にしました。公開URLからも閲覧できません。',
   'ui.public_projects.publish_a_project': 'プロジェクトを公開する',
   'ui.public_projects.publishing_creates_a_url_viewable_without_sign_in_and':
-    '公開すると、ログインなしで閲覧できるURLが発行され、トップページの公開プロジェクト一覧に掲載されます。',
+    '公開すると、ログインなしで閲覧できるURLが発行され、公開プロジェクト一覧に掲載されます。',
   'ui.public_projects.what_will_be_published': '公開する内容',
   'ui.public_projects.project_name_and_public_introduction': 'プロジェクト名と公開用の紹介文',
   'ui.public_projects.stock_titles_urls_summaries_key_points_and_topics':
@@ -950,7 +952,7 @@ export const ja: Record<string, string> = {
   'ui.public_projects.i_have_checked_that_the_text_images_and_other':
     '公開する文章や画像などが、著作権をはじめとする第三者の権利を侵害していないことを確認しました。',
   'ui.public_projects.i_understand_that_anyone_can_view_the_project_without':
-    '公開すると、ログインしていない方も閲覧でき、トップページの公開プロジェクト一覧に掲載されることを確認しました。',
+    '公開すると、ログインしていない方も閲覧でき、公開プロジェクト一覧に掲載されることを確認しました。',
   'ui.public_projects.before_publishing': '公開前のご確認',
   'ui.public_projects.review_the_content_for_safe_sharing_check_every_box':
     '安心して共有いただくために、公開する内容をご確認のうえ、すべての項目にチェックを入れて「OK」を押してください。',
@@ -1341,9 +1343,9 @@ export const ja: Record<string, string> = {
   'ui.user_manual.in_publication_settings_enable_publishing_enter_a_public_introduction':
     '「公開設定」で公開をオンにし、公開用の紹介文を入力して保存します。',
   'ui.user_manual.under_before_publishing_review_personal_or_private_information_copyright':
-    '「公開前のご確認」で、個人情報や公開を控えたい情報、著作権などの権利、トップページへの掲載について確認します。すべての項目にチェックを入れて「OK」を押すと公開されます。',
+    '「公開前のご確認」で、個人情報や公開を控えたい情報、著作権などの権利、公開プロジェクト一覧への掲載について確認します。すべての項目にチェックを入れて「OK」を押すと公開されます。',
   'ui.user_manual.share_the_displayed_public_url_the_project_is_also':
-    '表示された参照用URLを共有します。トップページの公開プロジェクトにも掲載されます。',
+    '表示された参照用URLを共有します。公開プロジェクト一覧にも掲載されます。',
   'ui.user_manual.public_pages_can_be_viewed_without_signing_in_and':
     '公開ページはログインなしで閲覧でき、編集はできません。「ストック」「問い・気づき」「プ譜」のタブで一覧を切り替えられます。公開プ譜の関連ストックと問い・気づきは、見出しを押すと開閉できます。「◀」「▶」で前後の局面へ移動でき、画像を押すと選択中の局面を拡大して閲覧できます。ストックの添付画像・タイトル・URL・要約（要約せず保存した場合は原文）・要点・トピック、問い、紐づくプ譜の各局面・振り返りが公開されます。',
   'ui.user_manual.memories_private_notes_comments_in_details_retrieved_article_text':

@@ -1,81 +1,82 @@
-import { ArrowRight, CircleHelp, Globe, Layers, Network } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Language } from '../../../shared/locale';
 import type { PublicList, PublicProject } from '../../../shared/public-project';
-import { t, useLanguage } from '../../i18n/i18n';
-import { initialPublicPage } from './public-routing';
+import { homePath } from '../../../shared/site-paths';
+import BrandLogo from '../../components/BrandLogo';
+import { t, translateUi, useLanguage } from '../../i18n/i18n';
 import { Pagination } from './PublicLayout';
+import { PublicProjectGrid } from './PublicProjectGrid';
+import { initialPublicPage } from './public-routing';
 import { ResourceState } from './ResourceState';
 import { useResource } from './useResource';
 
+export function PublicProjectDirectoryShell({
+  language,
+  children,
+}: {
+  language: Language;
+  children?: ReactNode;
+}) {
+  const tr = (key: string) => translateUi(language, key);
+  return (
+    <div className="public-page">
+      <header className="public-header">
+        <a href={homePath(language)} className="brand">
+          <BrandLogo />
+        </a>
+        <a className="text-link" href={homePath(language)}>
+          {tr('ui.public_projects.home')}
+          <ArrowRight size={16} aria-hidden="true" />
+        </a>
+      </header>
+      <main className="public-main">
+        <h1>{tr('ui.public_projects.directory')}</h1>
+        <p className="public-lead">
+          {tr('ui.public_projects.discover_your_next_idea_through_someone_else_s_interests')}
+        </p>
+        {children}
+      </main>
+      <footer className="public-footer">
+        {tr('ui.public_projects.pufu_lens_connect_knowledge_into_memory')}
+      </footer>
+    </div>
+  );
+}
+
 export function PublicProjectDirectory() {
-  useLanguage();
+  const { language } = useLanguage();
   const [page, setPage] = useState(initialPublicPage);
   const { data, error, reload } = useResource<PublicList<PublicProject>>(
     `/api/public/projects?page=${page}`,
   );
+  useEffect(() => {
+    document.title = `${translateUi(language, 'ui.public_projects.directory')} | Pufu Lens`;
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute(
+        'content',
+        translateUi(
+          language,
+          'ui.public_projects.discover_your_next_idea_through_someone_else_s_interests',
+        ),
+      );
+  }, [language]);
+
   return (
-    <section
-      id="public-projects"
-      className="public-directory"
-      aria-labelledby="public-directory-heading"
-    >
-      <div className="public-section-heading">
-        <h2 id="public-directory-heading">{t('ui.public_projects.public_projects')}</h2>
-      </div>
-      <p className="public-lead">
-        {t('ui.public_projects.discover_your_next_idea_through_someone_else_s_interests')}
-      </p>
+    <PublicProjectDirectoryShell language={language}>
       {!data ? (
         <ResourceState error={error} retry={reload} />
       ) : (
         <>
-          <div className="public-project-grid">
-            {data.items.map((project) => (
-              <a
-                className="public-project-card"
-                key={project.public_id}
-                href={`/p/${encodeURIComponent(project.public_id)}`}
-              >
-                <div className="public-project-card-top">
-                  <span className="public-badge">
-                    <Globe size={13} aria-hidden="true" />
-                    {t('ui.public_projects.public')}
-                  </span>
-                  <ArrowRight size={18} aria-hidden="true" />
-                </div>
-                <h3 title={project.name}>{project.name}</h3>
-                <p>
-                  {project.public_description ||
-                    t(
-                      'ui.public_projects.sharing_collected_stocks_and_the_questions_and_insights_they',
-                    )}
-                </p>
-                <div className="public-card-footer">
-                  <span>
-                    <Layers size={16} aria-hidden="true" />
-                    {project.stock_count}
-                    {t('ui.public_projects.stocks')}
-                  </span>
-                  <span>
-                    <CircleHelp size={16} aria-hidden="true" />
-                    {project.question_count}
-                    {t('ui.public_projects.questions_insights')}
-                  </span>
-                  <span>
-                    <Network size={16} aria-hidden="true" />
-                    {project.pufu_count}
-                    {t('ui.public_projects.pufus')}
-                  </span>
-                </div>
-              </a>
-            ))}
-          </div>
-          {data.items.length === 0 && (
+          {data.items.length > 0 ? (
+            <PublicProjectGrid projects={data.items} heading="h2" />
+          ) : (
             <p className="public-message">{t('ui.public_projects.no_public_projects_yet')}</p>
           )}
           <Pagination page={page} hasMore={data.has_more} onChange={setPage} />
         </>
       )}
-    </section>
+    </PublicProjectDirectoryShell>
   );
 }

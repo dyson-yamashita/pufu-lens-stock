@@ -48,6 +48,8 @@ export default defineConfig(({ command }) => ({
           const appUrl = productionAppUrl(process.env.APP_URL);
           const { databaseId, oauthKvId } = productionResourceIds(process.env);
           config.vars = { ...config.vars, APP_URL: appUrl };
+          // Keep variables that are managed in the Cloudflare dashboard.
+          config.keep_vars = true;
           // Returned arrays are concatenated by the plugin; update existing bindings in place.
           for (const database of config.d1_databases ?? []) {
             if (database.binding === 'DB') database.database_id = databaseId;

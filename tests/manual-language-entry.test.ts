@@ -64,13 +64,13 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 it.each([
-  ['/manual', 'en-US', null, 'ユーザーマニュアル', '/privacy'],
-  ['/manual', 'ja-JP', 'en', 'ユーザーマニュアル', '/privacy'],
-  ['/en/manual', 'ja-JP', null, 'User manual', '/en/privacy'],
-  ['/en/manual', 'ja-JP', 'ja', 'User manual', '/en/privacy'],
+  ['/manual', 'en-US', null, 'ユーザーマニュアル', '/privacy', '/public/projects'],
+  ['/manual', 'ja-JP', 'en', 'ユーザーマニュアル', '/privacy', '/public/projects'],
+  ['/en/manual', 'ja-JP', null, 'User manual', '/en/privacy', '/en/public/projects'],
+  ['/en/manual', 'ja-JP', 'ja', 'User manual', '/en/privacy', '/en/public/projects'],
 ])(
   'manual URL %s forces its language over browser %s and saved %s',
-  async (pathname, browser, preference, heading, privacy) => {
+  async (pathname, browser, preference, heading, privacy, directory) => {
     primary.language = browser;
     saved = preference;
     Object.defineProperty(window, 'location', {
@@ -83,6 +83,7 @@ it.each([
     });
     expect(document.querySelector('h1')?.textContent).toBe(heading);
     expect(document.querySelector(`a[href="${privacy}"]`)).not.toBeNull();
+    expect(document.querySelector(`a[href="${directory}"]`)).not.toBeNull();
     const skills = document.querySelector('#skills');
     expect(skills).not.toBeNull();
     expect(skills?.querySelector('pre code')?.textContent).toBe(

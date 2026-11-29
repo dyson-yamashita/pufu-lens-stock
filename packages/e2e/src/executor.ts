@@ -47,7 +47,10 @@ export const bootstrap: StepExecutor = {
       await ctx.actions.tap(await find('button', '編集する'));
     else if (ctx.step.instruction === goals.publish) {
       const { tree } = await ctx.observe({ tree: true });
-      const checks = nodes(tree).filter((node) => node.role === 'checkbox');
+      const dialog = nodes(tree).find(
+        (node) => node.role === 'dialog' && node.name === '公開前のご確認',
+      );
+      const checks = nodes(dialog).filter((node) => node.role === 'checkbox');
       if (checks.length !== 3) throw new Error('公開確認の3項目を取得できませんでした。');
       for (const check of checks)
         await ctx.actions.check(await find('checkbox', check.name ?? ''), true);

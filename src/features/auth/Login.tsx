@@ -16,7 +16,7 @@ import {
 } from '../../i18n/i18n';
 import LanguageSelect from '../../i18n/LanguageSelect';
 import LegalLinks from '../legal/LegalLinks';
-import { PublicProjectDirectory } from '../public-projects/PublicProjectDirectory';
+import FeaturedPublicProjects from '../public-projects/FeaturedPublicProjects';
 import ThemeToggle from '../settings/ThemeToggle';
 import HomeSections from './HomeSections';
 import pufiCardImage from './pufi-card.webp';
@@ -161,7 +161,7 @@ export function Login({ config, onLogin }: { config: Config; onLogin: () => Prom
         </div>
       </main>
       <HomeSections language={language} />
-      <PublicProjectDirectory />
+      <FeaturedPublicProjects />
       <footer className="login-footer">
         <LegalLinks />
       </footer>

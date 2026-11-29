@@ -10,7 +10,7 @@ import { testApp } from './helpers';
 import { socialImagePath } from '../scripts/social-image';
 
 let root: string;
-let builtHome: string;
+const builtDocuments = new Map<string, string>();
 let app: Awaited<ReturnType<typeof testApp>>;
 let key: string;
 
@@ -27,10 +27,15 @@ beforeAll(async () => {
     logLevel: 'silent',
     build: { write: false },
   })) as Rollup.RollupOutput;
-  const index = result.output.find(
-    (output) => output.type === 'asset' && output.fileName === 'index.html',
-  );
-  builtHome = String(index && index.type === 'asset' ? index.source : '');
+  for (const output of result.output) {
+    if (output.type === 'asset' && output.fileName.endsWith('index.html')) {
+      builtDocuments.set(
+        `/${output.fileName.slice(0, -'index.html'.length)}`,
+        String(output.source),
+      );
+    }
+  }
+  const builtHome = builtDocuments.get('/');
   expect(builtHome).toContain('<!--public-root-start-->');
   expect(builtHome).toContain('link');
   expect(builtHome).toMatch(/rel=["']?canonical["']?/i);
@@ -38,10 +43,14 @@ beforeAll(async () => {
 
   app = await testApp();
   app.env.ASSETS = {
-    fetch: async (request: Request) =>
-      new URL(request.url).pathname === '/index.html'
-        ? Response.redirect(`${app.env.APP_URL}/`, 307)
-        : new Response(builtHome),
+    fetch: async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/index.html') return Response.redirect(`${app.env.APP_URL}/`, 307);
+      const html = builtDocuments.get(path);
+      return html
+        ? new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+        : new Response(null, { status: 404 });
+    },
   } as unknown as Fetcher;
   const published = await app.request('/api/v1/projects/alice-project/publication', {
     method: 'PATCH',
@@ -60,6 +69,28 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.dispose();
   if (root) await rm(root, { recursive: true, force: true });
+});
+
+it.each([
+  ['ja', '/public/projects'],
+  ['en', '/en/public/projects'],
+])('ビルド済みの%s公開プロジェクト一覧を直接開ける', async (language, path) => {
+  for (const slug of [path, `${path}/`]) {
+    const url = `${app.env.APP_URL}${slug}`;
+    const response = await worker.fetch(new Request(url), app.env, app.ctx);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Content-Security-Policy')).toContain("script-src 'self'");
+    const { document } = parseHTML(await response.text());
+    expect(document.documentElement.lang).toBe(language);
+    const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href');
+    expect(canonical && new URL(canonical).pathname).toBe(path);
+    expect(document.querySelectorAll('link[hreflang]')).toHaveLength(3);
+    expect(document.querySelector('script[type="module"]')).not.toBeNull();
+    const head = await worker.fetch(new Request(url, { method: 'HEAD' }), app.env, app.ctx);
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe('');
+  }
 });
 
 it('ビルド済みホームHTMLをテンプレートにしても公開ページが200で固有canonical・descriptionになる', async () => {
