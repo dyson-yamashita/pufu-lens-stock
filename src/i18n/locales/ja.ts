@@ -888,7 +888,7 @@ export const ja: Record<string, string> = {
   'ui.public_projects.directory': '公開プロジェクト一覧',
   'ui.public_projects.open_directory': '公開プロジェクト一覧を見る',
   'ui.public_projects.discover_your_next_idea_through_someone_else_s_interests':
-    '他の人のストックや問い、プ譜をのぞいて、PufuLensの使い方や次のアイデアを見つけてみましょう。',
+    '他の人のストックや問い、プ譜をのぞいて、次のアイデアを見つけてみましょう。',
   'ui.public_projects.public': '公開',
   'ui.public_projects.sharing_collected_stocks_and_the_questions_and_insights_they':
     '集めたストックと、そこから生まれた問い・気づきを公開しています。',
