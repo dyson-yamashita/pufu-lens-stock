@@ -237,7 +237,7 @@ D1の`comments`テーブルに`target_type`（`stock / question / pufu`）、`ta
 
 トップページに紹介するプロジェクトは Worker 環境変数 `FEATURED_PUBLIC_PROJECT_IDS` で指定します。参照URLの `/p/` に続く公開IDをカンマ区切りで並べます（例 `first-id,second-id`）。`GET /api/public/featured-projects` は現在公開中の指定プロジェクトを記載順に返します。未設定または空の場合は一覧へのリンクだけを表示します。公開プロジェクト一覧ではすべての公開プロジェクトをページごとに表示します。
 
-GitHub Actionsからデプロイするときは、production Environmentの **Variables** に `FEATURED_PUBLIC_PROJECT_IDS` を設定します。手動ビルドでは `pnpm run build:production` の環境変数、ローカル開発では `.dev.vars` に同名の設定を渡します。
+本番では、Cloudflare ダッシュボードで `pufu-lens-stock` Worker の **Settings → Variables and Secrets** を開き、`FEATURED_PUBLIC_PROJECT_IDS` を **Text** 型で設定します。本番デプロイ時は Worker に設定した値を保持します。ローカル開発では `.dev.vars` に同名の設定を渡します。
 
 ### 検索掲載と公開HTML
 

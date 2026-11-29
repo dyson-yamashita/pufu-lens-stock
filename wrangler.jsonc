@@ -85,7 +85,6 @@
       "vars": {
         // Replaced from environment variables during production builds.
         "APP_URL": "https://app.example.invalid",
-        "FEATURED_PUBLIC_PROJECT_IDS": "",
         "LOCAL_DEMO_ENABLED": "false",
         "AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
         "AI_MANUAL_MODEL": "@cf/cloudflare/clef",
