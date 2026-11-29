@@ -47,9 +47,11 @@ export default defineConfig(({ command }) => ({
         if (command === 'build' && process.env.CLOUDFLARE_ENV === 'production') {
           const appUrl = productionAppUrl(process.env.APP_URL);
           const { databaseId, oauthKvId } = productionResourceIds(process.env);
-          config.vars = { ...config.vars, APP_URL: appUrl };
-          const featuredProjectIds = process.env.FEATURED_PUBLIC_PROJECT_IDS;
-          if (featuredProjectIds) config.vars.FEATURED_PUBLIC_PROJECT_IDS = featuredProjectIds;
+          config.vars = {
+            ...config.vars,
+            APP_URL: appUrl,
+            FEATURED_PUBLIC_PROJECT_IDS: process.env.FEATURED_PUBLIC_PROJECT_IDS ?? '',
+          };
           // Returned arrays are concatenated by the plugin; update existing bindings in place.
           for (const database of config.d1_databases ?? []) {
             if (database.binding === 'DB') database.database_id = databaseId;

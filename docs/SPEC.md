@@ -235,9 +235,9 @@ D1の`comments`テーブルに`target_type`（`stock / question / pufu`）、`ta
 - 公開後の追加・編集も反映されます。非公開にすると一覧・トップページへの掲載とURLからの参照が停止します。再公開時は同じURLを使います。
 - 公開ページと `/api/public/projects` 以下および `/api/public/featured-projects` のAPIは参照専用です。公開設定は所有者のログインセッションからのみ変更でき、MCPやショートカットのトークンでは変更できません。
 
-トップページに紹介するプロジェクトは Worker 環境変数 `FEATURED_PUBLIC_PROJECT_IDS` で指定します。参照URLの `/p/` に続く公開IDをカンマ区切りで並べます（例 `first-id,second-id`）。`GET /api/public/featured-projects` は現在公開中の指定プロジェクトを記載順に返します。Worker に渡った値が未設定または空の場合は一覧へのリンクだけを表示します。公開プロジェクト一覧ではすべての公開プロジェクトをページごとに表示します。
+トップページに紹介するプロジェクトは Worker 環境変数 `FEATURED_PUBLIC_PROJECT_IDS` で指定します。参照URLの `/p/` に続く公開IDをカンマ区切りで並べます（例 `first-id,second-id`）。`GET /api/public/featured-projects` は現在公開中の指定プロジェクトを記載順に返します。未設定または空の場合は一覧へのリンクだけを表示します。公開プロジェクト一覧ではすべての公開プロジェクトをページごとに表示します。
 
-本番の初期値は `wrangler.jsonc` の `env.production.vars` にあります。GitHub Actionsの production Environment の **Variables**、または手動の `pnpm run build:production` で `FEATURED_PUBLIC_PROJECT_IDS` に値を指定すると上書きできます。本番ビルド時に未設定または空文字の場合は初期値を使います。ローカル開発では `.dev.vars` に同名の設定を渡します。
+GitHub Actionsからデプロイするときは、production Environmentの **Variables** に `FEATURED_PUBLIC_PROJECT_IDS` を設定します。手動ビルドでは `pnpm run build:production` の環境変数、ローカル開発では `.dev.vars` に同名の設定を渡します。
 
 ### 検索掲載と公開HTML
 
