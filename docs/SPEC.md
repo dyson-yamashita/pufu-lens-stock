@@ -899,7 +899,7 @@ pnpm run test:mutation --include shared/text-links.ts
 pnpm run test:mutation --since origin/main --time-budget 600
 ```
 
-対象は `src`、`server`、`shared`、`packages/pufu-image/src` です。初回は変異を適用する前にテストを実行し、依存関係を絞り込めない場合は全件が対象になります。ベースラインは完了まで実行され、時間予算のために実行を見送った変異は `Pending` と表示されます。キャッシュとソースコードを含むJSONレポート（`.mutator/report/mutation.json`）はGit管理外です。
+対象は `src`、`server`、`shared`、`packages/pufu-image/src` です。初回は変異を適用する前にテストを実行し、依存関係を絞り込めない場合は全件が対象になります。`pnpm run test:mutation` は計装による実行時間の増加を見込み、テストの既定タイムアウトを60秒にします。ベースラインは完了まで実行され、時間予算のために実行を見送った変異は `Pending` と表示されます。キャッシュとソースコードを含むJSONレポート（`.mutator/report/mutation.json`）はGit管理外です。
 
 ### ブラウザーE2E
 

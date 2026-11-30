@@ -17,7 +17,7 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     maxWorkers: '100%',
-    testTimeout: 20000,
+    testTimeout: process.env.npm_lifecycle_event === 'test:mutation' ? 60_000 : 20_000,
     server: { deps: { inline: ['@cloudflare/workers-oauth-provider'] } },
   },
 });
