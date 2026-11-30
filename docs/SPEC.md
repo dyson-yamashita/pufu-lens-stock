@@ -890,6 +890,17 @@ pnpm run check
 
 開発サーバーの起動中に `pnpm run test:smoke` を実行すると、MDNの公開記事を取得し、実際のローカルWorkers・Workflows・R2・D1を通して保存と問い・メモリの生成を確認します。この検証で作成したプロジェクトと記事は終了時に削除します。デモ環境専用で、本番には接続しません。
 
+### ミューテーションテスト
+
+`pnpm run test:mutation` は [mutator](https://github.com/mizchi/mutator) でアプリのTypeScriptを一箇所ずつ変え、その変化を既存のVitestが検出するか調べます。ローカルで必要な範囲を指定して実行できます。
+
+```sh
+pnpm run test:mutation --include shared/text-links.ts
+pnpm run test:mutation --since origin/main --time-budget 600
+```
+
+対象は `src`、`server`、`shared`、`packages/pufu-image/src` です。初回は変異を適用する前にテストを実行し、依存関係を絞り込めない場合は全件が対象になります。ベースラインは完了まで実行され、時間予算のために実行を見送った変異は `Pending` と表示されます。キャッシュとソースコードを含むJSONレポート（`.mutator/report/mutation.json`）はGit管理外です。
+
 ### ブラウザーE2E
 
 `e2e@0.21.3` と `@e2e-dev/web@0.15.3` を開発用workspaceに固定します。`pnpm run e2e:ci` は実際のビルド済みアプリ、ローカルWorker、使い捨てD1・R2・KVで、テキスト保存と再読込、実Editorでのプ譜編集・局面履歴、公開確認と匿名アクセス・非公開化を確認します。desktopとphoneの画面幅で同じシナリオを実行します。

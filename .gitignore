@@ -40,6 +40,7 @@ dumps/
 *.log.*
 
 # Local tooling and test artifacts
+.mutator/
 .cache/
 .vite/
 .superpowers/

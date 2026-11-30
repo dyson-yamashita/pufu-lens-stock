@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/@mizchi/mutator/schema/mutator.config.schema.json",
+  "runner": "vitest",
+  "include": [
+    "src/**/*.{ts,tsx}",
+    "server/**/*.ts",
+    "shared/**/*.ts",
+    "packages/pufu-image/src/**/*.ts"
+  ],
+  "exclude": ["**/*.d.ts"],
+  "reporters": ["text", "json"]
+}

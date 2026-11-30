@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, normalizePath } from 'vite';
 import react from '@vitejs/plugin-react';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import prefixSelector from 'postcss-prefix-selector';
@@ -7,6 +7,7 @@ import { pdfCmapsPlugin } from './scripts/pdf-cmaps-plugin';
 import { legalPagesPlugin } from './scripts/legal-pages-plugin';
 import { socialImagePath } from './scripts/social-image';
 import { existsSync, readFileSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
 import {
   productionAppUrl,
@@ -14,12 +15,34 @@ import {
   searchIndexName,
 } from './scripts/production-config';
 
+function isMutatorPath(path: string): boolean {
+  return normalizePath(path).toLowerCase().split('/').includes('.mutator');
+}
+
 export default defineConfig(({ command }) => ({
   define: {
     __PUFU_SOCIAL_IMAGE_PATH__: JSON.stringify(socialImagePath),
     'import.meta.env.PUFU_VITE_DEV_SERVER': JSON.stringify(String(command === 'serve')),
   },
   plugins: [
+    {
+      name: 'protect-mutator-html',
+      apply: 'serve',
+      transformIndexHtml: {
+        order: 'pre',
+        async handler(_html, { filename, path, server }) {
+          // Cloudflare passes an absolute file path, while Vite normally passes a request path.
+          const root = server?.config.root.replace(/\/$/, '');
+          const fromDisk = root !== undefined && normalizePath(path).startsWith(`${root}/`);
+          if (
+            isMutatorPath(fromDisk ? path : filename) ||
+            (fromDisk && isMutatorPath(await realpath(path)))
+          ) {
+            throw new Error('Mutator HTML reports are local files.');
+          }
+        },
+      },
+    },
     react(),
     pufuViewerPlugin(),
     pdfCmapsPlugin(),
@@ -78,5 +101,9 @@ export default defineConfig(({ command }) => ({
       ],
     },
   },
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    fs: { deny: ['**/.mutator/**'] },
+  },
 }));
