@@ -16,7 +16,7 @@ Leanは **4.36.0** に固定する。バージョンの正本は [targets.json](
 
 機械的な登録表は [targets.json](targets.json)。対象ID、プロジェクトのディレクトリ、全Leanモジュール、ビルド・変異検出のコマンド、実装の照合テストを一緒に管理する。共通コードを共有する複数の対象IDは同じプロジェクトの `ids` に記録できる。
 
-現在の **B00〜B16の最小モデル**は、MCPの `update_pufu` を含めて1つのLakeプロジェクト `formal/verification` に配置する。各モデルと仕様は[対象一覧](verification/README.md#対象と対応表)を参照する。
+現在の **B00〜B17の最小モデル**は、MCPの `update_pufu` を含めて1つのLakeプロジェクト `formal/verification` に配置する。各モデルと仕様は[対象一覧](verification/README.md#対象と対応表)を参照する。
 
 新しいモデルは `verification/Verification/` に置き、仕様を `verification/specs/`、変異JSONを `verification/mutations/` に置く。
 

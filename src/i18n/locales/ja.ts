@@ -200,7 +200,7 @@ export const ja: Record<string, string> = {
   'manual.memory_sources_heading': 'メモリに含まれる情報・対象から外す設定',
   'manual.sharing_view_heading': '公開ページの表示と公開される情報',
   'manual.share_targets':
-    '公開したプロジェクトやストック・問い・気づき・プ譜の詳細では、「共有」から公開リンクをコピーできます。対応端末では「別のアプリで共有」も選べます。プ譜のリンクは表示中の局面から開きます。',
+    '公開したプロジェクトやストック・問い・気づき・プ譜の詳細では、「共有」から公開リンクをコピーできます。プ譜のリンクは表示中の局面から開きます。ログインと初回登録を済ませて共有を開くと、公開されている内容からAIが共鳴タグを提案します。生成済みの候補は公開ページでも使えます。タグは編集・追加・削除でき、登録済みの利用者は再生成もできます。共有文を確認して「Xで共有」や「共有文をコピー」を選びます。対応端末では「別のアプリで共有」も選べます。タグを外すには「共鳴タグを付ける」のチェックを外します。',
   'manual.sharing_search_heading': '検索エンジンへの掲載を許可する',
   'manual.integrations_intro':
     '「外部連携」から、iPhoneの共有メニューやChatGPTなどのAIアプリを接続できます。「ショートカット」「MCP」「SNS」のタブから、使いたい連携を選んでください。',
@@ -883,6 +883,28 @@ export const ja: Record<string, string> = {
   'share.copied': 'リンクをコピーしました。',
   'share.manual_copy': '選択されたリンクをコピーしてください。',
   'share.native_failed': '共有メニューを開けませんでした。リンクをコピーしてください。',
+  'share.resonance_tags': '共鳴タグ',
+  'share.resonance_description':
+    '同じ問いや問題意識を持つ人に、あなたの活動を届けるためのタグです。',
+  'share.resonance_include': '共鳴タグを付ける',
+  'share.resonance_tag': '共鳴タグ {{number}}',
+  'share.resonance_remove': '共鳴タグ {{number}} を削除',
+  'share.resonance_new': '新しいタグ',
+  'share.resonance_add': 'タグを追加',
+  'share.resonance_regenerate': '再生成',
+  'share.resonance_loading': '共鳴タグを生成しています。',
+  'share.resonance_unavailable':
+    '共鳴タグを生成できませんでした。タグを追加するか、そのまま共有できます。',
+  'share.resonance_registration_required':
+    '共鳴タグの生成にはログインと初回登録が必要です。タグを追加するか、そのまま共有できます。',
+  'share.resonance_invalid': 'タグは空白なしで{{limit}}文字以内です。文字、数字、下線を使えます。',
+  'share.text': '共有文',
+  'share.copy_text': '共有文をコピー',
+  'share.text_copied': '共有文をコピーしました。',
+  'share.manual_text_copy': '選択された共有文をコピーしてください。',
+  'share.x': 'Xで共有',
+  'share.x_limit':
+    'Xの文字数制限を超えています（{{length}} / {{limit}}）。タグを短くするか減らしてください。',
   'ui.public_projects.pagination': 'ページ切り替え',
   'ui.public_projects.public_projects': '公開プロジェクト',
   'ui.public_projects.directory': '公開プロジェクト一覧',

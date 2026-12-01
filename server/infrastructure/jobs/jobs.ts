@@ -84,7 +84,7 @@ export async function dispatchJobs(env: Env): Promise<void> {
 }
 export async function scheduledMaintenance(env: Env, scheduledAt = Date.now()): Promise<void> {
   await env.DB.prepare(
-    "UPDATE ai_calls SET status='failed',retry_blocked=1 WHERE status='running' AND job_id IN ('search-query','search-index') AND updated_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 minutes')",
+    "UPDATE ai_calls SET status='failed',retry_blocked=1 WHERE status='running' AND job_id IN ('search-query','search-index','resonance-tags') AND updated_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 minutes')",
   ).run();
   // 検索索引の障害で既存の生成ジョブの保守を止めない。
   try {

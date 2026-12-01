@@ -204,7 +204,7 @@ export const en: Record<string, string> = {
   'manual.memory_sources_heading': 'Memory sources and excluding a project',
   'manual.sharing_view_heading': 'Public page navigation and visible information',
   'manual.share_targets':
-    'Select Share to copy a public link to a published project, stock, question or insight, or Pufu. On supported devices, you can also choose Share with another app. A Pufu link opens the phase you are viewing.',
+    'Select Share to copy a public link to a published project, stock, question or insight, or Pufu. A Pufu link opens the phase you are viewing. When you sign in and complete setup, AI suggests resonance tags based on public content. Visitors can use existing suggestions. You can edit, add, or remove tags, and registered users can regenerate them. Review the share text and choose Share on X or Copy share text. On supported devices, you can also choose Share with another app. Clear Include resonance tags to share without them.',
   'manual.sharing_search_heading': 'Allow search engine indexing',
   'manual.integrations_intro':
     'Use Integrations to connect the iPhone share menu or AI apps such as ChatGPT. Choose the Shortcuts, MCP, or SNS tab for the connection you need.',
@@ -890,6 +890,28 @@ export const en: Record<string, string> = {
   'share.copied': 'Link copied.',
   'share.manual_copy': 'Copy the selected link.',
   'share.native_failed': 'The share menu could not open. Copy the link instead.',
+  'share.resonance_tags': 'Resonance tags',
+  'share.resonance_description':
+    'Help people exploring the same questions or concerns discover your work.',
+  'share.resonance_include': 'Include resonance tags',
+  'share.resonance_tag': 'Resonance tag {{number}}',
+  'share.resonance_remove': 'Remove resonance tag {{number}}',
+  'share.resonance_new': 'New tag',
+  'share.resonance_add': 'Add tag',
+  'share.resonance_regenerate': 'Regenerate',
+  'share.resonance_loading': 'Generating resonance tags.',
+  'share.resonance_unavailable':
+    'Resonance tags could not be generated. Add your own or share as is.',
+  'share.resonance_registration_required':
+    'Sign in and complete setup to generate resonance tags. You can add your own or share as is.',
+  'share.resonance_invalid': 'Use up to {{limit}} letters, numbers, or underscores with no spaces.',
+  'share.text': 'Share text',
+  'share.copy_text': 'Copy share text',
+  'share.text_copied': 'Share text copied.',
+  'share.manual_text_copy': 'Copy the selected share text.',
+  'share.x': 'Share on X',
+  'share.x_limit':
+    'This exceeds the X character limit ({{length}} / {{limit}}). Shorten or remove tags.',
   'ui.public_projects.pagination': 'Pagination',
   'ui.public_projects.public_projects': 'Public projects',
   'ui.public_projects.directory': 'Public project directory',
