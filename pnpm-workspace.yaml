@@ -24,8 +24,10 @@ overrides:
   undici: ^7.29.1
   sharp: ^0.35.5
   short-uuid>uuid: ^11.1.1
-  # GHSA-g3hv-75wg-m249: eslint / typescript-eslint still pull minimatch <11.0.1
-  minimatch: ^11.0.1
+  # GHSA-cf2h-pxjq-68xw: use a patched release for ESLint and typescript-eslint.
+  minimatch: ^11.0.10
+  # GHSA-37g9-w4hg-h9qr: use a patched release of the existing 8.x dependency.
+  ws@8: ^8.23.1
   # GHSA-ghv9-86vm-4v8m: use a patched release of the existing 7.x dependency.
   cross-spawn@7: ^7.1.2
 
