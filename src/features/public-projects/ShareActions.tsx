@@ -65,12 +65,14 @@ export function ShareActions({
   publicId,
   target,
   headline,
+  canRegenerate = false,
   suspended = false,
 }: {
   path: string;
   publicId: string;
   target: ShareTarget;
   headline: string;
+  canRegenerate?: boolean;
   suspended?: boolean;
 }) {
   const url = new URL(path, window.location.origin).href;
@@ -86,9 +88,7 @@ export function ShareActions({
   const [drafts, setDrafts] = useState<TagDraft[]>([]);
   const [newTag, setNewTag] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [generation, setGeneration] = useState<
-    'loading' | 'ready' | 'registration_required' | 'unavailable'
-  >('loading');
+  const [generation, setGeneration] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const endpoint = `/api/public/projects/${encodeURIComponent(publicId)}/resonance-tags`;
   const { kind } = target;
   const targetId = 'id' in target ? target.id : undefined;
@@ -118,7 +118,7 @@ export function ShareActions({
           setDrafts(result.tags.map((value) => ({ id: nextTag.current++, value })));
           setGeneration('ready');
         } else {
-          setGeneration(result.status === 'registration_required' ? result.status : 'unavailable');
+          setGeneration('unavailable');
         }
       } catch {
         if (active) setGeneration('unavailable');
@@ -291,17 +291,19 @@ export function ShareActions({
               </div>
             </div>
             {invalid && <p>{t('share.resonance_invalid', { limit: resonanceTagLength })}</p>}
-            <div className="share-regeneration">
-              <button
-                type="button"
-                className="button secondary"
-                onClick={regenerate}
-                disabled={suspended || generation === 'loading'}
-              >
-                <RefreshCw size={15} aria-hidden="true" />
-                {t('share.resonance_regenerate')}
-              </button>
-              <p role="status">
+            <div className="share-tag-actions">
+              {canRegenerate && (
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={regenerate}
+                  disabled={suspended || generation === 'loading'}
+                >
+                  <RefreshCw size={15} aria-hidden="true" />
+                  {t('share.resonance_regenerate')}
+                </button>
+              )}
+              <p className="share-tag-status" role="status">
                 {generation === 'loading' && (
                   <>
                     <Spinner />
@@ -309,8 +311,6 @@ export function ShareActions({
                   </>
                 )}
                 {generation === 'unavailable' && t('share.resonance_unavailable')}
-                {generation === 'registration_required' &&
-                  t('share.resonance_registration_required')}
               </p>
             </div>
           </>

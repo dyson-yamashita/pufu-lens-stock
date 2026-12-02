@@ -198,6 +198,9 @@ export async function scheduledMaintenance(env: Env, scheduledAt = Date.now()): 
             "DELETE FROM ai_attempts WHERE created_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days')",
           ),
           env.DB.prepare(
+            "DELETE FROM public_resonance_attempts WHERE created_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days')",
+          ),
+          env.DB.prepare(
             "DELETE FROM ai_calls WHERE updated_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days') AND status!='running' AND NOT EXISTS (SELECT 1 FROM processing_jobs WHERE id=ai_calls.job_id)",
           ),
           env.DB.prepare(

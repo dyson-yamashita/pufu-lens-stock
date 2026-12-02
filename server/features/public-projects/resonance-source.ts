@@ -58,7 +58,7 @@ const targets = {
 export function resonanceSource(kind: ShareTarget['kind']) {
   const target = targets[kind];
   return `WITH visible_source AS (
-    SELECT p.id AS project_id, json_object(
+    SELECT p.id AS project_id, p.user_id AS owner_id, json_object(
       'kind',?4,
       'project',json_object('name',substr(p.name,1,200),'description',substr(p.public_description,1,1000),
         'questions',json((SELECT json_group_array(text) FROM (

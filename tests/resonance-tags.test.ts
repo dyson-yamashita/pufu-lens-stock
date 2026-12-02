@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/api/app';
 import type { Env } from '../server/env';
 import * as auth from '../server/features/auth/auth';
+import * as security from '../server/infrastructure/security';
 import type { PufuScore } from '../shared/pufu';
 import { pauseOperation, testApp } from './helpers';
 
@@ -25,25 +26,37 @@ describe('公開共有の共鳴タグ', () => {
   const project = { kind: 'project' };
   const stock = { kind: 'stock', id: 'stock' };
   const endpoint = (key: string) => `/api/public/projects/${key}/resonance-tags`;
+  const anonymous = { Cookie: '' };
+  const owner = { Cookie: 'stock_session=alice-session' };
   const request = (
     target: object = project,
     mode = 'auto',
     key = 'public-example',
-    headers?: Record<string, string>,
+    headers: Record<string, string> = anonymous,
   ) => app.request(endpoint(key), { method: 'POST', body: { ...target, mode }, headers });
   // This calls the same app as testApp without draining its shared waitUntil queue.
-  const requestWithoutDraining = async (target: object, mode: string, cookie = '') =>
+  const requestWithoutDraining = async (target: object, mode: string) =>
     createApp().fetch(
       new Request(app.env.APP_URL + endpoint('public-example'), {
         method: 'POST',
         body: JSON.stringify({ ...target, mode }),
-        headers: { Cookie: cookie, Origin: app.env.APP_URL, 'Content-Type': 'application/json' },
+        headers: { Origin: app.env.APP_URL, 'Content-Type': 'application/json' },
       }),
       app.env,
       app.ctx,
     );
-  const anonymous = { Cookie: '' };
-  const noRegistration = { status: 'registration_required' };
+  const attemptCount = () =>
+    app.env.DB.prepare('SELECT COUNT(*) AS count FROM public_resonance_attempts').first('count');
+
+  function occupyBudget(count: number, projectId: string | null, active: boolean) {
+    return app.env.DB.prepare(
+      `WITH RECURSIVE sequence(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM sequence WHERE n<?)
+       INSERT INTO public_resonance_attempts(token,project_id,active_until)
+       SELECT lower(hex(randomblob(16))),?,? FROM sequence`,
+    )
+      .bind(count, projectId, active ? '2099-01-01' : '2000-01-01')
+      .run();
+  }
 
   beforeEach(async () => {
     app = await testApp();
@@ -92,7 +105,7 @@ describe('公開共有の共鳴タグ', () => {
     await app.dispose();
   });
 
-  it('対象の公開フィールドとプロジェクトの問いで3件生成し、匿名でも局面別に再利用する', async () => {
+  it('匿名で対象の公開フィールドから3件生成し、公開対象・局面別に再利用する', async () => {
     const cases = [
       [project, {}],
       [
@@ -127,11 +140,8 @@ describe('公開共有の共鳴タグ', () => {
         ready(suggestions),
       );
     expect(ai).toHaveBeenCalledTimes(cases.length);
-    expect(
-      await app.env.DB.prepare('SELECT COUNT(*) AS count FROM ai_attempts WHERE user_id=?')
-        .bind('alice')
-        .first('count'),
-    ).toBe(cases.length);
+    expect(await attemptCount()).toBe(cases.length);
+    expect(await app.env.DB.prepare('SELECT * FROM ai_attempts').first()).toBeNull();
   });
 
   it('非公開・他プロジェクト・未公開の対象と、入力原文や別Originの要求を拒否する', async () => {
@@ -158,18 +168,12 @@ describe('公開共有の共鳴タグ', () => {
     ).toBe(403);
     expect(ai).not.toHaveBeenCalled();
     expect(await app.env.DB.prepare('SELECT * FROM public_resonance_tags').first()).toBeNull();
-    expect(await app.env.DB.prepare('SELECT * FROM ai_attempts').first()).toBeNull();
+    expect(await attemptCount()).toBe(0);
   });
 
-  it('再生成・公開内容の変更でキャッシュを更新し、失敗時は使える候補を維持する', async () => {
+  it('公開入力が変わるまでキャッシュを再利用し、新しい入力での失敗は保存しない', async () => {
     expect(await (await request(stock)).json()).toEqual(ready(suggestions));
-    ai.mockResolvedValueOnce(provider(alternatives));
-    expect(await (await request(stock, 'regenerate')).json()).toEqual(ready(alternatives));
-    expect(await (await request(stock)).json()).toEqual(ready(alternatives));
-
-    ai.mockRejectedValueOnce(new Error('provider unavailable'));
-    expect(await (await request(stock, 'regenerate')).json()).toEqual({ status: 'unavailable' });
-    expect(await (await request(stock)).json()).toEqual(ready(alternatives));
+    expect(await (await request(stock)).json()).toEqual(ready(suggestions));
 
     await app.env.DB.prepare("UPDATE stocks SET title='公開タイトルを更新' WHERE id='stock'").run();
     ai.mockResolvedValueOnce(provider(['#タグ', 'タグ', '<script>']));
@@ -181,7 +185,7 @@ describe('公開共有の共鳴タグ', () => {
     ).run();
     expect(await (await request(stock)).json()).toEqual(ready(suggestions));
     expect(ai.mock.lastCall?.[1].messages[1].content).toContain('新しい紹介');
-    expect(ai).toHaveBeenCalledTimes(6);
+    expect(ai).toHaveBeenCalledTimes(4);
 
     await app.env.DB.prepare("DELETE FROM stocks WHERE id='private-stock'").run();
     await app.env.DB.prepare("UPDATE stocks SET project_id='alice-second' WHERE id='stock'").run();
@@ -191,65 +195,150 @@ describe('公開共有の共鳴タグ', () => {
     ).toBeNull();
   });
 
-  it('未登録の新規生成・再生成を拒否し、公開キャッシュは匿名でも利用できる', async () => {
-    expect(await (await request(project, 'auto', 'public-example', anonymous)).json()).toEqual(
-      noRegistration,
-    );
-    expect(
-      await (
-        await request(project, 'auto', 'public-example', { Authorization: 'Bearer fake-token' })
-      ).json(),
-    ).toEqual(noRegistration);
+  it('未登録の利用者も共有の生成枠を使い、個人のAI利用記録を作らない', async () => {
     await app.env.DB.prepare(
       "UPDATE users SET onboarding_completed_at=NULL WHERE id='alice'",
     ).run();
-    expect(await (await request()).json()).toEqual(noRegistration);
-    expect(ai).not.toHaveBeenCalled();
+    expect(
+      await (
+        await request(project, 'auto', 'public-example', { Cookie: 'stock_session=alice-session' })
+      ).json(),
+    ).toEqual(ready(suggestions));
+    expect(await (await request()).json()).toEqual(ready(suggestions));
+    expect(ai).toHaveBeenCalledTimes(1);
+    expect(await app.env.DB.prepare('SELECT * FROM ai_attempts').first()).toBeNull();
+  });
+
+  it('登録済みの所有者は再生成でき、公開キャッシュを更新する', async () => {
+    expect(await (await request()).json()).toEqual(ready(suggestions));
+    for (const headers of [
+      anonymous,
+      { Cookie: 'stock_session=bob-session' },
+      { ...owner, Authorization: 'Bearer fake-token' },
+    ]) {
+      expect(
+        await (await request(project, 'regenerate', 'public-example', headers)).json(),
+      ).toEqual({ status: 'unavailable' });
+    }
+    expect(ai).toHaveBeenCalledTimes(1);
     expect(await app.env.DB.prepare('SELECT * FROM ai_attempts').first()).toBeNull();
 
-    await app.env.DB.prepare(
-      "UPDATE users SET onboarding_completed_at='2026-11-25T00:00:00Z' WHERE id='alice'",
-    ).run();
-    expect(await (await request()).json()).toEqual(ready(suggestions));
-    expect(await (await request(project, 'auto', 'public-example', anonymous)).json()).toEqual(
+    ai.mockResolvedValueOnce({
+      ...provider(alternatives),
+      usage: { prompt_tokens: 100, completion_tokens: 40 },
+    });
+    expect(await (await request(project, 'regenerate', 'public-example', owner)).json()).toEqual(
+      ready(alternatives),
+    );
+    expect(await (await request()).json()).toEqual(ready(alternatives));
+    app.env.AI_CALL_DAILY_LIMIT = '1';
+    expect(await (await request(project, 'regenerate', 'public-example', owner)).json()).toEqual({
+      status: 'unavailable',
+    });
+    expect(await (await request(stock)).json()).toEqual(ready(suggestions));
+    expect(await attemptCount()).toBe(2);
+    expect(
+      await app.env.DB.prepare(
+        'SELECT user_id,usage_model,usage_complete FROM ai_attempts',
+      ).first(),
+    ).toEqual({ user_id: 'alice', usage_model: app.env.AI_MODEL, usage_complete: 1 });
+    expect(await app.env.DB.prepare('SELECT status FROM ai_calls').first('status')).toBe('done');
+    expect(ai).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    "DELETE FROM sessions WHERE user_id='alice'",
+    "UPDATE users SET onboarding_completed_at=NULL WHERE id='alice'",
+  ])('再生成の予約前にセッションや登録状態が失効したら拒否する（%s）', async (sql) => {
+    const paused = pauseOperation<void>('セッションの照会');
+    const authenticate = auth.authenticate;
+    vi.spyOn(auth, 'authenticate').mockImplementationOnce(async (context) => {
+      const principal = await authenticate(context);
+      await paused.pause();
+      return principal;
+    });
+    const running = request(project, 'regenerate', 'public-example', owner);
+    await paused.waitForPause(running);
+    try {
+      await app.env.DB.prepare(sql).run();
+    } finally {
+      paused.resume();
+    }
+    expect(await (await running).json()).toEqual({ status: 'unavailable' });
+    expect(await attemptCount()).toBe(0);
+    expect(await app.env.DB.prepare('SELECT * FROM ai_attempts').first()).toBeNull();
+    expect(ai).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['プロジェクトの24時間枠', 19, 'alice-project', false],
+    ['全体の24時間枠', 99, null, false],
+    ['同時処理枠', 5, null, true],
+  ] as const)(
+    '%sに達してもキャッシュを返し、新規生成は開始しない',
+    async (_, count, projectId, active) => {
+      expect(await (await request()).json()).toEqual(ready(suggestions));
+      await occupyBudget(count, projectId, active);
+      expect(await (await request(stock)).json()).toEqual({ status: 'unavailable' });
+      expect(await (await request()).json()).toEqual(ready(suggestions));
+      delete app.env.AI;
+      expect(await (await request()).json()).toEqual(ready(suggestions));
+      expect(await (await request(stock)).json()).toEqual({ status: 'unavailable' });
+      expect(await attemptCount()).toBe(count + 1);
+      expect(ai).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('残り1件の全体枠を並行要求で取り合い、プロジェクトを削除しても件数を保持する', async () => {
+    await occupyBudget(99, null, false);
+    const responses = await Promise.all([
+      requestWithoutDraining(project, 'auto'),
+      requestWithoutDraining(stock, 'auto'),
+    ]);
+    const results = await Promise.all(responses.map((response) => response.json()));
+    expect(results).toEqual(
+      expect.arrayContaining([ready(suggestions), { status: 'unavailable' }]),
+    );
+    expect(ai).toHaveBeenCalledTimes(1);
+    expect(await attemptCount()).toBe(100);
+
+    expect((await app.request('/api/v1/projects/alice-project', { method: 'DELETE' })).status).toBe(
+      200,
+    );
+    expect(await attemptCount()).toBe(100);
+    expect(await app.env.DB.prepare('SELECT * FROM public_resonance_tags').first()).toBeNull();
+    expect(
+      await app.env.DB.prepare(
+        'SELECT * FROM public_resonance_attempts WHERE project_id IS NOT NULL',
+      ).first(),
+    ).toBeNull();
+    await app.env.DB.prepare("UPDATE projects SET is_public=1 WHERE id='alice-second'").run();
+    expect(await (await request(project, 'auto', 'private-example')).json()).toEqual({
+      status: 'unavailable',
+    });
+    expect(ai).toHaveBeenCalledTimes(1);
+    await app.env.DB.prepare("UPDATE public_resonance_attempts SET created_at='2000-01-01'").run();
+    expect(await (await request(project, 'auto', 'private-example')).json()).toEqual(
       ready(suggestions),
     );
-    expect(
-      await (await request(project, 'regenerate', 'public-example', anonymous)).json(),
-    ).toEqual(noRegistration);
-    expect(ai).toHaveBeenCalledTimes(1);
+    expect(ai).toHaveBeenCalledTimes(2);
   });
 
-  it('AIが未設定・制限中でもキャッシュを使え、利用枠が不足する要求はAIを呼ばない', async () => {
-    expect(await (await request()).json()).toEqual(ready(suggestions));
-    app.env.AI_CALL_DAILY_LIMIT = '1';
-    expect(await (await request(stock)).json()).toEqual({ status: 'unavailable' });
-    app.env.AI_CALL_DAILY_LIMIT = '10';
-    app.env.AI_CONCURRENT_CALLS = '1';
-    await app.env.DB.prepare("UPDATE ai_calls SET status='running'").run();
-    expect(await (await request(stock)).json()).toEqual({ status: 'unavailable' });
-    delete app.env.AI;
-    expect(await (await request()).json()).toEqual(ready(suggestions));
-    expect(await (await request(stock)).json()).toEqual({ status: 'unavailable' });
-    expect(ai).toHaveBeenCalledTimes(1);
-  });
-
-  it.each(['unpublish', 'logout', 'change'] as const)(
+  it.each(['unpublish', 'change'] as const)(
     '予約前に%sが確定したらAIを呼ばず利用記録を追加しない',
     async (mutation) => {
-      const paused = pauseOperation<void>('セッションの照会');
-      const authenticate = auth.authenticate;
-      vi.spyOn(auth, 'authenticate').mockImplementationOnce(async (context) => {
-        const principal = await authenticate(context);
+      const paused = pauseOperation<void>('公開入力の照会');
+      const hash = security.hash;
+      vi.spyOn(security, 'hash').mockImplementationOnce(async (value) => {
+        const fingerprint = await hash(value);
         await paused.pause();
-        return principal;
+        return fingerprint;
       });
       const running = request();
       await paused.waitForPause(running);
       try {
         const actions = {
           unpublish: "UPDATE projects SET is_public=0 WHERE id='alice-project'",
-          logout: "DELETE FROM sessions WHERE user_id='alice'",
           change: "UPDATE projects SET public_description='新しい紹介' WHERE id='alice-project'",
         };
         await app.env.DB.prepare(actions[mutation]).run();
@@ -259,25 +348,23 @@ describe('公開共有の共鳴タグ', () => {
       const response = await running;
       if (mutation === 'unpublish') expect(response.status).toBe(404);
       else expect(await response.json()).toEqual({ status: 'unavailable' });
-      expect(await app.env.DB.prepare('SELECT * FROM ai_attempts').first()).toBeNull();
+      expect(await attemptCount()).toBe(0);
       expect(ai).not.toHaveBeenCalled();
     },
   );
 
   it.each(['success', 'failure'] as const)(
-    '応答期限後も生成枠と計測を保持し、同じ試行の結果を取得する（%s）',
+    '応答期限後も生成枠を保持し、同じ試行の結果を取得する（%s）',
     async (outcome) => {
       const failed = outcome === 'failure';
-      if (failed) expect(await (await request()).json()).toEqual(ready(suggestions));
       const paused = pauseOperation<void>('Workers AIの応答');
       ai.mockImplementationOnce(async () => {
         await paused.pause();
         if (failed) throw new Error('provider unavailable');
-        return { ...provider(suggestions), usage: { prompt_tokens: 100, completion_tokens: 40 } };
+        return provider(suggestions);
       });
-      app.env.AI_CONCURRENT_CALLS = '1';
-      const cookie = 'stock_session=alice-session';
-      const running = requestWithoutDraining(project, failed ? 'regenerate' : 'auto', cookie);
+      await occupyBudget(4, null, true);
+      const running = requestWithoutDraining(project, 'auto');
       await paused.waitForPause(running);
       let attempt: string;
       try {
@@ -287,14 +374,14 @@ describe('公開共有の共鳴タグ', () => {
         expect(
           await (await requestWithoutDraining({ ...project, attempt }, 'check')).json(),
         ).toEqual(waiting);
-        expect(await (await requestWithoutDraining(stock, 'auto', cookie)).json()).toEqual({
+        expect(await (await requestWithoutDraining(stock, 'auto')).json()).toEqual({
           status: 'unavailable',
         });
         expect(
-          await app.env.DB.prepare("SELECT status FROM ai_calls WHERE status='running'").first(
-            'status',
-          ),
-        ).toBe('running');
+          await app.env.DB.prepare(
+            "SELECT COUNT(*) AS count FROM public_resonance_attempts WHERE active_until>strftime('%Y-%m-%dT%H:%M:%fZ','now')",
+          ).first('count'),
+        ).toBe(5);
       } finally {
         paused.resume();
       }
@@ -305,20 +392,18 @@ describe('公開共有の共鳴タグ', () => {
         ready(suggestions),
       );
       expect(
-        await app.env.DB.prepare('SELECT status FROM ai_calls WHERE id=?')
-          .bind(`resonance-${attempt}`)
-          .first('status'),
-      ).toBe(failed ? 'failed' : 'done');
-      expect(
-        await app.env.DB.prepare('SELECT usage_complete FROM ai_attempts WHERE id=?')
-          .bind(`resonance-${attempt}`)
-          .first('usage_complete'),
-      ).toBe(failed ? 0 : 1);
+        await app.env.DB.prepare(
+          "SELECT COUNT(*) AS count FROM public_resonance_attempts WHERE token=? AND active_until<=strftime('%Y-%m-%dT%H:%M:%fZ','now')",
+        )
+          .bind(attempt)
+          .first('count'),
+      ).toBe(1);
+      expect(await attemptCount()).toBe(failed ? 6 : 5);
       expect(ai).toHaveBeenCalledTimes(failed ? 2 : 1);
     },
   );
 
-  it.each(['unpublish', 'change'] as const)(
+  it.each(['unpublish', 'change', 'expiry'] as const)(
     '生成中の重複呼び出しを防ぎ、%s後は旧入力の応答を返さない',
     async (mutation) => {
       const paused = pauseOperation<void>('共鳴タグの生成');
@@ -332,11 +417,21 @@ describe('公開共有の共鳴タグ', () => {
         const parallel = await requestWithoutDraining(project, 'auto');
         expect(await parallel.json()).toEqual({ status: 'pending', attempt: expect.any(String) });
         expect(ai).toHaveBeenCalledTimes(1);
-        await app.env.DB.prepare(
-          mutation === 'unpublish'
-            ? "UPDATE projects SET is_public=0 WHERE id='alice-project'"
-            : "UPDATE questions SET text='変化をどう確かめるか' WHERE id='question'",
-        ).run();
+        if (mutation === 'expiry') {
+          await app.env.DB.batch([
+            app.env.DB.prepare("UPDATE public_resonance_tags SET lease_until='2000-01-01'"),
+            app.env.DB.prepare("UPDATE public_resonance_attempts SET active_until='2000-01-01'"),
+          ]);
+          expect(await (await requestWithoutDraining(project, 'auto')).json()).toEqual(
+            ready(suggestions),
+          );
+        } else {
+          await app.env.DB.prepare(
+            mutation === 'unpublish'
+              ? "UPDATE projects SET is_public=0 WHERE id='alice-project'"
+              : "UPDATE questions SET text='変化をどう確かめるか' WHERE id='question'",
+          ).run();
+        }
       } finally {
         paused.resume();
       }
@@ -346,7 +441,9 @@ describe('公開共有の共鳴タグ', () => {
         expect((await request()).status).toBe(404);
       } else {
         expect(await (await request()).json()).toEqual(ready(suggestions));
-        expect(ai.mock.lastCall?.[1].messages[1].content).toContain('変化をどう確かめるか');
+        if (mutation === 'change')
+          expect(ai.mock.lastCall?.[1].messages[1].content).toContain('変化をどう確かめるか');
+        expect(ai).toHaveBeenCalledTimes(2);
       }
     },
   );

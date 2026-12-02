@@ -51,32 +51,32 @@
     },
     {
       "name": "B17-session",
-      "old": "permitted g ∧ session.current = true ∧ session.registered",
-      "new": "permitted g ∧ True ∧ session.registered",
-      "theorem": "refusal_no_current_registered_session"
+      "old": "session.current = true ∧ session.registered",
+      "new": "True ∧ session.registered",
+      "theorem": "refusal_no_current_registered_owner"
     },
     {
       "name": "B17-registration",
-      "old": "session.registered = true ∧\n    s.calls",
-      "new": "True ∧\n    s.calls",
-      "theorem": "refusal_no_current_registered_session"
+      "old": "session.registered = true ∧ session.owner",
+      "new": "True ∧ session.owner",
+      "theorem": "refusal_no_current_registered_owner"
     },
     {
       "name": "B17-daily-reservation",
-      "old": "s.calls < maximum ∧ s.running",
-      "new": "True ∧ s.running",
+      "old": "s.ownerCalls < budget.ownerDaily ∧ s.ownerRunning",
+      "new": "True ∧ s.ownerRunning",
       "theorem": "refusal_without_budget"
     },
     {
       "name": "B17-concurrent-budget",
-      "old": "s.running < concurrent ∧ slotFree",
-      "new": "True ∧ slotFree",
+      "old": "s.ownerRunning < budget.ownerConcurrent",
+      "new": "True",
       "theorem": "refusal_without_budget"
     },
     {
       "name": "B17-concurrent-reservation",
-      "old": "s.running < concurrent ∧ slotFree s now = true",
-      "new": "s.running < concurrent ∧ True",
+      "old": "permitted g ∧ slotFree s now = true ∧",
+      "new": "permitted g ∧ True ∧",
       "theorem": "refusal_reachable"
     },
     {
@@ -117,8 +117,8 @@
     },
     {
       "name": "B17-source-at-reservation",
-      "old": "slotFree s now = true ∧ g.sourceMatches = true",
-      "new": "slotFree s now = true ∧ True",
+      "old": "slotFree s now = true ∧ g.sourceMatches = true ∧",
+      "new": "slotFree s now = true ∧ True ∧",
       "theorem": "refusal_reachable"
     },
     {
@@ -126,6 +126,36 @@
       "old": "if entry.attempt = attempt then cached g source entry else none",
       "new": "cached g source entry",
       "theorem": "check_requires_attempt"
+    },
+    {
+      "name": "B17-owner",
+      "old": "session.owner = true",
+      "new": "True",
+      "theorem": "refusal_no_current_registered_owner"
+    },
+    {
+      "name": "B17-public-daily",
+      "old": "s.publicCalls < budget.publicDaily",
+      "new": "True",
+      "theorem": "refusal_without_budget"
+    },
+    {
+      "name": "B17-project-daily",
+      "old": "s.projectCalls < budget.projectDaily",
+      "new": "True",
+      "theorem": "refusal_without_budget"
+    },
+    {
+      "name": "B17-public-concurrent",
+      "old": "s.publicRunning < budget.publicConcurrent",
+      "new": "True",
+      "theorem": "refusal_without_budget"
+    },
+    {
+      "name": "B17-start-on-cache-hit",
+      "old": "s.entry.bind (cached g source) = none ∧",
+      "new": "True ∧",
+      "theorem": "cache_hit_does_not_reserve"
     }
   ]
 }

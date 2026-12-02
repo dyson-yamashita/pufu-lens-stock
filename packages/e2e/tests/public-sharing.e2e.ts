@@ -246,6 +246,11 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   await newTag.press('Enter');
   const projectDraft = `${projectTitle}\n\n${fixture.url}${base}\n#問いからはじめる`;
   await expect(draft).toHaveValue(projectDraft);
+  const regenerate = screen.getByRole('button', '再生成', { exact: true });
+  await expect(regenerate).toBeEnabled();
+  await regenerate.click();
+  await expect(screen.getByText(/ハッシュタグを生成できませんでした/)).toBeVisible();
+  await expect(draft).toHaveValue(projectDraft);
   await Promise.all([
     browser.waitForResponse(publicationUrl),
     browser.waitForResponse(`${fixture.url}/api/public/projects/${publication.public_id}`),
@@ -285,24 +290,23 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
   const baseText = `${fixture.projectName}\n\n${url}`;
   const requests: string[] = [];
   const initial = ['小さく試して学ぶ', '速さと品質の両立', '正しさをどう確かめるか'];
-  const refreshed = ['学びをチームに残す', '立ち止まるタイミング', '小さな失敗を共有する'];
   const initialAttempt = requestId();
   const failedAttempt = requestId();
-  let failure: 'unavailable' | 'registration_required' | undefined;
+  let unavailable = false;
+  await app.clearState();
   await browser.route(
     `${fixture.url}/api/public/projects/${publication.public_id}/resonance-tags`,
     (route) => {
       const { kind, mode, attempt } = JSON.parse(route.request.postData ?? '{}');
       requests.push(`${kind}:${mode}${attempt ? ':' + attempt : ''}`);
       let result: ResonanceResult;
-      if (failure === 'unavailable') {
+      if (unavailable) {
         result =
-          mode === 'regenerate'
+          mode === 'auto'
             ? { status: 'pending', attempt: failedAttempt }
             : { status: 'unavailable' };
-      } else if (failure) result = { status: failure };
-      else if (requests.length === 1) result = { status: 'pending', attempt: initialAttempt };
-      else result = { status: 'ready', tags: mode === 'regenerate' ? refreshed : initial };
+      } else if (requests.length === 1) result = { status: 'pending', attempt: initialAttempt };
+      else result = { status: 'ready', tags: initial };
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -338,7 +342,7 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
   const text = screen.getByLabel('共有文', { exact: true });
   const tag = (number: number) => screen.getByLabel(`ハッシュタグ ${number}`, { exact: true });
   const newTag = screen.getByLabel('新しいタグ', { exact: true });
-  const regenerate = screen.getByRole('button', '再生成', { exact: true });
+  const close = screen.getByRole('button', '共有を閉じる', { exact: true });
   const html = browser.locator('html');
   const shareText = (tags: string[]) => baseText + '\n' + tags.map((tag) => '#' + tag).join(' ');
   const expectIntent = async (value: string) => {
@@ -362,6 +366,7 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
   ).toBe(true);
   await expect(copyUrl).toBeEnabled();
   await expect(tag(3)).toHaveValue(initial[2]);
+  await expect(screen.getByRole('button', '再生成', { exact: true })).toHaveCount(0);
   await expect(text).toHaveValue(shareText(initial));
   await tag(1).fill('正解のない仕事');
   await browser.evaluate(() => {
@@ -403,34 +408,31 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
     await browser.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
 
-  await regenerate.click();
-  await expect(text).toHaveValue(shareText(refreshed));
-  await expectIntent(shareText(refreshed));
-  await tag(1).fill('どう学びを残すか');
-  const draftAfterRegenerate = shareText(['どう学びを残すか', ...refreshed.slice(1)]);
-  failure = 'unavailable';
-  await regenerate.click();
+  await close.click();
+  await open.click();
+  await expect(text).toHaveValue(shareText(initial));
+  await expectIntent(shareText(initial));
+
+  unavailable = true;
+  await close.click();
+  await open.click();
   await expect(screen.getByText(/ハッシュタグを生成できませんでした/)).toBeVisible();
-  await expect(text).toHaveValue(draftAfterRegenerate);
+  await expect(screen.getByText(/ハッシュタグの生成にはログインと初回登録が必要です/)).toHaveCount(
+    0,
+  );
+  await expect(text).toHaveValue(baseText);
+  await expectIntent(baseText);
+  await newTag.fill('問いからはじめる');
+  await newTag.press('Enter');
   await copyText.click();
-  await expect(html).toHaveAttribute('data-copied', draftAfterRegenerate);
+  await expect(html).toHaveAttribute('data-copied', shareText(['問いからはじめる']));
   expect(requests).toEqual([
     'project:auto',
     `project:check:${initialAttempt}`,
-    'project:regenerate',
-    'project:regenerate',
+    'project:auto',
+    'project:auto',
     `project:check:${failedAttempt}`,
   ]);
-
-  failure = 'registration_required';
-  await app.clearState();
-  await app.open(publicPath);
-  await open.click();
-  await expect(
-    screen.getByText(/ハッシュタグの生成にはログインと初回登録が必要です/),
-  ).toBeVisible();
-  await expect(text).toHaveValue(baseText);
-  await expectIntent(baseText);
 
   const titleAtLimit = `${'長'.repeat(115)}a example.com/${'a'.repeat(50)}`;
   const stock = await fixture.request('/stocks', 'POST', {
