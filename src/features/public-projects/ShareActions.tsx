@@ -136,12 +136,10 @@ export function ShareActions({
 
   const tags = includeTags ? resonanceTags(drafts.map(({ value }) => value)) : [];
   const tagLine = tags.length ? '\n' + tags.map((tag) => '#' + tag).join(' ') : '';
-  const heading =
-    target.kind === 'pufu'
-      ? t('share.heading.pufu', { number: target.phase })
-      : t(`share.heading.${target.kind}`);
   const title = headline.replace(/\r\n?/g, '\n').trim();
-  const text = `${heading}${title ? `\n${title}` : ''}\n\n${url}${tagLine}`;
+  const phaseLabel = phase === undefined ? '' : t('phase.number', { number: phase });
+  const heading = [title, phaseLabel].filter(Boolean).join('\n');
+  const text = heading ? `${heading}\n\n${url}${tagLine}` : url + tagLine;
   const length = xLength(text);
   const tooLong = length > xLimit;
   const xIntent = new URL('https://x.com/intent/tweet');

@@ -99,28 +99,28 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   });
   await fixture.request(`/pufus/${untitled.pufu.id}`, 'PATCH', { revision: 2, phase: 2, score });
   const untitledPath = `${base}/pufus/${untitled.pufu.id}`;
-  const projectTitle = `【プロジェクト名】\n${fixture.projectName}`;
+  const projectTitle = fixture.projectName;
   const pages = [
     [projectPage, `${base}?view=questions&page=2`, base, projectTitle],
     [
       stockPage,
       `${base}/stocks/${stock.id}?page=2`,
       `${base}/stocks/${stock.id}`,
-      '【ストックのタイトル】\n共有するストック',
+      '共有するストック',
     ],
     [
       questionPage,
       `${base}/questions/${question.id}?page=2`,
       `${base}/questions/${question.id}`,
-      '【問い・気づき】\n共有する問い',
+      '共有する問い',
     ],
     [
       `/#pufu/${untitled.pufu.id}`,
       untitledPath,
       `${untitledPath}?phase=2`,
-      `【プ譜・第2局面】\n${score.gainingGoal.text}`,
+      `${score.gainingGoal.text}\n第2局面`,
     ],
-    [pufuPage, `${pufuPath}?from=pufus`, `${pufuPath}?phase=2`, '【プ譜・第2局面】\n共有するプ譜'],
+    [pufuPage, `${pufuPath}?from=pufus`, `${pufuPath}?phase=2`, '共有するプ譜\n第2局面'],
   ];
   for (const [owner, , canonical, heading] of pages) {
     await app.open(owner);
@@ -130,7 +130,7 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
     await expectShareAlignedLeft();
   }
   const firstPhaseUrl = `${fixture.url}${pufuPath}?phase=1`;
-  const firstPhaseText = `【プ譜・第1局面】\n共有するプ譜\n\n${firstPhaseUrl}`;
+  const firstPhaseText = `共有するプ譜\n第1局面\n\n${firstPhaseUrl}`;
   await screen.getByRole('button', '前の局面へ').click();
   await expect(screen.getByRole('heading', '第1局面を共有')).toBeVisible();
   await expect(link).toHaveValue(firstPhaseUrl);
@@ -150,7 +150,7 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   await app.clearState();
   await app.open(`${untitledPath}?phase=1`);
   await share.click();
-  await expect(draft).toHaveValue(`【プ譜・第1局面】\n\n${fixture.url}${untitledPath}?phase=1`);
+  await expect(draft).toHaveValue(`第1局面\n\n${fixture.url}${untitledPath}?phase=1`);
 
   const copyLink = screen.getByRole('button', 'リンクをコピー', { exact: true });
   const nativeShare = screen.getByRole('button', '別のアプリで共有', { exact: true });
@@ -282,7 +282,7 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
   )) as { publication: { public_id: string } };
   const publicPath = `/p/${publication.public_id}`;
   const url = fixture.url + publicPath;
-  const baseText = `【プロジェクト名】\n${fixture.projectName}\n\n${url}`;
+  const baseText = `${fixture.projectName}\n\n${url}`;
   const requests: string[] = [];
   const initial = ['小さく試して学ぶ', '速さと品質の両立', '正しさをどう確かめるか'];
   const refreshed = ['学びをチームに残す', '立ち止まるタイミング', '小さな失敗を共有する'];
@@ -432,7 +432,7 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
   await expect(text).toHaveValue(baseText);
   await expectIntent(baseText);
 
-  const titleAtLimit = `${'長'.repeat(104)} example.com/${'a'.repeat(50)}`;
+  const titleAtLimit = `${'長'.repeat(115)}a example.com/${'a'.repeat(50)}`;
   const stock = await fixture.request('/stocks', 'POST', {
     project_id: fixture.projectId,
     type: 'text',
@@ -447,7 +447,7 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
     await include.uncheck();
   }
   await openStockShare();
-  const stockDraft = `【ストックのタイトル】\n${titleAtLimit}\n\n${fixture.url}${stockPath}`;
+  const stockDraft = `${titleAtLimit}\n\n${fixture.url}${stockPath}`;
   await expect(text).toHaveValue(stockDraft);
   await expectIntent(stockDraft);
 
@@ -457,8 +457,8 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
   await expect(screen.getByRole('button', 'Xで共有', { exact: true })).toBeDisabled();
   await expect(copyText).toBeEnabled();
 
-  const nonLinkTitle = `${'長'.repeat(112)} Node.js`;
+  const nonLinkTitle = `${'長'.repeat(123)}a Node.js`;
   await fixture.request(`/stocks/${stock.id}/title`, 'PATCH', { title: nonLinkTitle });
   await openStockShare();
-  await expectIntent(`【ストックのタイトル】\n${nonLinkTitle}\n\n${fixture.url}${stockPath}`);
+  await expectIntent(`${nonLinkTitle}\n\n${fixture.url}${stockPath}`);
 });

@@ -204,7 +204,7 @@ export const en: Record<string, string> = {
   'manual.memory_sources_heading': 'Memory sources and excluding a project',
   'manual.sharing_view_heading': 'Public page navigation and visible information',
   'manual.share_targets':
-    'Select Share to copy a public link to a published project, stock, question or insight, or Pufu. A Pufu link opens the phase you are viewing. The share text includes a heading with the stock title or other item you are sharing, followed by the public link. When you sign in and complete setup, AI suggests hashtags based on public content. Visitors can use existing suggestions. You can edit, add, or remove tags, and registered users can regenerate them. Clear Include hashtags to share without them. Review the share text and choose Share on X or Copy share text. On supported devices, you can also choose Share with another app.',
+    'Select Share to copy a public link to a published project, stock, question or insight, or Pufu. A Pufu link opens the phase you are viewing. The share text starts with the stock title, question, or other item you are sharing, followed by the public link. When you sign in and complete setup, AI suggests hashtags based on public content. Visitors can use existing suggestions. You can edit, add, or remove tags, and registered users can regenerate them. Clear Include hashtags to share without them. Review the share text and choose Share on X or Copy share text. On supported devices, you can also choose Share with another app.',
   'manual.sharing_search_heading': 'Allow search engine indexing',
   'manual.integrations_intro':
     'Use Integrations to connect the iPhone share menu or AI apps such as ChatGPT. Choose the Shortcuts, MCP, or SNS tab for the connection you need.',
@@ -905,10 +905,6 @@ export const en: Record<string, string> = {
     'Sign in and complete setup to generate hashtags. You can add your own or share as is.',
   'share.resonance_invalid': 'Use up to {{limit}} letters, numbers, or underscores with no spaces.',
   'share.text': 'Share text',
-  'share.heading.project': '[Project name]',
-  'share.heading.stock': '[Stock title]',
-  'share.heading.question': '[Question or insight]',
-  'share.heading.pufu': '[Pufu · Phase {{number}}]',
   'share.copy_text': 'Copy share text',
   'share.text_copied': 'Share text copied.',
   'share.manual_text_copy': 'Copy the selected share text.',
