@@ -208,6 +208,7 @@ function VerifiedShareDetails({
           path={path}
           {...share}
           headline={shareHeadline(target.data)}
+          canRegenerate
           suspended={suspended}
         />
       )}

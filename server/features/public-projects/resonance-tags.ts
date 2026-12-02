@@ -24,6 +24,23 @@ const promptVersion = 1;
 const responseWait = 8000;
 const dbNow = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 const leaseEnd = "strftime('%Y-%m-%dT%H:%M:%fZ','now','+60 seconds')";
+const dailyWindow = "strftime('%Y-%m-%dT%H:%M:%fZ','now','-24 hours')";
+const dailyLimit = 100;
+const projectDailyLimit = 20;
+const concurrentLimit = 5;
+
+const publicBudget = `
+  (SELECT COUNT(*) FROM public_resonance_attempts WHERE created_at>${dailyWindow})<${dailyLimit}
+  AND (SELECT COUNT(*) FROM public_resonance_attempts WHERE project_id=?6 AND created_at>${dailyWindow})<${projectDailyLimit}
+  AND (SELECT COUNT(*) FROM public_resonance_attempts WHERE active_until>${dbNow})<${concurrentLimit}`;
+
+const ownerBudget = `
+  owner_id=?11
+  AND EXISTS(SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id
+    WHERE s.token_hash=?10 AND s.user_id=?11 AND s.expires_at>${dbNow}
+      AND u.onboarding_completed_at IS NOT NULL)
+  AND (SELECT COUNT(*) FROM ai_attempts WHERE user_id=?11 AND created_at>${dailyWindow})<?12
+  AND (SELECT COUNT(*) FROM ai_calls WHERE user_id=?11 AND status='running')<?13`;
 
 function validatedTags(values: string[]) {
   const tags = resonanceTags(values);
@@ -96,7 +113,7 @@ export function registerResonanceTagsRoute(app: Hono<AppEnv>) {
     async function read() {
       const row = await DB.prepare(
         `${source}
-        SELECT s.project_id,s.input,t.fingerprint,t.tags_json,t.result_token,
+        SELECT s.project_id,s.owner_id,s.input,t.fingerprint,t.tags_json,t.result_token,
           CASE WHEN t.lease_until>${dbNow} THEN t.lease_token END AS active_attempt
         FROM visible_source s LEFT JOIN public_resonance_tags t
           ON t.project_id=s.project_id AND t.kind=?4 AND t.target_id=?2 AND t.phase=?3`,
@@ -104,6 +121,7 @@ export function registerResonanceTagsRoute(app: Hono<AppEnv>) {
         .bind(...key)
         .first<{
           project_id: string;
+          owner_id: string;
           input: string;
           fingerprint: string | null;
           tags_json: string | null;
@@ -126,56 +144,61 @@ export function registerResonanceTagsRoute(app: Hono<AppEnv>) {
           : unavailable,
       );
     }
-    if (mode === 'auto' && current.tags)
+    const regenerate = mode === 'regenerate';
+    const session = regenerate ? await registeredSession(c) : null;
+    if (regenerate && session?.userId !== current.owner_id)
+      return c.json<ResonanceResult>(unavailable);
+    if (!regenerate && current.tags)
       return c.json<ResonanceResult>({ status: 'ready', tags: current.tags });
     if (current.active_attempt) return c.json<ResonanceResult>(pending(current.active_attempt));
     if (!AI) return c.json<ResonanceResult>(unavailable);
-    const session = await registeredSession(c);
-    if (!session) return c.json<ResonanceResult>({ status: 'registration_required' });
-
     const lease = crypto.randomUUID();
     const callId = `resonance-${lease}`;
     const budget = limits(c.env);
+    const records = session
+      ? [
+          DB.prepare(
+            `INSERT INTO ai_calls(id,job_id,user_id,status)
+             SELECT ?,'resonance-tags',?,'running' WHERE changes()=1`,
+          ).bind(callId, session.userId),
+          DB.prepare('INSERT INTO ai_attempts(id,user_id) SELECT ?,? WHERE changes()=1').bind(
+            callId,
+            session.userId,
+          ),
+        ]
+      : [
+          DB.prepare(
+            `INSERT INTO public_resonance_attempts(token,project_id,active_until)
+             SELECT lease_token,project_id,lease_until FROM public_resonance_tags
+             WHERE project_id=? AND kind=? AND target_id=? AND phase=? AND lease_token=? AND changes()=1`,
+          ).bind(current.project_id, kind, id, phase, lease),
+        ];
+    // Both modes reserve the target lease and their own quota in one transaction.
     const [reserved] = await DB.batch([
       DB.prepare(
         `${source}
         INSERT INTO public_resonance_tags(project_id,kind,target_id,phase,lease_token,lease_until)
         SELECT project_id,?4,?2,?3,?5,${leaseEnd} FROM visible_source
-        WHERE project_id=?6 AND input=?7
-          AND EXISTS(SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id
-            WHERE s.token_hash=?8 AND s.user_id=?9 AND s.expires_at>${dbNow}
-              AND u.onboarding_completed_at IS NOT NULL)
-          AND (SELECT COUNT(*) FROM ai_attempts WHERE user_id=?9 AND created_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-24 hours'))<?10
-          AND (SELECT COUNT(*) FROM ai_calls WHERE user_id=?9 AND status='running')<?11
+        WHERE project_id=?6 AND input=?7 AND ${session ? ownerBudget : publicBudget}
         ON CONFLICT(project_id,kind,target_id,phase) DO UPDATE SET
           lease_token=excluded.lease_token,lease_until=excluded.lease_until
         WHERE (lease_until IS NULL OR lease_until<=${dbNow})
-          AND (?12='regenerate' OR fingerprint IS NOT ?13 OR tags_json IS NULL)`,
+          AND (?8=1 OR fingerprint IS NOT ?9 OR tags_json IS NULL)`,
       ).bind(
         ...key,
         lease,
         current.project_id,
         current.input,
-        session.hash,
-        session.userId,
-        budget.calls,
-        budget.concurrentCalls,
-        mode,
+        Number(regenerate),
         current.fingerprint,
+        ...(session ? [session.hash, session.userId, budget.calls, budget.concurrentCalls] : []),
       ),
-      DB.prepare(
-        `INSERT INTO ai_calls(id,job_id,user_id,status)
-        SELECT ?,'resonance-tags',?,'running' WHERE changes()=1`,
-      ).bind(callId, session.userId),
-      DB.prepare('INSERT INTO ai_attempts(id,user_id) SELECT ?,? WHERE changes()=1').bind(
-        callId,
-        session.userId,
-      ),
+      ...records,
     ]);
     if (!reserved.meta.changes) {
       const latest = await read();
       return c.json<ResonanceResult>(
-        mode === 'auto' && latest.tags
+        !regenerate && latest.tags
           ? { status: 'ready', tags: latest.tags }
           : latest.active_attempt
             ? pending(latest.active_attempt)
@@ -184,9 +207,10 @@ export function registerResonanceTagsRoute(app: Hono<AppEnv>) {
     }
 
     const result = (async (): Promise<ResonanceResult> => {
-      const tags = await meteredOperation(c.env, session.userId, callId, () =>
-        inferTags(c.env, current.input),
-      ).catch(() => null);
+      const generate = () => inferTags(c.env, current.input);
+      const tags = session
+        ? await meteredOperation(c.env, session.userId, callId, generate).catch(() => null)
+        : await generate();
       const [saved] = await DB.batch([
         DB.prepare(
           `${source}
@@ -203,10 +227,14 @@ export function registerResonanceTagsRoute(app: Hono<AppEnv>) {
           lease,
           current.input,
         ),
-        DB.prepare(
-          `UPDATE ai_calls SET status=CASE WHEN changes()=1 THEN 'done' ELSE 'failed' END,updated_at=${dbNow}
-          WHERE id=? AND status='running'`,
-        ).bind(callId),
+        session
+          ? DB.prepare(
+              `UPDATE ai_calls SET status=CASE WHEN changes()=1 THEN 'done' ELSE 'failed' END,updated_at=${dbNow}
+               WHERE id=? AND status='running'`,
+            ).bind(callId)
+          : DB.prepare(
+              `UPDATE public_resonance_attempts SET active_until=${dbNow} WHERE token=?`,
+            ).bind(lease),
         DB.prepare(
           `UPDATE public_resonance_tags SET lease_token=NULL,lease_until=NULL
           WHERE project_id=? AND kind=? AND target_id=? AND phase=? AND lease_token=?`,
@@ -214,7 +242,7 @@ export function registerResonanceTagsRoute(app: Hono<AppEnv>) {
       ]);
       return tags && saved.meta.changes ? { status: 'ready', tags } : unavailable;
     })();
-    // Keep the provider call, metering and lease together after the response.
+    // Keep the provider call and lease together after the response.
     c.executionCtx.waitUntil(result.catch(() => undefined));
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {

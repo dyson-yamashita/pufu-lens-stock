@@ -830,24 +830,21 @@
   width: 44px;
   min-height: 44px;
 }
-.share-regeneration,
+.share-tag-actions,
 .share-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.share-panel .share-regeneration p,
-.share-panel .share-limit {
+.share-panel .share-tag-status {
   margin: 0;
-}
-.share-regeneration p:empty {
-  display: none;
-}
-.share-regeneration [role='status'] {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.share-panel .share-tag-status:empty {
+  display: none;
 }
 .share-text {
   margin-top: 14px;
@@ -859,14 +856,14 @@
   line-height: 1.5;
 }
 .share-panel .share-limit {
-  margin-top: 6px;
+  margin: 6px 0 0;
   color: var(--danger);
 }
 .share-actions {
   margin-top: 10px;
 }
-.share-actions .button,
-.share-regeneration .button {
+.share-tag-actions .button,
+.share-actions .button {
   padding-inline: 10px;
 }
 .share-panel .share-status {

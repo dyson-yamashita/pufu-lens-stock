@@ -204,7 +204,7 @@ export const en: Record<string, string> = {
   'manual.memory_sources_heading': 'Memory sources and excluding a project',
   'manual.sharing_view_heading': 'Public page navigation and visible information',
   'manual.share_targets':
-    'Select Share to copy a public link to a published project, stock, question or insight, or Pufu. A Pufu link opens the phase you are viewing. The share text starts with the stock title, question, or other item you are sharing, followed by the public link. When you sign in and complete setup, AI suggests hashtags based on public content. Visitors can use existing suggestions. You can edit, add, or remove tags, and registered users can regenerate them. Clear Include hashtags to share without them. Review the share text and choose Share on X or Copy share text. On supported devices, you can also choose Share with another app.',
+    'Select Share to copy a public link to a published project, stock, question or insight, or Pufu. A Pufu link opens the phase you are viewing. The share text starts with the stock title, question, or other item you are sharing, followed by the public link. When you open Share, AI suggests hashtags based on public content. The suggestions are reused while the public content stays the same. You can edit, add, or remove tags. Project owners can regenerate them from the app after signing in. Clear Include hashtags to share without them. Review the share text and choose Share on X or Copy share text. On supported devices, you can also choose Share with another app.',
   'manual.sharing_search_heading': 'Allow search engine indexing',
   'manual.integrations_intro':
     'Use Integrations to connect the iPhone share menu or AI apps such as ChatGPT. Choose the Shortcuts, MCP, or SNS tab for the connection you need.',
@@ -901,8 +901,6 @@ export const en: Record<string, string> = {
   'share.resonance_regenerate': 'Regenerate',
   'share.resonance_loading': 'Generating hashtags.',
   'share.resonance_unavailable': 'Hashtags could not be generated. Add your own or share as is.',
-  'share.resonance_registration_required':
-    'Sign in and complete setup to generate hashtags. You can add your own or share as is.',
   'share.resonance_invalid': 'Use up to {{limit}} letters, numbers, or underscores with no spaces.',
   'share.text': 'Share text',
   'share.copy_text': 'Copy share text',

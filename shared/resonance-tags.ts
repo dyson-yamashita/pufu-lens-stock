@@ -22,7 +22,6 @@ export type ShareTarget = WithoutGeneration<ResonanceRequest>;
 export type ResonanceResult =
   | { status: 'ready'; tags: string[] }
   | { status: 'pending'; attempt: string }
-  | { status: 'registration_required' }
   | { status: 'unavailable' };
 
 export const resonanceTagLength = 32;
