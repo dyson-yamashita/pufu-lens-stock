@@ -72,6 +72,7 @@
     "react-textarea-autosize": "^8.5.9",
     "short-uuid": "^4.2.2",
     "sortablejs": "^1.15.2",
+    "tlds": "1.261.0",
     "ts-interface-checker": "^1.0.2",
     "unpdf": "1.9.1",
     "zod": "^4.0.0",

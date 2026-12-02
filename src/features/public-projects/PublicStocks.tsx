@@ -151,7 +151,10 @@ export function PublicStockDetailPage({
       </a>
       <div className="share-anchor">
         <h2 className="public-detail-title">{t('ui.public_projects.stock_details')}</h2>
-        <ShareLink source={{ publicId }} target={{ kind: 'stock', id: data.stock.id }} />
+        <ShareLink
+          source={{ publicId, content: data }}
+          target={{ kind: 'stock', id: data.stock.id }}
+        />
       </div>
       <StockDetails stock={data.stock} />
       <h3 className="public-detail-title">{t('ui.public_projects.related_questions_insights')}</h3>

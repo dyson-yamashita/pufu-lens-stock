@@ -1,8 +1,15 @@
 import { Share2, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { Publication } from '../../../shared/public-project';
+import type {
+  Publication,
+  PublicProjectDetail,
+  PublicPufu,
+  PublicQuestion,
+  PublicStock,
+} from '../../../shared/public-project';
 import { publicHref } from '../../../shared/public-route';
 import type { ShareTarget } from '../../../shared/resonance-tags';
+import { isYouTubeUrl, youtubeDisplayTitle } from '../../../shared/youtube';
 import { Spinner } from '../../components/Spinner';
 import { t, useLanguage } from '../../i18n/i18n';
 import { ShareActions } from './ShareActions';
@@ -13,8 +20,14 @@ type ShareButtonProps = {
   visibility?: { open: boolean; onChange: (open: boolean) => void };
 };
 
+type PublicShareContent =
+  | { project: Pick<PublicProjectDetail, 'name'> }
+  | { stock: Pick<PublicStock, 'title' | 'source_url'> }
+  | { question: Pick<PublicQuestion, 'text'> }
+  | { pufu: Pick<PublicPufu, 'title' | 'score'> };
+
 type ShareLinkProps = ShareButtonProps & {
-  source: { publicId: string } | { projectId: string };
+  source: { publicId: string; content: PublicShareContent } | { projectId: string };
 };
 type Verification = {
   revision: number;
@@ -30,11 +43,19 @@ function sharePath(publicId: string, target: ShareTarget) {
   return target.kind === 'pufu' ? `${detail}?phase=${target.phase}` : detail;
 }
 
+function shareHeadline(content: PublicShareContent) {
+  if ('project' in content) return content.project.name;
+  if ('question' in content) return content.question.text ?? '';
+  if ('pufu' in content) return content.pufu.title || content.pufu.score.gainingGoal.text;
+  const { title, source_url: sourceUrl } = content.stock;
+  return sourceUrl && isYouTubeUrl(sourceUrl) ? youtubeDisplayTitle(title) : title;
+}
+
 export function ShareLink({ source, ...buttonProps }: ShareLinkProps) {
   return 'projectId' in source ? (
     <OwnerShareLink key={source.projectId} {...buttonProps} projectId={source.projectId} />
   ) : (
-    <ShareButton {...buttonProps} publicId={source.publicId} />
+    <ShareButton {...buttonProps} publicId={source.publicId} content={source.content} />
   );
 }
 
@@ -72,7 +93,11 @@ function ShareButton({
   publicId,
   visibility,
   verification,
-}: ShareButtonProps & { publicId: string; verification?: Verification }) {
+  content,
+}: ShareButtonProps & { publicId: string } & (
+    | { verification: Verification; content?: never }
+    | { verification?: never; content: PublicShareContent }
+  )) {
   useLanguage();
   const [localOpen, setLocalOpen] = useState(false);
   const open = visibility?.open ?? localOpen;
@@ -139,7 +164,13 @@ function ShareButton({
               publication={verification}
             />
           ) : (
-            <ShareActions key={path} path={path} target={target} publicId={publicId} />
+            <ShareActions
+              key={path}
+              path={path}
+              target={target}
+              publicId={publicId}
+              headline={shareHeadline(content)}
+            />
           )}
         </section>
       )}
@@ -157,7 +188,7 @@ function VerifiedShareDetails({
   target: ShareTarget;
   publicId: string;
 }) {
-  const target = useResource<unknown>(path.replace(/^\/p\//, '/api/public/projects/'), {
+  const target = useResource<PublicShareContent>(path.replace(/^\/p\//, '/api/public/projects/'), {
     keepPrevious: true,
     revision: publication.revision,
   });
@@ -172,7 +203,13 @@ function VerifiedShareDetails({
         />
       )}
       {target.data != null && (
-        <ShareActions key={path} path={path} {...share} suspended={suspended} />
+        <ShareActions
+          key={path}
+          path={path}
+          {...share}
+          headline={shareHeadline(target.data)}
+          suspended={suspended}
+        />
       )}
     </>
   );

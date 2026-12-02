@@ -849,7 +849,10 @@
   align-items: center;
   gap: 8px;
 }
-.share-panel textarea {
+.share-text {
+  margin-top: 14px;
+}
+.share-text textarea {
   display: block;
   padding: 8px 10px;
   font-size: 16px;
