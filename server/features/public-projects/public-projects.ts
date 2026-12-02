@@ -26,7 +26,14 @@ import { pufuRelationsColumns, stockRelationsColumn, withRelations } from '../re
 import { ogImageResponse } from '../stocks/og-image';
 import { stockImageResponse } from '../stocks/stock-images';
 import { japanDay, publicViewColumn } from './public-views';
-import { publicPufuWhere, publicQuestionWhere } from './public-sources';
+import {
+  publicProjectWhere as publicWhere,
+  publicPufuWhere,
+  publicQuestionWhere,
+  publicStockJoins as stockJoins,
+  publicStockSummary,
+} from './public-sources';
+import { registerResonanceTagsRoute } from './resonance-tags';
 
 export { publicPufuWhere, publicQuestionWhere } from './public-sources';
 
@@ -38,17 +45,14 @@ const projectColumns = `p.public_id,p.name,p.public_description,p.published_at,
   (SELECT COUNT(*) FROM questions q WHERE q.project_id=p.id AND ${publicQuestionWhere}) AS question_count,
   ${publicPufuCount} AS pufu_count,${publicViewColumn('project')}`;
 const stockColumns = `s.id,COALESCE(s.title,a.title) AS title,a.source_url,a.domain,a.has_og_image,p.public_id,s.created_at,${publicViewColumn('stocks', 's.id')},
-  CASE WHEN a.status != 'failed' THEN a.summary_json END AS summary_json,
+  ${publicStockSummary} AS summary_json,
   (SELECT json_group_array(json_object('id',id,'filename',filename,'content_type',content_type,'size',size,'created_at',created_at)) FROM
     (SELECT id,filename,content_type,size,created_at FROM stock_images WHERE stock_id=s.id AND status='ready' ORDER BY created_at,id)
   ) AS images_json`;
-const stockJoins =
-  'stocks s JOIN projects p ON p.id=s.project_id JOIN articles a ON a.id=s.article_id';
 const questionColumns = `q.id,q.text,q.source,q.stock_id,COALESCE(s.title,a.title) AS article_title,q.created_at,${publicViewColumn('questions', 'q.id')},
   (SELECT COUNT(*) FROM pufu_scores pf WHERE EXISTS(SELECT 1 FROM pufu_questions pq WHERE pq.pufu_id=pf.id AND pq.question_id=q.id) AND pf.user_id=p.user_id AND pf.status='ready') AS pufu_count,${stockRelationsColumn('q')}`;
 const questionJoins =
   'questions q JOIN projects p ON p.id=q.project_id LEFT JOIN stocks s ON s.id=q.stock_id AND s.project_id=p.id LEFT JOIN articles a ON a.id=s.article_id';
-const publicWhere = 'p.public_id=? AND p.is_public=1';
 function stock(
   row: Omit<PublicStock, 'summary' | 'images'> & {
     summary_json: string | null;
@@ -98,6 +102,7 @@ export function publicProjectsApp() {
     c.header('X-Robots-Tag', 'noindex');
     await next();
   });
+  registerResonanceTagsRoute(app);
   app.get('/featured-projects', async (c) => {
     const ids = [
       ...new Set(

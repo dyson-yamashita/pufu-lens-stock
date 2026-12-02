@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect } from 'e2e';
+import type { ResonanceResult } from '../../../shared/resonance-tags.ts';
 import { requestId, test } from '../src/fixtures.ts';
 
 test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', async ({
@@ -124,7 +125,8 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
       await browser.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
     if (canonical === base) {
-      const lastAction = (await nativeShare.isVisible()) ? nativeShare : copyLink;
+      const copyText = screen.getByRole('button', '共有文をコピー', { exact: true });
+      const lastAction = (await nativeShare.isVisible()) ? nativeShare : copyText;
       await lastAction.press('Tab');
       await expect(link).toHaveCount(0);
     }
@@ -198,6 +200,23 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   await share.click();
   await expect(link).toHaveValue(`${fixture.url}${base}`);
 
+  await expect(screen.getByText(/共鳴タグを生成できませんでした/)).toBeVisible();
+  const newTag = screen.getByLabel('新しいタグ', { exact: true });
+  const draft = screen.getByLabel('共有文', { exact: true });
+  await newTag.fill('問いからはじめる');
+  await newTag.press('Enter');
+  await expect(draft).toHaveValue(`${fixture.url}${base}\n#問いからはじめる`);
+  await Promise.all([
+    browser.waitForResponse(publicationUrl),
+    browser.waitForResponse(`${fixture.url}/api/public/projects/${publication.public_id}`),
+    browser.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+      return null;
+    }),
+  ]);
+  await expect(draft).toHaveValue(`${fixture.url}${base}\n#問いからはじめる`);
+  await expect(copyLink).toBeEnabled();
+
   await fixture.request(settings, 'PATCH', { is_public: false, public_description: '' });
   expect((await fetch(firstPhaseUrl)).status).toBe(404);
   await expectPrivatePublicationAfter(() =>
@@ -208,4 +227,155 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   );
   await expect(share).toHaveCount(0);
   await expect(link).toHaveCount(0);
+});
+
+test('PUBLIC-003 共鳴タグを確認・編集して公開ページを共有する', async ({
+  app,
+  screen,
+  browser,
+  fixture,
+}) => {
+  const { publication } = (await fixture.request(
+    `/projects/${fixture.projectId}/publication`,
+    'PATCH',
+    { is_public: true, public_description: '小さな実験から次の問いを見つけます。' },
+  )) as { publication: { public_id: string } };
+  const publicPath = `/p/${publication.public_id}`;
+  const url = fixture.url + publicPath;
+  const requests: string[] = [];
+  const initial = ['小さく試して学ぶ', '速さと品質の両立', '正しさをどう確かめるか'];
+  const refreshed = ['学びをチームに残す', '立ち止まるタイミング', '小さな失敗を共有する'];
+  const initialAttempt = requestId();
+  const failedAttempt = requestId();
+  let failure: 'unavailable' | 'registration_required' | undefined;
+  await browser.route(
+    `${fixture.url}/api/public/projects/${publication.public_id}/resonance-tags`,
+    (route) => {
+      const { kind, mode, attempt } = JSON.parse(route.request.postData ?? '{}');
+      requests.push(`${kind}:${mode}${attempt ? ':' + attempt : ''}`);
+      let result: ResonanceResult;
+      if (failure === 'unavailable') {
+        result =
+          mode === 'regenerate'
+            ? { status: 'pending', attempt: failedAttempt }
+            : { status: 'unavailable' };
+      } else if (failure) result = { status: failure };
+      else if (requests.length === 1) result = { status: 'pending', attempt: initialAttempt };
+      else result = { status: 'ready', tags: mode === 'regenerate' ? refreshed : initial };
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(result),
+      });
+    },
+  );
+  await app.open(publicPath);
+  await browser.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          document.documentElement.dataset.copied = value;
+        },
+      },
+    });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (data: ShareData) => {
+        document.documentElement.dataset.shared = JSON.stringify(data);
+      },
+    });
+    return null;
+  });
+  const open = screen.getByRole('button', '共有', { exact: true });
+  const copyUrl = screen.getByRole('button', 'リンクをコピー', { exact: true });
+  const copyText = screen.getByRole('button', '共有文をコピー', { exact: true });
+  const nativeShare = screen.getByRole('button', '別のアプリで共有', { exact: true });
+  const xShare = screen.getByRole('link', 'Xで共有', { exact: true });
+  const include = screen.getByRole('checkbox', '共鳴タグを付ける', { exact: true });
+  const text = screen.getByLabel('共有文', { exact: true });
+  const tag = (number: number) => screen.getByLabel(`共鳴タグ ${number}`, { exact: true });
+  const newTag = screen.getByLabel('新しいタグ', { exact: true });
+  const regenerate = screen.getByRole('button', '再生成', { exact: true });
+  const html = browser.locator('html');
+  const shareText = (tags: string[]) => url + '\n' + tags.map((tag) => '#' + tag).join(' ');
+  const expectIntent = async (value: string) => {
+    const intent = new URL('https://x.com/intent/tweet');
+    intent.searchParams.set('text', value);
+    await expect(xShare).toHaveAttribute('href', intent.href);
+    await expect(xShare).toHaveAttribute('target', '_blank');
+  };
+
+  await open.click();
+  await expect(screen.getByText('共鳴タグを生成しています。', { exact: true })).toBeVisible();
+  await expect(copyUrl).toBeEnabled();
+  await expect(tag(3)).toHaveValue(initial[2]);
+  await expect(text).toHaveValue(shareText(initial));
+  await tag(1).fill('正解のない仕事');
+  await browser.evaluate(() => {
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }),
+    );
+    return null;
+  });
+  await expect(tag(1)).toHaveValue('正解のない仕事');
+  await screen.getByRole('button', '共鳴タグ 2 を削除', { exact: true }).click();
+  await newTag.fill('#異なる視点から考える');
+  await screen.getByRole('button', 'タグを追加', { exact: true }).click();
+  const edited = shareText(['正解のない仕事', initial[2], '異なる視点から考える']);
+  await expect(text).toHaveValue(edited);
+  await expectIntent(edited);
+  await copyText.click();
+  await expect(html).toHaveAttribute('data-copied', edited);
+  await nativeShare.click();
+  await expect(html).toHaveAttribute('data-shared', JSON.stringify({ text: edited }));
+  await copyUrl.click();
+  await expect(html).toHaveAttribute('data-copied', url);
+
+  await include.uncheck();
+  await expect(text).toHaveValue(url);
+  await expectIntent(url);
+  await nativeShare.click();
+  await expect(html).toHaveAttribute('data-shared', JSON.stringify({ url }));
+  await include.check();
+  await expect(text).toHaveValue(edited);
+
+  for (const character of ['学', '問', '道', '考']) {
+    await newTag.fill(character.repeat(32));
+    await newTag.press('Enter');
+  }
+  await expect(screen.getByText(/Xの文字数制限を超えています/)).toBeVisible();
+  await expect(screen.getByRole('button', 'Xで共有', { exact: true })).toBeDisabled();
+  await expect(copyUrl).toBeEnabled();
+  expect(
+    await browser.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+
+  await regenerate.click();
+  await expect(text).toHaveValue(shareText(refreshed));
+  await expectIntent(shareText(refreshed));
+  await tag(1).fill('どう学びを残すか');
+  const draftAfterRegenerate = shareText(['どう学びを残すか', ...refreshed.slice(1)]);
+  failure = 'unavailable';
+  await regenerate.click();
+  await expect(screen.getByText(/共鳴タグを生成できませんでした/)).toBeVisible();
+  await expect(text).toHaveValue(draftAfterRegenerate);
+  await copyText.click();
+  await expect(html).toHaveAttribute('data-copied', draftAfterRegenerate);
+  expect(requests).toEqual([
+    'project:auto',
+    `project:check:${initialAttempt}`,
+    'project:regenerate',
+    'project:regenerate',
+    `project:check:${failedAttempt}`,
+  ]);
+
+  failure = 'registration_required';
+  await app.clearState();
+  await app.open(publicPath);
+  await open.click();
+  await expect(screen.getByText(/共鳴タグの生成にはログインと初回登録が必要です/)).toBeVisible();
+  await expect(text).toHaveValue(url);
+  await expectIntent(url);
 });

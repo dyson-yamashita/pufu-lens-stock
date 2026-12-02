@@ -15,3 +15,4 @@ import Verification.Push
 import Verification.Intake
 import Verification.TextStock
 import Verification.Reflections
+import Verification.ResonanceTags

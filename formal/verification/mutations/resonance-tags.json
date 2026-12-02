@@ -1,0 +1,131 @@
+{
+  "module": "Verification.ResonanceTags",
+  "mutations": [
+    {
+      "name": "B17-origin",
+      "old": "g.sameOrigin = true ∧ g.publicIdMatches",
+      "new": "True ∧ g.publicIdMatches",
+      "theorem": "refusal_wrong_origin_or_public_id"
+    },
+    {
+      "name": "B17-public-id",
+      "old": "g.publicIdMatches = true ∧ g.projectPublic",
+      "new": "True ∧ g.projectPublic",
+      "theorem": "refusal_wrong_origin_or_public_id"
+    },
+    {
+      "name": "B17-public-project",
+      "old": "g.publicIdMatches = true ∧ g.projectPublic = true",
+      "new": "g.publicIdMatches = true ∧ True",
+      "theorem": "refusal_reachable"
+    },
+    {
+      "name": "B17-target-membership",
+      "old": "g.targetInProject = true ∧ g.targetPublic",
+      "new": "True ∧ g.targetPublic",
+      "theorem": "refusal_reachable"
+    },
+    {
+      "name": "B17-target-visible",
+      "old": "g.targetPublic = true ∧ g.phasePublic",
+      "new": "True ∧ g.phasePublic",
+      "theorem": "refusal_hidden_target"
+    },
+    {
+      "name": "B17-phase",
+      "old": "g.phasePublic = true\n\ninstance",
+      "new": "True\n\ninstance",
+      "theorem": "refusal_hidden_target"
+    },
+    {
+      "name": "B17-cached-fingerprint",
+      "old": "if permitted g ∧ entry.fingerprint = source.fingerprint",
+      "new": "if permitted g ∧ True",
+      "theorem": "cache_requires_public_current"
+    },
+    {
+      "name": "B17-private-prompt",
+      "old": "some source.input)\n  else (s, none)",
+      "new": "some source.privateInput)\n  else (s, none)",
+      "theorem": "start_requires_public_projection"
+    },
+    {
+      "name": "B17-session",
+      "old": "permitted g ∧ session.current = true ∧ session.registered",
+      "new": "permitted g ∧ True ∧ session.registered",
+      "theorem": "refusal_no_current_registered_session"
+    },
+    {
+      "name": "B17-registration",
+      "old": "session.registered = true ∧\n    s.calls",
+      "new": "True ∧\n    s.calls",
+      "theorem": "refusal_no_current_registered_session"
+    },
+    {
+      "name": "B17-daily-reservation",
+      "old": "s.calls < maximum ∧ s.running",
+      "new": "True ∧ s.running",
+      "theorem": "refusal_without_budget"
+    },
+    {
+      "name": "B17-concurrent-budget",
+      "old": "s.running < concurrent ∧ slotFree",
+      "new": "True ∧ slotFree",
+      "theorem": "refusal_without_budget"
+    },
+    {
+      "name": "B17-concurrent-reservation",
+      "old": "s.running < concurrent ∧ slotFree s now = true",
+      "new": "s.running < concurrent ∧ True",
+      "theorem": "refusal_reachable"
+    },
+    {
+      "name": "B17-final-fingerprint",
+      "old": "if permitted g ∧ current.fingerprint = lease.fingerprint ∧ now < lease.expires then",
+      "new": "if permitted g ∧ True ∧ now < lease.expires then",
+      "theorem": "refusal_reachable"
+    },
+    {
+      "name": "B17-final-authority",
+      "old": "if permitted g ∧ current.fingerprint = lease.fingerprint ∧ now < lease.expires then",
+      "new": "if True ∧ current.fingerprint = lease.fingerprint ∧ now < lease.expires then",
+      "theorem": "refusal_late_or_private_completion"
+    },
+    {
+      "name": "B17-final-lease",
+      "old": "if s.lease = some lease then",
+      "new": "if True then",
+      "theorem": "refusal_late_or_private_completion"
+    },
+    {
+      "name": "B17-final-expiry",
+      "old": "if permitted g ∧ current.fingerprint = lease.fingerprint ∧ now < lease.expires then",
+      "new": "if permitted g ∧ current.fingerprint = lease.fingerprint ∧ True then",
+      "theorem": "refusal_late_or_private_completion"
+    },
+    {
+      "name": "B17-automatic-post",
+      "old": "| .automatic => none",
+      "new": "| .automatic => some text",
+      "theorem": "no_automatic_share"
+    },
+    {
+      "name": "B17-x-length",
+      "old": "| .x => if fitsX then some text else none",
+      "new": "| .x => some text",
+      "theorem": "x_limit_enforced"
+    },
+    {
+      "name": "B17-source-at-reservation",
+      "old": "slotFree s now = true ∧ g.sourceMatches = true",
+      "new": "slotFree s now = true ∧ True",
+      "theorem": "refusal_reachable"
+    },
+    {
+      "name": "B17-check-attempt",
+      "old": "if entry.attempt = attempt then cached g source entry else none",
+      "new": "cached g source entry",
+      "theorem": "check_requires_attempt"
+    }
+  ]
+}
