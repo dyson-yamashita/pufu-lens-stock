@@ -11,6 +11,7 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
 }) => {
   const share = screen.getByRole('button', '共有', { exact: true });
   const link = screen.getByLabel('公開リンク', { exact: true });
+  const draft = screen.getByLabel('共有文', { exact: true });
   const settings = `/projects/${fixture.projectId}/publication`;
   const publicationUrl = `${fixture.url}/api/v1${settings}?include_view_stats=false`;
 
@@ -84,22 +85,56 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   };
   const base = `/p/${publication.public_id}`;
   const pufuPath = `${base}/pufus/${pufu.id}`;
+  const emptyGoalScore = { ...score, gainingGoal: { ...score.gainingGoal, text: '' } };
+  const untitled = (await fixture.request('/pufus', 'POST', {
+    project_id: fixture.projectId,
+    question_id: question.id,
+    request_id: requestId(),
+    score: emptyGoalScore,
+  })) as { pufu: { id: string } };
+  await fixture.request(`/pufus/${untitled.pufu.id}/phases`, 'POST', {
+    revision: 1,
+    phase: 1,
+    score: emptyGoalScore,
+  });
+  await fixture.request(`/pufus/${untitled.pufu.id}`, 'PATCH', { revision: 2, phase: 2, score });
+  const untitledPath = `${base}/pufus/${untitled.pufu.id}`;
+  const projectTitle = fixture.projectName;
   const pages = [
-    [projectPage, `${base}?view=questions&page=2`, base],
-    [stockPage, `${base}/stocks/${stock.id}?page=2`, `${base}/stocks/${stock.id}`],
-    [questionPage, `${base}/questions/${question.id}?page=2`, `${base}/questions/${question.id}`],
-    [pufuPage, `${pufuPath}?from=pufus`, `${pufuPath}?phase=2`],
+    [projectPage, `${base}?view=questions&page=2`, base, projectTitle],
+    [
+      stockPage,
+      `${base}/stocks/${stock.id}?page=2`,
+      `${base}/stocks/${stock.id}`,
+      '共有するストック',
+    ],
+    [
+      questionPage,
+      `${base}/questions/${question.id}?page=2`,
+      `${base}/questions/${question.id}`,
+      '共有する問い',
+    ],
+    [
+      `/#pufu/${untitled.pufu.id}`,
+      untitledPath,
+      `${untitledPath}?phase=2`,
+      `${score.gainingGoal.text}\n第2局面`,
+    ],
+    [pufuPage, `${pufuPath}?from=pufus`, `${pufuPath}?phase=2`, '共有するプ譜\n第2局面'],
   ];
-  for (const [owner, , canonical] of pages) {
+  for (const [owner, , canonical, heading] of pages) {
     await app.open(owner);
     await share.click();
     await expect(link).toHaveValue(`${fixture.url}${canonical}`);
+    await expect(draft).toHaveValue(`${heading}\n\n${fixture.url}${canonical}`);
     await expectShareAlignedLeft();
   }
   const firstPhaseUrl = `${fixture.url}${pufuPath}?phase=1`;
+  const firstPhaseText = `共有するプ譜\n第1局面\n\n${firstPhaseUrl}`;
   await screen.getByRole('button', '前の局面へ').click();
   await expect(screen.getByRole('heading', '第1局面を共有')).toBeVisible();
   await expect(link).toHaveValue(firstPhaseUrl);
+  await expect(draft).toHaveValue(firstPhaseText);
 
   const unlinked = (await fixture.request('/pufus', 'POST', {
     project_id: fixture.projectId,
@@ -113,13 +148,18 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
 
   const cookies = await browser.cookies();
   await app.clearState();
+  await app.open(`${untitledPath}?phase=1`);
+  await share.click();
+  await expect(draft).toHaveValue(`第1局面\n\n${fixture.url}${untitledPath}?phase=1`);
+
   const copyLink = screen.getByRole('button', 'リンクをコピー', { exact: true });
   const nativeShare = screen.getByRole('button', '別のアプリで共有', { exact: true });
-  for (const [, publicPage, canonical] of pages) {
+  for (const [, publicPage, canonical, heading] of pages) {
     await app.open(publicPage);
     await expect(share).toHaveCount(1);
     await share.click();
     await expect(link).toHaveValue(`${fixture.url}${canonical}`);
+    await expect(draft).toHaveValue(`${heading}\n\n${fixture.url}${canonical}`);
     await expectShareAlignedLeft();
     expect(
       await browser.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -174,7 +214,7 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   await nativeShare.click();
   await expect(browser.locator('html')).toHaveAttribute(
     'data-shared',
-    JSON.stringify({ url: firstPhaseUrl }),
+    JSON.stringify({ text: firstPhaseText }),
   );
   await browser.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
@@ -200,12 +240,12 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   await share.click();
   await expect(link).toHaveValue(`${fixture.url}${base}`);
 
-  await expect(screen.getByText(/共鳴タグを生成できませんでした/)).toBeVisible();
+  await expect(screen.getByText(/ハッシュタグを生成できませんでした/)).toBeVisible();
   const newTag = screen.getByLabel('新しいタグ', { exact: true });
-  const draft = screen.getByLabel('共有文', { exact: true });
   await newTag.fill('問いからはじめる');
   await newTag.press('Enter');
-  await expect(draft).toHaveValue(`${fixture.url}${base}\n#問いからはじめる`);
+  const projectDraft = `${projectTitle}\n\n${fixture.url}${base}\n#問いからはじめる`;
+  await expect(draft).toHaveValue(projectDraft);
   await Promise.all([
     browser.waitForResponse(publicationUrl),
     browser.waitForResponse(`${fixture.url}/api/public/projects/${publication.public_id}`),
@@ -214,7 +254,7 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
       return null;
     }),
   ]);
-  await expect(draft).toHaveValue(`${fixture.url}${base}\n#問いからはじめる`);
+  await expect(draft).toHaveValue(projectDraft);
   await expect(copyLink).toBeEnabled();
 
   await fixture.request(settings, 'PATCH', { is_public: false, public_description: '' });
@@ -229,7 +269,7 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   await expect(link).toHaveCount(0);
 });
 
-test('PUBLIC-003 共鳴タグを確認・編集して公開ページを共有する', async ({
+test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共有する', async ({
   app,
   screen,
   browser,
@@ -242,6 +282,7 @@ test('PUBLIC-003 共鳴タグを確認・編集して公開ページを共有す
   )) as { publication: { public_id: string } };
   const publicPath = `/p/${publication.public_id}`;
   const url = fixture.url + publicPath;
+  const baseText = `${fixture.projectName}\n\n${url}`;
   const requests: string[] = [];
   const initial = ['小さく試して学ぶ', '速さと品質の両立', '正しさをどう確かめるか'];
   const refreshed = ['学びをチームに残す', '立ち止まるタイミング', '小さな失敗を共有する'];
@@ -293,13 +334,13 @@ test('PUBLIC-003 共鳴タグを確認・編集して公開ページを共有す
   const copyText = screen.getByRole('button', '共有文をコピー', { exact: true });
   const nativeShare = screen.getByRole('button', '別のアプリで共有', { exact: true });
   const xShare = screen.getByRole('link', 'Xで共有', { exact: true });
-  const include = screen.getByRole('checkbox', '共鳴タグを付ける', { exact: true });
+  const include = screen.getByRole('checkbox', 'ハッシュタグを付ける', { exact: true });
   const text = screen.getByLabel('共有文', { exact: true });
-  const tag = (number: number) => screen.getByLabel(`共鳴タグ ${number}`, { exact: true });
+  const tag = (number: number) => screen.getByLabel(`ハッシュタグ ${number}`, { exact: true });
   const newTag = screen.getByLabel('新しいタグ', { exact: true });
   const regenerate = screen.getByRole('button', '再生成', { exact: true });
   const html = browser.locator('html');
-  const shareText = (tags: string[]) => url + '\n' + tags.map((tag) => '#' + tag).join(' ');
+  const shareText = (tags: string[]) => baseText + '\n' + tags.map((tag) => '#' + tag).join(' ');
   const expectIntent = async (value: string) => {
     const intent = new URL('https://x.com/intent/tweet');
     intent.searchParams.set('text', value);
@@ -308,7 +349,17 @@ test('PUBLIC-003 共鳴タグを確認・編集して公開ページを共有す
   };
 
   await open.click();
-  await expect(screen.getByText('共鳴タグを生成しています。', { exact: true })).toBeVisible();
+  await expect(screen.getByText('ハッシュタグを生成しています。', { exact: true })).toBeVisible();
+  await expect(screen.getByRole('group', 'ハッシュタグ', { exact: true })).toBeVisible();
+  expect(
+    await browser.evaluate(() => {
+      const draft = document.querySelector('.share-panel textarea');
+      const tags = document.querySelector('.share-panel fieldset');
+      return Boolean(
+        draft && tags && draft.getBoundingClientRect().bottom <= tags.getBoundingClientRect().top,
+      );
+    }),
+  ).toBe(true);
   await expect(copyUrl).toBeEnabled();
   await expect(tag(3)).toHaveValue(initial[2]);
   await expect(text).toHaveValue(shareText(initial));
@@ -320,7 +371,7 @@ test('PUBLIC-003 共鳴タグを確認・編集して公開ページを共有す
     return null;
   });
   await expect(tag(1)).toHaveValue('正解のない仕事');
-  await screen.getByRole('button', '共鳴タグ 2 を削除', { exact: true }).click();
+  await screen.getByRole('button', 'ハッシュタグ 2 を削除', { exact: true }).click();
   await newTag.fill('#異なる視点から考える');
   await screen.getByRole('button', 'タグを追加', { exact: true }).click();
   const edited = shareText(['正解のない仕事', initial[2], '異なる視点から考える']);
@@ -334,10 +385,10 @@ test('PUBLIC-003 共鳴タグを確認・編集して公開ページを共有す
   await expect(html).toHaveAttribute('data-copied', url);
 
   await include.uncheck();
-  await expect(text).toHaveValue(url);
-  await expectIntent(url);
+  await expect(text).toHaveValue(baseText);
+  await expectIntent(baseText);
   await nativeShare.click();
-  await expect(html).toHaveAttribute('data-shared', JSON.stringify({ url }));
+  await expect(html).toHaveAttribute('data-shared', JSON.stringify({ text: baseText }));
   await include.check();
   await expect(text).toHaveValue(edited);
 
@@ -359,7 +410,7 @@ test('PUBLIC-003 共鳴タグを確認・編集して公開ページを共有す
   const draftAfterRegenerate = shareText(['どう学びを残すか', ...refreshed.slice(1)]);
   failure = 'unavailable';
   await regenerate.click();
-  await expect(screen.getByText(/共鳴タグを生成できませんでした/)).toBeVisible();
+  await expect(screen.getByText(/ハッシュタグを生成できませんでした/)).toBeVisible();
   await expect(text).toHaveValue(draftAfterRegenerate);
   await copyText.click();
   await expect(html).toHaveAttribute('data-copied', draftAfterRegenerate);
@@ -375,7 +426,39 @@ test('PUBLIC-003 共鳴タグを確認・編集して公開ページを共有す
   await app.clearState();
   await app.open(publicPath);
   await open.click();
-  await expect(screen.getByText(/共鳴タグの生成にはログインと初回登録が必要です/)).toBeVisible();
-  await expect(text).toHaveValue(url);
-  await expectIntent(url);
+  await expect(
+    screen.getByText(/ハッシュタグの生成にはログインと初回登録が必要です/),
+  ).toBeVisible();
+  await expect(text).toHaveValue(baseText);
+  await expectIntent(baseText);
+
+  const titleAtLimit = `${'長'.repeat(115)}a example.com/${'a'.repeat(50)}`;
+  const stock = await fixture.request('/stocks', 'POST', {
+    project_id: fixture.projectId,
+    type: 'text',
+    title: titleAtLimit,
+    text: 'タイトルが長いストックの本文',
+    skip_summary: true,
+  });
+  const stockPath = `${publicPath}/stocks/${stock.id}`;
+  async function openStockShare() {
+    await app.open(stockPath);
+    await open.click();
+    await include.uncheck();
+  }
+  await openStockShare();
+  const stockDraft = `${titleAtLimit}\n\n${fixture.url}${stockPath}`;
+  await expect(text).toHaveValue(stockDraft);
+  await expectIntent(stockDraft);
+
+  await fixture.request(`/stocks/${stock.id}/title`, 'PATCH', { title: `長${titleAtLimit}` });
+  await openStockShare();
+  await expect(screen.getByText(/Xの文字数制限を超えています（282 \/ 280）/)).toBeVisible();
+  await expect(screen.getByRole('button', 'Xで共有', { exact: true })).toBeDisabled();
+  await expect(copyText).toBeEnabled();
+
+  const nonLinkTitle = `${'長'.repeat(123)}a Node.js`;
+  await fixture.request(`/stocks/${stock.id}/title`, 'PATCH', { title: nonLinkTitle });
+  await openStockShare();
+  await expectIntent(`${nonLinkTitle}\n\n${fixture.url}${stockPath}`);
 });

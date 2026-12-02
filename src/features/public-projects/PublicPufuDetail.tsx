@@ -149,7 +149,7 @@ export function PublicPufuDetail({
           )}
         </div>
         <ShareLink
-          source={{ publicId }}
+          source={{ publicId, content: data }}
           target={{ kind: 'pufu', id: data.pufu.id, phase }}
           visibility={{ open: shareOpen, onChange: setShareOpen }}
         />

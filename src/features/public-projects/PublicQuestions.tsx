@@ -105,7 +105,10 @@ export function PublicQuestionDetail({
         <div className="share-anchor">
           <h2 className="page-title">{t('ui.public_projects.question_or_insight_details')}</h2>
           <p>{t('ui.public_projects.reflect_on_a_question_or_insight_and_take_the')}</p>
-          <ShareLink source={{ publicId }} target={{ kind: 'question', id: data.question.id }} />
+          <ShareLink
+            source={{ publicId, content: data }}
+            target={{ kind: 'question', id: data.question.id }}
+          />
         </div>
       </header>
       <article className="question-detail-card">

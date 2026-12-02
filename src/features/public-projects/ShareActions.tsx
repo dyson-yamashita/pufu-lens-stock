@@ -1,5 +1,6 @@
 import { ArrowUpRight, Copy, Plus, RefreshCw, Share2, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import tlds from 'tlds';
 import {
   normalizeResonanceTag,
   resonanceTagLength,
@@ -8,6 +9,7 @@ import {
   type ResonanceResult,
   type ShareTarget,
 } from '../../../shared/resonance-tags';
+import { textLinks } from '../../../shared/text-links';
 import { Spinner } from '../../components/Spinner';
 import { t } from '../../i18n/i18n';
 import { api } from '../../lib/api';
@@ -15,20 +17,45 @@ import { api } from '../../lib/api';
 type TagDraft = { id: number; value: string };
 
 const xLimit = 280;
+const knownTlds = new Set(tlds);
+const bareDomain =
+  /(^|[\s(（「『【])((?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+([a-z]{2,63}))(?=$|[\s/#?:,.)）、。』」】])/gi;
+const graphemes =
+  typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : undefined;
 
-function xLength(tagLine: string) {
-  // X replaces URLs with 23 weighted characters. The remaining text has no
-  // emoji sequences or URLs and follows the twitter-text v3 Unicode weights.
+function xLength(text: string) {
+  // Estimate the length using the twitter-text v3 weights for text, URLs and emoji.
   // https://github.com/twitter/twitter-text/blob/master/config/v3.json
-  let length = 23;
-  for (const character of tagLine) {
-    const point = character.codePointAt(0)!;
-    const single =
-      point <= 0x10ff ||
-      (point >= 0x2000 && point <= 0x200d) ||
-      (point >= 0x2010 && point <= 0x201f) ||
-      (point >= 0x2032 && point <= 0x2037);
-    length += single ? 1 : 2;
+  const normalized = text
+    .normalize('NFC')
+    .replace(bareDomain, (match, prefix: string, domain: string, tld: string) =>
+      knownTlds.has(tld.toLowerCase()) ? `${prefix}https://${domain}` : match,
+    );
+  let length = 0;
+  for (const part of textLinks(normalized)) {
+    if (part.href) {
+      length += 23;
+      continue;
+    }
+    const segments =
+      graphemes?.segment(part.text) ?? Array.from(part.text, (segment) => ({ segment }));
+    for (const { segment } of segments) {
+      if (/\p{Emoji_Presentation}|\p{Emoji}\uFE0F|[0-9#*]\u20E3/u.test(segment)) {
+        length += 2;
+        continue;
+      }
+      for (const character of segment) {
+        const point = character.codePointAt(0)!;
+        const single =
+          point <= 0x10ff ||
+          (point >= 0x2000 && point <= 0x200d) ||
+          (point >= 0x2010 && point <= 0x201f) ||
+          (point >= 0x2032 && point <= 0x2037);
+        length += single ? 1 : 2;
+      }
+    }
   }
   return length;
 }
@@ -37,11 +64,13 @@ export function ShareActions({
   path,
   publicId,
   target,
+  headline,
   suspended = false,
 }: {
   path: string;
   publicId: string;
   target: ShareTarget;
+  headline: string;
   suspended?: boolean;
 }) {
   const url = new URL(path, window.location.origin).href;
@@ -107,12 +136,15 @@ export function ShareActions({
 
   const tags = includeTags ? resonanceTags(drafts.map(({ value }) => value)) : [];
   const tagLine = tags.length ? '\n' + tags.map((tag) => '#' + tag).join(' ') : '';
-  const text = url + tagLine;
-  const length = xLength(tagLine);
+  const title = headline.replace(/\r\n?/g, '\n').trim();
+  const phaseLabel = phase === undefined ? '' : t('phase.number', { number: phase });
+  const heading = [title, phaseLabel].filter(Boolean).join('\n');
+  const text = heading ? `${heading}\n\n${url}${tagLine}` : url + tagLine;
+  const length = xLength(text);
   const tooLong = length > xLimit;
   const xIntent = new URL('https://x.com/intent/tweet');
   xIntent.searchParams.set('text', text);
-  const shareData = tags.length ? { text } : { url };
+  const shareData = { text };
   const canShare =
     typeof navigator.share === 'function' && (navigator.canShare?.(shareData) ?? true);
   const addable = normalizeResonanceTag(newTag);
@@ -171,6 +203,18 @@ export function ShareActions({
           <Copy size={18} aria-hidden="true" />
           {t('ui.public_projects.copy')}
         </button>
+      </div>
+
+      <div className="share-text">
+        <label htmlFor={`${id}-text`}>{t('share.text')}</label>
+        <textarea
+          id={`${id}-text`}
+          ref={preview}
+          readOnly
+          disabled={suspended}
+          rows={5}
+          value={text}
+        />
       </div>
 
       <fieldset className="share-tags">
@@ -273,15 +317,6 @@ export function ShareActions({
         )}
       </fieldset>
 
-      <label htmlFor={`${id}-text`}>{t('share.text')}</label>
-      <textarea
-        id={`${id}-text`}
-        ref={preview}
-        readOnly
-        disabled={suspended}
-        rows={3}
-        value={text}
-      />
       {tooLong && (
         <p role="status" className="share-limit">
           {t('share.x_limit', { length, limit: xLimit })}

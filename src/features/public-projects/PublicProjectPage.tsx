@@ -110,7 +110,9 @@ export default function PublicProjectPage({ publicId }: { publicId: string }) {
               {data.project.public_description && (
                 <p className="public-lead">{data.project.public_description}</p>
               )}
-              {!match && <ShareLink source={{ publicId }} target={{ kind: 'project' }} />}
+              {!match && (
+                <ShareLink source={{ publicId, content: data }} target={{ kind: 'project' }} />
+              )}
             </div>
             <nav
               ref={tabs}
