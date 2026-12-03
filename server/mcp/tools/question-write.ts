@@ -7,8 +7,7 @@ export function registerQuestionWriteTools(context: McpToolContext) {
     'add_question',
     {
       title: '問い・気づき追加',
-      description:
-        'プロジェクトに問い・気づきを保存します。noteで任意のメモ（2,000文字以内）も一緒に保存できます。メモは公開ページやAIのメモリに含めません。stock_idsで同じプロジェクトの複数ストックを選べます。省略や空配列も可能です。旧stock_idも利用できますがstock_idsとの併用はできません。request_idは追加操作ごとに新しいUUIDを使い、再送ではメモも含め同じ内容と同じ値を使います。',
+      description: 'mcp.question.add.description',
       inputSchema: z.object({
         project_id: id,
         stock_id: id.optional(),
@@ -21,7 +20,7 @@ export function registerQuestionWriteTools(context: McpToolContext) {
           .describe('問い・気づきに添える任意のメモ。省略時は空文字。'),
         request_id: z.uuid(),
       }),
-      annotations: { ...add, openWorldHint: false },
+      annotations: { ...add, openWorldHint: true },
       _meta: security('questions:write'),
     },
     (args) =>

@@ -73,8 +73,8 @@ export const mcpJa = {
   'アクセスを許可された保存先プロジェクトのID・名前・説明・全体一覧への表示設定を取得します。全体一覧に表示しないプロジェクトも含みます。':
     'アクセスを許可された保存先プロジェクトのID・名前・説明・全体一覧への表示設定を取得します。全体一覧に表示しないプロジェクトも含みます。',
   ストック検索: 'ストック検索',
-  'タイトル・要約・メモで検索します（本文採用時は採用した本文も検索対象です）。modeはkeyword（既定）、semantic（意味）、hybrid（語句と意味を統合）。意味検索は関連度順で候補各100件の範囲を返します。hybridの未設定・障害・上限時はkeywordへ戻りsearch.fallback_reasonを返します。search.modeで実際の方式を確認してください。既定は抜粋だけの軽量一覧で、詳細はget_stockを使います。statusは記事の取得・要約状態、sourceのwebはURL、userはテキストです。':
-    'タイトル・要約・メモで検索します（本文採用時は採用した本文も検索対象です）。modeはkeyword（既定）、semantic（意味）、hybrid（語句と意味を統合）。意味検索は関連度順で候補各100件の範囲を返します。hybridの未設定・障害・上限時はkeywordへ戻りsearch.fallback_reasonを返します。search.modeで実際の方式を確認してください。既定は抜粋だけの軽量一覧で、詳細はget_stockを使います。statusは記事の取得・要約状態、sourceのwebはURL、userはテキストです。',
+  'mcp.stocks.list.description':
+    'タイトル・要約・メモで検索します（本文採用時は採用した本文も検索対象です）。modeはkeyword（既定）、semantic（意味）、hybrid（語句と意味を統合）。意味検索は関連度順で候補各100件の範囲を返します。意味検索を実行する場合は検索語をWorkers AIで処理し、AI検索の利用枠を消費します。hybridの未設定・障害・上限時はkeywordへ戻りsearch.fallback_reasonを返します。search.modeで実際の方式を確認してください。既定は抜粋だけの軽量一覧で、詳細はget_stockを使います。statusは記事の取得・要約状態、sourceのwebはURL、userはテキストです。',
   'keywordは部分一致。semanticは意味の近さ、hybridは両方をRRF統合します。空のqはkeyword一覧。意味検索の索引は保存・編集後に非同期更新されます。':
     'keywordは部分一致。semanticは意味の近さ、hybridは両方をRRF統合します。空のqはkeyword一覧。意味検索の索引は保存・編集後に非同期更新されます。',
   '意味検索の最小類似度（0〜1、既定0.35）。高いほど意味の近い候補に絞ります。':
@@ -106,14 +106,14 @@ export const mcpJa = {
   '本人のプ譜を24件ずつ取得します。問いへの紐付けがないプ譜も含みます。idをget_pufu/show_pufu/update_pufu/add_pufu_phaseのpufu_idに指定してください。全体一覧に非表示のプロジェクトは、project_idを指定すると取得できます。':
     '本人のプ譜を24件ずつ取得します。問いへの紐付けがないプ譜も含みます。idをget_pufu/show_pufu/update_pufu/add_pufu_phaseのpufu_idに指定してください。全体一覧に非表示のプロジェクトは、project_idを指定すると取得できます。',
   プ譜作成: 'プ譜作成',
-  '事前にget_pufu_guidelineで記述方針を確認してください。ProjectScoreModel形式のprojectScoreをプロジェクトへ保存し、完成済みの第1局面を作成します。AI生成は行いません。question_idsとstock_idsで同じプロジェクトの問い・ストックをそれぞれ100件まで関連付けできます。画面のAI自動生成の各1件制限とは別です。旧question_idも任意で利用できますがquestion_idsとの併用はできません。各要素のuuidは重複しないID、commentはcolorとtextを含めます。request_idは新規操作ごとのUUID、再送時は同じ内容とUUIDを使ってください。異なる内容の再使用は409、上限は256KiBです。作成・編集にはpufus:writeの追加許可が必要です。':
-    '事前にget_pufu_guidelineで記述方針を確認してください。ProjectScoreModel形式のprojectScoreをプロジェクトへ保存し、完成済みの第1局面を作成します。AI生成は行いません。question_idsとstock_idsで同じプロジェクトの問い・ストックをそれぞれ100件まで関連付けできます。画面のAI自動生成の各1件制限とは別です。旧question_idも任意で利用できますがquestion_idsとの併用はできません。各要素のuuidは重複しないID、commentはcolorとtextを含めます。request_idは新規操作ごとのUUID、再送時は同じ内容とUUIDを使ってください。異なる内容の再使用は409、上限は256KiBです。作成・編集にはpufus:writeの追加許可が必要です。',
+  'mcp.pufu.create.description':
+    '事前にget_pufu_guidelineで記述方針を確認してください。ProjectScoreModel形式のprojectScoreをプロジェクトへ保存し、完成済みの第1局面を作成します。AI生成は行いません。公開プロジェクトでは、公開対象の問い・気づきに紐づけた完成済みのプ譜が公開ページに表示されます。question_idsとstock_idsで同じプロジェクトの問い・ストックをそれぞれ100件まで関連付けできます。画面のAI自動生成の各1件制限とは別です。旧question_idも任意で利用できますがquestion_idsとの併用はできません。各要素のuuidは重複しないID、commentはcolorとtextを含めます。request_idは新規操作ごとのUUID、再送時は同じ内容とUUIDを使ってください。異なる内容の再使用は409、上限は256KiBです。作成・編集にはpufus:writeの追加許可が必要です。',
   プ譜編集: 'プ譜編集',
-  '事前にget_pufu_guidelineで変更に関係する記述方針を確認してください。保存済みプ譜の指定局面をprojectScoreで置き換えます。事前にget_pufuで最新の内容とrevisionを取得し、変更しない要素も保持してください。revisionは必須で、競合時は409です。phase省略時は最新局面を編集します。question_idsとstock_idsでそれぞれ100件までの関連を変更し、空配列で解除、省略で維持します。同じプロジェクト内のみ指定できます。旧question_idも利用できますがquestion_idsとの併用はできません。更新対象の局面の内容を変更し、局面の追加は行いません。上限は256KiBです。':
-    '事前にget_pufu_guidelineで変更に関係する記述方針を確認してください。保存済みプ譜の指定局面をprojectScoreで置き換えます。事前にget_pufuで最新の内容とrevisionを取得し、変更しない要素も保持してください。revisionは必須で、競合時は409です。phase省略時は最新局面を編集します。question_idsとstock_idsでそれぞれ100件までの関連を変更し、空配列で解除、省略で維持します。同じプロジェクト内のみ指定できます。旧question_idも利用できますがquestion_idsとの併用はできません。更新対象の局面の内容を変更し、局面の追加は行いません。上限は256KiBです。',
+  'mcp.pufu.update.description':
+    '事前にget_pufu_guidelineで変更に関係する記述方針を確認してください。保存済みプ譜の指定局面をprojectScoreで置き換えます。公開プロジェクトでは、公開対象の問い・気づきとの紐付けに応じて、完成済みプ譜の掲載有無や更新内容が公開ページに反映されます。事前にget_pufuで最新の内容とrevisionを取得し、変更しない要素も保持してください。revisionは必須で、競合時は409です。phase省略時は最新局面を編集します。question_idsとstock_idsでそれぞれ100件までの関連を変更し、空配列で解除、省略で維持します。同じプロジェクト内のみ指定できます。旧question_idも利用できますがquestion_idsとの併用はできません。更新対象の局面の内容を変更し、局面の追加は行いません。上限は256KiBです。',
   プ譜の局面追加: 'プ譜の局面追加',
-  '既存局面を書き換えず、最新局面を土台に次の局面を追加します。事前にget_pufu_guidelineとget_pufuで方針・最新内容・revisionを確認してください。projectScore省略時は最新局面をそのまま複製します。変更時は取得したJSONの必要箇所だけを差し替え、変更しないUUID・コメント・色・進捗・配列順を保持した完全なProjectScoreModelを渡します。reasonは任意のきっかけ（2,000文字以内）で、新局面の最初の時系列コメントに保存します。revisionと新規操作ごとのrequest_id（UUID）は必須です。同じ入力の再送は同じrequest_idで元の結果を返し、異なる入力での再使用と更新競合は409です。問い・ストックの紐付けは維持し、AI生成は行いません。上限256KiB、pufus:write権限が必要です。既存局面の編集にはupdate_pufuを使います。':
-    '既存局面を書き換えず、最新局面を土台に次の局面を追加します。事前にget_pufu_guidelineとget_pufuで方針・最新内容・revisionを確認してください。projectScore省略時は最新局面をそのまま複製します。変更時は取得したJSONの必要箇所だけを差し替え、変更しないUUID・コメント・色・進捗・配列順を保持した完全なProjectScoreModelを渡します。reasonは任意のきっかけ（2,000文字以内）で、新局面の最初の時系列コメントに保存します。revisionと新規操作ごとのrequest_id（UUID）は必須です。同じ入力の再送は同じrequest_idで元の結果を返し、異なる入力での再使用と更新競合は409です。問い・ストックの紐付けは維持し、AI生成は行いません。上限256KiB、pufus:write権限が必要です。既存局面の編集にはupdate_pufuを使います。',
+  'mcp.pufu.append_phase.description':
+    '既存局面を書き換えず、最新局面を土台に次の局面を追加します。公開プロジェクトで公開対象の問い・気づきに紐づく完成済みのプ譜では、新しい局面も公開ページに表示されます。事前にget_pufu_guidelineとget_pufuで方針・最新内容・revisionを確認してください。projectScore省略時は最新局面をそのまま複製します。変更時は取得したJSONの必要箇所だけを差し替え、変更しないUUID・コメント・色・進捗・配列順を保持した完全なProjectScoreModelを渡します。reasonは任意のきっかけ（2,000文字以内）で、新局面の最初の時系列コメントとして本人用に保存します。revisionと新規操作ごとのrequest_id（UUID）は必須です。同じ入力の再送は同じrequest_idで元の結果を返し、異なる入力での再使用と更新競合は409です。問い・ストックの紐付けは維持し、AI生成は行いません。上限256KiB、pufus:write権限が必要です。既存局面の編集にはupdate_pufuを使います。',
   プ譜取得: 'プ譜取得',
   'pufu_idで指定したプ譜の最新局面を取得します。問いへの紐付けは不要です。projectScoreはPufu EditorのProjectScoreModel形式で、ID指定時は編集に必要なrevisionとphaseも返します。保存済みの内容を維持し、要約・補完は行いません。両ID指定時の紐付き不一致は404、作成未完了は409です。pufu_id省略時はquestion_idが必須で、最新の完成済みプ譜を選び、未作成ならprojectScore: nullを返します。':
     'pufu_idで指定したプ譜の最新局面を取得します。問いへの紐付けは不要です。projectScoreはPufu EditorのProjectScoreModel形式で、ID指定時は編集に必要なrevisionとphaseも返します。保存済みの内容を維持し、要約・補完は行いません。両ID指定時の紐付き不一致は404、作成未完了は409です。pufu_id省略時はquestion_idが必須で、最新の完成済みプ譜を選び、未作成ならprojectScore: nullを返します。',
@@ -128,8 +128,8 @@ export const mcpJa = {
   'この問い・気づきのプ譜はまだ作成されていません。':
     'この問い・気づきのプ譜はまだ作成されていません。',
   '問い・気づき追加': '問い・気づき追加',
-  'プロジェクトに問い・気づきを保存します。noteで任意のメモ（2,000文字以内）も一緒に保存できます。メモは公開ページやAIのメモリに含めません。stock_idsで同じプロジェクトの複数ストックを選べます。省略や空配列も可能です。旧stock_idも利用できますがstock_idsとの併用はできません。request_idは追加操作ごとに新しいUUIDを使い、再送ではメモも含め同じ内容と同じ値を使います。':
-    'プロジェクトに問い・気づきを保存します。noteで任意のメモ（2,000文字以内）も一緒に保存できます。メモは公開ページやAIのメモリに含めません。stock_idsで同じプロジェクトの複数ストックを選べます。省略や空配列も可能です。旧stock_idも利用できますがstock_idsとの併用はできません。request_idは追加操作ごとに新しいUUIDを使い、再送ではメモも含め同じ内容と同じ値を使います。',
+  'mcp.question.add.description':
+    'プロジェクトに問い・気づきを保存します。公開プロジェクトに保存した問い・気づきの本文は、公開ページに表示されます。noteで任意のメモ（2,000文字以内）も一緒に保存できます。メモは公開ページやAIのメモリに含めません。stock_idsで同じプロジェクトの複数ストックを選べます。省略や空配列も可能です。旧stock_idも利用できますがstock_idsとの併用はできません。request_idは追加操作ごとに新しいUUIDを使い、再送ではメモも含め同じ内容と同じ値を使います。',
   '問い・気づきに添える任意のメモ。省略時は空文字。':
     '問い・気づきに添える任意のメモ。省略時は空文字。',
   '認証が必要です。': '認証が必要です。',

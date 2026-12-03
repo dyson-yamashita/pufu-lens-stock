@@ -16,7 +16,11 @@ export function registerPufuViewer(server: McpServer, env: Env, language: Langua
       .replaceAll('__PUFU_LANGUAGE__', language),
   );
   const metadata = {
-    ui: { csp: { resourceDomains: [origin], connectDomains: [] }, prefersBorder: true },
+    ui: {
+      domain: origin,
+      csp: { resourceDomains: [origin], connectDomains: [] },
+      prefersBorder: true,
+    },
   };
   registerAppResource(
     server,
