@@ -1080,33 +1080,31 @@ describe('MCPによるストックと問いの取得・追加', () => {
     {
       language: 'ja',
       publicPage: '公開ページ',
+      publicQuestion: '本文は、公開ページに表示されます',
       privateMemo: 'メモは公開ページやAIのメモリに含めません',
       privateComment: '本人用に保存します',
     },
     {
       language: 'en',
       publicPage: 'public page',
+      publicQuestion:
+        'The text of questions or insights saved to a public project appears on its public page',
       privateMemo: 'note (up to 2,000 characters) is excluded from public pages',
       privateComment: 'private chronological comment',
     },
   ])(
     '公開範囲と本人用のメモ・コメントを $language のツール説明で案内する',
-    async ({ language, publicPage, privateMemo, privateComment }) => {
+    async ({ language, publicPage, publicQuestion, privateMemo, privateComment }) => {
       await app.env.DB.prepare("UPDATE users SET language=? WHERE id='alice'").bind(language).run();
       const token = await mcpToken(app, 'alice-project');
       const {
         result: { tools },
       } = await rpc(token, 'tools/list');
       const descriptions = new Map(tools!.map(({ name, description }) => [name, description]));
-      for (const name of [
-        'create_pufu',
-        'update_pufu',
-        'add_pufu_phase',
-        'add_question',
-        'add_stock_image',
-      ]) {
+      for (const name of ['create_pufu', 'update_pufu', 'add_pufu_phase', 'add_stock_image']) {
         expect(descriptions.get(name), name).toContain(publicPage);
       }
+      expect(descriptions.get('add_question')).toContain(publicQuestion);
       expect(descriptions.get('add_question')).toContain(privateMemo);
       expect(descriptions.get('add_pufu_phase')).toContain(privateComment);
     },
