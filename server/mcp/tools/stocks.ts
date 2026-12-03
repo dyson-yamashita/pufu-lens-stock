@@ -19,8 +19,7 @@ export function registerStocksTools(context: McpToolContext) {
     'list_stocks',
     {
       title: 'ストック検索',
-      description:
-        'タイトル・要約・メモで検索します（本文採用時は採用した本文も検索対象です）。modeはkeyword（既定）、semantic（意味）、hybrid（語句と意味を統合）。意味検索は関連度順で候補各100件の範囲を返します。hybridの未設定・障害・上限時はkeywordへ戻りsearch.fallback_reasonを返します。search.modeで実際の方式を確認してください。既定は抜粋だけの軽量一覧で、詳細はget_stockを使います。statusは記事の取得・要約状態、sourceのwebはURL、userはテキストです。',
+      description: 'mcp.stocks.list.description',
       inputSchema: z.object({
         ...filters,
         ...stockListOptionsSchema.shape,
@@ -51,7 +50,7 @@ export function registerStocksTools(context: McpToolContext) {
           ),
         source: z.enum(['all', 'web', 'user']).default('all'),
       }),
-      annotations: read,
+      annotations: { ...read, readOnlyHint: false, idempotentHint: false },
       _meta: security('stocks:read'),
     },
     (args) => run('stocks:read', () => invoke(`stocks?${query(args)}`)),
@@ -132,7 +131,7 @@ export function registerStocksTools(context: McpToolContext) {
         base64: z.string().min(4).max(stockImageMaxBase64Length),
         request_id: z.uuid(),
       }),
-      annotations: add,
+      annotations: { ...add, openWorldHint: true },
       _meta: security('stocks:write'),
     },
     (args) =>

@@ -56,12 +56,11 @@ export function registerPufuTools(context: McpToolContext) {
     'create_pufu',
     {
       title: 'プ譜作成',
-      description:
-        '事前にget_pufu_guidelineで記述方針を確認してください。ProjectScoreModel形式のprojectScoreをプロジェクトへ保存し、完成済みの第1局面を作成します。AI生成は行いません。question_idsとstock_idsで同じプロジェクトの問い・ストックをそれぞれ100件まで関連付けできます。画面のAI自動生成の各1件制限とは別です。旧question_idも任意で利用できますがquestion_idsとの併用はできません。各要素のuuidは重複しないID、commentはcolorとtextを含めます。request_idは新規操作ごとのUUID、再送時は同じ内容とUUIDを使ってください。異なる内容の再使用は409、上限は256KiBです。作成・編集にはpufus:writeの追加許可が必要です。',
+      description: 'mcp.pufu.create.description',
       inputSchema: createSavedPufuSchema
         .omit({ score: true })
         .extend({ projectScore: pufuScoreSchema }),
-      annotations: add,
+      annotations: { ...add, openWorldHint: true },
       _meta: security('pufus:write'),
     },
     ({ projectScore, ...data }) =>
@@ -72,8 +71,7 @@ export function registerPufuTools(context: McpToolContext) {
     'update_pufu',
     {
       title: 'プ譜編集',
-      description:
-        '事前にget_pufu_guidelineで変更に関係する記述方針を確認してください。保存済みプ譜の指定局面をprojectScoreで置き換えます。事前にget_pufuで最新の内容とrevisionを取得し、変更しない要素も保持してください。revisionは必須で、競合時は409です。phase省略時は最新局面を編集します。question_idsとstock_idsでそれぞれ100件までの関連を変更し、空配列で解除、省略で維持します。同じプロジェクト内のみ指定できます。旧question_idも利用できますがquestion_idsとの併用はできません。更新対象の局面の内容を変更し、局面の追加は行いません。上限は256KiBです。',
+      description: 'mcp.pufu.update.description',
       inputSchema: savePufuSchema
         .omit({ score: true })
         .extend({ pufu_id: id, projectScore: pufuScoreSchema }),
@@ -81,7 +79,7 @@ export function registerPufuTools(context: McpToolContext) {
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: false,
-        openWorldHint: false,
+        openWorldHint: true,
       },
       _meta: security('pufus:write'),
     },
@@ -95,10 +93,9 @@ export function registerPufuTools(context: McpToolContext) {
     'add_pufu_phase',
     {
       title: 'プ譜の局面追加',
-      description:
-        '既存局面を書き換えず、最新局面を土台に次の局面を追加します。事前にget_pufu_guidelineとget_pufuで方針・最新内容・revisionを確認してください。projectScore省略時は最新局面をそのまま複製します。変更時は取得したJSONの必要箇所だけを差し替え、変更しないUUID・コメント・色・進捗・配列順を保持した完全なProjectScoreModelを渡します。reasonは任意のきっかけ（2,000文字以内）で、新局面の最初の時系列コメントに保存します。revisionと新規操作ごとのrequest_id（UUID）は必須です。同じ入力の再送は同じrequest_idで元の結果を返し、異なる入力での再使用と更新競合は409です。問い・ストックの紐付けは維持し、AI生成は行いません。上限256KiB、pufus:write権限が必要です。既存局面の編集にはupdate_pufuを使います。',
+      description: 'mcp.pufu.append_phase.description',
       inputSchema: appendSavedPufuPhaseSchema,
-      annotations: { ...add, openWorldHint: false },
+      annotations: { ...add, openWorldHint: true },
       _meta: security('pufus:write'),
     },
     (data) => run('pufus:write', () => appendSavedPufuPhase(env, principal, data)),

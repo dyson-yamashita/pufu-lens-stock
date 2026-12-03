@@ -55,5 +55,8 @@ it.each([
     await vi.dynamicImportSettled();
     const { document } = parseHTML(renderToStaticMarkup(render.mock.calls[0][0]));
     expect(document.querySelector('h1')?.textContent).toBe(title);
+    expect(document.querySelector('#contact a')?.getAttribute('href')).toBe(
+      pathname.startsWith('/en/') ? '/en/faq#faq-contact' : '/faq#faq-contact',
+    );
   },
 );

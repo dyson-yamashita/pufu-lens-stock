@@ -172,6 +172,66 @@ theorem question_response_only_submitted (p : Principal) (target : Row) (submitt
     (questionWrite p target submitted s).response = some submitted := by
   simp [questionWrite, h]
 
+inductive PrincipalKind where
+  | session | token | mcp
+  deriving DecidableEq
+
+inductive ProcessingStatus where
+  | queued | generating | other
+
+def ProcessingStatus.isProcessing : ProcessingStatus → Bool
+  | .queued | .generating => true
+  | .other => false
+
+-- Use only the returned page for the collection, and include related pufus for detail.
+inductive QuestionRead where
+  | collection (questions : List ProcessingStatus)
+  | detail (question : ProcessingStatus) (pufus : List ProcessingStatus)
+
+def QuestionRead.hasProcessing : QuestionRead → Bool
+  | .collection questions => questions.any ProcessingStatus.isProcessing
+  | .detail question pufus => (question :: pufus).any ProcessingStatus.isProcessing
+
+structure ReadState where
+  business : WriteState
+  jobStates : List Nat
+  dispatchAttempts : List Nat
+
+inductive WorkflowAction where
+  | start (jobId : Nat)
+  | restart (jobId : Nat)
+
+structure ReadEffect where
+  state : ReadState
+  workflowActions : List WorkflowAction
+
+def shouldDispatchQuestionRead (kind : PrincipalKind) (request : QuestionRead) : Bool :=
+  decide (kind ≠ .mcp) && request.hasProcessing
+
+-- The dispatcher can affect jobs across projects. Its transition is arbitrary here.
+def readQuestions (kind : PrincipalKind) (request : QuestionRead)
+    (dispatch : ReadState → ReadEffect) (s : ReadState) : ReadEffect :=
+  if shouldDispatchQuestionRead kind request then dispatch s else ⟨s, []⟩
+
+theorem mcp_question_read_unchanged (request : QuestionRead)
+    (dispatch : ReadState → ReadEffect) (s : ReadState) :
+    shouldDispatchQuestionRead .mcp request = false ∧
+      readQuestions .mcp request dispatch s = ⟨s, []⟩ := by
+  simp [readQuestions, shouldDispatchQuestionRead]
+
+theorem question_read_without_processing (kind : PrincipalKind) (request : QuestionRead)
+    (dispatch : ReadState → ReadEffect) (s : ReadState) (h : request.hasProcessing = false) :
+    readQuestions kind request dispatch s = ⟨s, []⟩ := by
+  simp [readQuestions, shouldDispatchQuestionRead, h]
+
+theorem web_collection_dispatch_reachable (dispatch : ReadState → ReadEffect) (s : ReadState) :
+    readQuestions .session (.collection [.other, .queued]) dispatch s = dispatch s := by
+  rfl
+
+theorem web_detail_dispatch_reachable (dispatch : ReadState → ReadEffect) (s : ReadState) :
+    readQuestions .session (.detail .other [.generating]) dispatch s = dispatch s := by
+  rfl
+
 def reader : Principal := ⟨1, [.questionsRead, .projectsRead], some [10]⟩
 def hidden : Row := ⟨1, 10, false, 99⟩
 def outsider : Row := ⟨2, 10, true, 100⟩

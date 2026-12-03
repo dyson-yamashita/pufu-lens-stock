@@ -98,7 +98,10 @@ export function registerQuestionCollectionRoutes(app: Hono<AppEnv>) {
         ).bind(...params),
       ]),
     );
-    if (rows.results.some(({ status }) => status === 'queued' || status === 'generating')) {
+    if (
+      principal.kind !== 'mcp' &&
+      rows.results.some(({ status }) => status === 'queued' || status === 'generating')
+    ) {
       c.executionCtx.waitUntil(
         observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
       );

@@ -30,4 +30,9 @@ export const filters = {
 
 export const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
-export const add = { readOnlyHint: false, destructiveHint: false, idempotentHint: true };
+export const add = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};

@@ -73,7 +73,8 @@ export function createToolContext(env: Env, ctx: McpContext, principal: Principa
       description: string;
       inputSchema: Input;
       outputSchema?: z.ZodObject;
-      annotations: ToolAnnotations;
+      annotations: ToolAnnotations &
+        Required<Pick<ToolAnnotations, 'readOnlyHint' | 'destructiveHint' | 'openWorldHint'>>;
       _meta: {
         securitySchemes: { type: string; scopes: string[] }[];
         ui?: { resourceUri?: string; visibility?: ('model' | 'app')[] };

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectScoreModel } from '@goto-lab/pufu-editor';
+import type { Tool } from '@modelcontextprotocol/server';
 import { elementKeys, type PufuScore } from '../shared/pufu';
 import worker from '../server/index';
 import { testApp, mockEvent, mockStep } from './helpers';
@@ -18,7 +19,7 @@ type Result = {
     isError?: boolean;
     structuredContent: Record<string, unknown>;
     content?: { type: string; text: string; data?: string; mimeType?: string }[];
-    tools?: { name: string; annotations: { readOnlyHint: boolean } }[];
+    tools?: Tool[];
   };
 };
 describe('MCPによるストックと問いの取得・追加', () => {
@@ -1075,6 +1076,42 @@ describe('MCPによるストックと問いの取得・追加', () => {
     },
   );
 
+  it.each([
+    {
+      language: 'ja',
+      publicPage: '公開ページ',
+      privateMemo: 'メモは公開ページやAIのメモリに含めません',
+      privateComment: '本人用に保存します',
+    },
+    {
+      language: 'en',
+      publicPage: 'public page',
+      privateMemo: 'note (up to 2,000 characters) is excluded from public pages',
+      privateComment: 'private chronological comment',
+    },
+  ])(
+    '公開範囲と本人用のメモ・コメントを $language のツール説明で案内する',
+    async ({ language, publicPage, privateMemo, privateComment }) => {
+      await app.env.DB.prepare("UPDATE users SET language=? WHERE id='alice'").bind(language).run();
+      const token = await mcpToken(app, 'alice-project');
+      const {
+        result: { tools },
+      } = await rpc(token, 'tools/list');
+      const descriptions = new Map(tools!.map(({ name, description }) => [name, description]));
+      for (const name of [
+        'create_pufu',
+        'update_pufu',
+        'add_pufu_phase',
+        'add_question',
+        'add_stock_image',
+      ]) {
+        expect(descriptions.get(name), name).toContain(publicPage);
+      }
+      expect(descriptions.get('add_question')).toContain(privateMemo);
+      expect(descriptions.get('add_pufu_phase')).toContain(privateComment);
+    },
+  );
+
   it('初期化・ツール列挙・検索・URL/テキスト保存・独立した問いの追加と再送が動く', async () => {
     const token = await mcpToken(app, 'alice-project');
     const initialized = await rpc(token, 'initialize', {
@@ -1084,7 +1121,8 @@ describe('MCPによるストックと問いの取得・追加', () => {
     });
     expect(initialized.result).toHaveProperty('serverInfo');
     const listed = await rpc(token, 'tools/list');
-    expect(listed.result.tools?.map((tool) => tool.name).sort()).toEqual([
+    const tools = listed.result.tools!;
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
       'add_comment',
       'add_pufu_phase',
       'add_question',
@@ -1106,24 +1144,34 @@ describe('MCPによるストックと問いの取得・追加', () => {
       'show_pufu',
       'update_pufu',
     ]);
-    expect(listed.result.tools?.find((tool) => tool.name === 'get_pufu_image')).toMatchObject({
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-    });
-    expect(listed.result.tools?.find((tool) => tool.name === 'get_pufu')).toMatchObject({
-      annotations: { readOnlyHint: true },
+    const publicWrites = new Set([
+      'add_pufu_phase',
+      'add_question',
+      'add_stock',
+      'add_stock_image',
+      'create_pufu',
+      'update_pufu',
+    ]);
+    const privateNonIdempotentTools = new Set(['get_pufu_image', 'list_stocks', 'show_pufu']);
+    for (const { name, annotations } of tools) {
+      expect(annotations, name).toMatchObject({
+        readOnlyHint:
+          !publicWrites.has(name) && !privateNonIdempotentTools.has(name) && name !== 'add_comment',
+        destructiveHint: name === 'update_pufu',
+        openWorldHint: publicWrites.has(name),
+      });
+      if (privateNonIdempotentTools.has(name))
+        expect(annotations?.idempotentHint, name).toBe(false);
+    }
+    expect(tools.find((tool) => tool.name === 'get_pufu')).toMatchObject({
       securitySchemes: [{ type: 'oauth2', scopes: ['questions:read'] }],
     });
-    expect(
-      listed.result.tools?.find((tool) => tool.name === 'get_stock')?.annotations.readOnlyHint,
-    ).toBe(true);
-    expect(listed.result.tools?.find((tool) => tool.name === 'add_question')).toHaveProperty(
-      'securitySchemes',
-      [{ type: 'oauth2', scopes: ['questions:write'] }],
-    );
-    expect(listed.result.tools?.find((tool) => tool.name === 'get_stock')).toHaveProperty(
-      'inputSchema.required',
-      ['stock_id'],
-    );
+    expect(tools.find((tool) => tool.name === 'add_question')).toHaveProperty('securitySchemes', [
+      { type: 'oauth2', scopes: ['questions:write'] },
+    ]);
+    expect(tools.find((tool) => tool.name === 'get_stock')).toHaveProperty('inputSchema.required', [
+      'stock_id',
+    ]);
     const projects = await call(token, 'list_projects');
     expect(projects.result.structuredContent.projects).toEqual([
       expect.objectContaining({ id: 'alice-project' }),

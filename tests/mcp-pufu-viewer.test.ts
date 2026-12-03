@@ -79,18 +79,26 @@ describe('MCP Appsのプ譜表示', () => {
   const open = (url: string) =>
     app.request(new URL(url).pathname, { headers: { Cookie: '', Origin: '' } });
 
-  it('HTMLリソース・CSP・出力スキーマを公開し、再取得ツールは新しいカードを作らない', async () => {
+  it('HTMLリソース・ドメイン・CSP・出力スキーマを公開し、再取得ツールは新しいカードを作らない', async () => {
+    const origin = new URL(app.env.APP_URL).origin;
+    const metadata = {
+      ui: { domain: origin, csp: { resourceDomains: [origin], connectDomains: [] } },
+    };
     const resources = await rpc<ListResourcesResult>('resources/list');
     expect(resources.resources).toContainEqual(
-      expect.objectContaining({ uri: pufuViewerUri, mimeType: 'text/html;profile=mcp-app' }),
+      expect.objectContaining({
+        uri: pufuViewerUri,
+        mimeType: 'text/html;profile=mcp-app',
+        _meta: expect.objectContaining({ ui: expect.objectContaining(metadata.ui) }),
+      }),
     );
     const resource = await rpc<ReadResourceResult>('resources/read', { uri: pufuViewerUri });
     expect(resource.contents[0]).toMatchObject({
       mimeType: 'text/html;profile=mcp-app',
-      _meta: { ui: { csp: { resourceDomains: [app.env.APP_URL], connectDomains: [] } } },
+      _meta: metadata,
     });
     const html = 'text' in resource.contents[0] ? resource.contents[0].text : '';
-    expect(html).toContain('data-image-origin="http://localhost:5173"');
+    expect(html).toContain(`data-image-origin="${origin}"`);
     expect(html).not.toMatch(/<script\s+src=/i);
     const script = /<script>([\s\S]*?)<\/script>/i.exec(html)?.[1];
     expect(script).toBeTruthy();
