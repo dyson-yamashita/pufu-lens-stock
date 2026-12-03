@@ -283,6 +283,41 @@ theorem linked_pdf_outcomes_reachable :
       (step initial (linkedPdfRequest { facts with insufficientTranscript := false } publicRequest) .terminal).fetched = [] := by
   decide
 
+structure ArtifactShareFrame where
+  recognizedViewer : Bool
+  publishedFrame : Bool
+  deliveryHost : Bool
+  matchingShareId : Bool
+  sameOrigin : Bool
+  deriving DecidableEq, Repr
+
+def artifactFrameRequest (facts : ArtifactShareFrame) (r : Request) : Request :=
+  { r with callerGuard := r.callerGuard && facts.recognizedViewer && facts.publishedFrame &&
+      facts.deliveryHost && facts.matchingShareId && facts.sameOrigin }
+
+theorem rejected_artifact_frame_does_not_fetch (s : State) (r : Request) (reply : Reply)
+    (facts : ArtifactShareFrame)
+    (denied : facts.recognizedViewer = false ∨ facts.publishedFrame = false ∨
+      facts.deliveryHost = false ∨ facts.matchingShareId = false ∨ facts.sameOrigin = false) :
+    (step s (artifactFrameRequest facts r) reply).fetched = s.fetched := by
+  apply rejected_request_does_not_fetch
+  rcases denied with h | h | h | h | h <;> simp [requestAllowed, artifactFrameRequest, h]
+
+theorem artifact_frame_robots_refusal_does_not_fetch (s : State) (r : Request) (reply : Reply)
+    (facts : ArtifactShareFrame) (denied : robotsPermits r.robots = false) :
+    (step s (artifactFrameRequest facts r) reply).fetched = s.fetched := by
+  exact robots_refusal_does_not_fetch s (artifactFrameRequest facts r) reply denied
+
+theorem artifact_frame_outcomes_reachable :
+    let facts : ArtifactShareFrame := ⟨true, true, true, true, true⟩
+    let robots := { publicRequest with robots := .rulesRequest }
+    let first := step initial (artifactFrameRequest facts robots) (.redirect true)
+    (step initial (artifactFrameRequest facts publicRequest) .terminal).fetched = [publicRequest.destination] ∧
+      (step initial (artifactFrameRequest { facts with matchingShareId := false } publicRequest) .terminal).fetched = [] ∧
+      first.fetched = [robots.destination] ∧
+      (step first (artifactFrameRequest { facts with sameOrigin := false } robots) .terminal).fetched = first.fetched := by
+  decide
+
 theorem successful_fetch_reachable :
     (step initial publicRequest .terminal).finished = true ∧
     (step initial publicRequest .terminal).fetched = [publicRequest.destination] := by

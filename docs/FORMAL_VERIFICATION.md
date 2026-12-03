@@ -87,6 +87,8 @@ B08は本文編集を挟んだ旧・新の要約の完了順と再配送を、B1
 
 B09のSpeaker Deck公開PDFの取得では、資料ページに掲載されたリンクと本文不足を起点の条件とし、各取得先のオリジン、資料PDFのパス、資料ID、robots.txtを照合する。許可条件を欠くとHTTP取得列に加えないことを証明し、HTTPと既存のPDF解析Workerを通す実装テストで照合する。 [B09の公開PDF取得](../formal/verification/specs/network.md#speaker-deckで公開リンクのpdfを取得する条件)
 
+B09のArtifact Share本文取得では、共有ページに掲載されたiframeと資料IDを照合し、本文とそのrobots.txtの取得先をiframeの配信オリジンに固定する。条件に合わない取得先がHTTP取得列に追加されないことを証明し、取得処理と保存画面をテストで照合する。 [B09の埋め込みHTML取得](../formal/verification/specs/network.md#artifact-shareで埋め込みhtmlを取得する条件)
+
 B06の公開一覧キャッシュは、取得時に照会したD1のrevision、ページ番号、公開日の並び順が一致した場合に使う。照合テストでは、順序の違いを2ページにまたがる結果で確認し、公開停止後にどちらの順序の旧キャッシュも再利用しないことを確認する。[一覧キャッシュの仕様](../formal/verification/specs/publication.md#一覧の並び順) · [照合テスト](../tests/public-directory-cache.test.ts)
 
 B06のトップページ掲載は、設定された公開IDに対応し、取得時にD1上で公開されているプロジェクトだけを指定順に返す。非公開化や削除がD1で確定した後の照会では掲載されない。読み取りは業務データ、版、履歴、利用記録を変更しない。D1照会後の非公開化による実行中の応答の取り消しは検証範囲外とする。[掲載の仕様](../formal/verification/specs/publication.md#トップページに掲載する公開プロジェクト) · [照合テスト](../tests/public-projects.test.ts)

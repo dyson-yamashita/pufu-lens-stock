@@ -71,6 +71,107 @@ describe('公開記事の取得', () => {
     expect(requests).toEqual(['https://example.com/folder/start', 'https://example.com/article']);
   });
 
+  const artifactViewer = 'https://abc123def4.artifactshare.link/';
+  const artifactFrame =
+    'https://l-abc123def4--v-7631.artifactshareusercontent.com/?__as_token=fixture';
+  const artifactTitle = 'スキル設計の共有資料';
+  function artifactPage(frameUrl: string, attribute = 'data-src') {
+    return new Response(
+      `<html><head><title>Artifact Share</title><meta property="og:image" content="/a/abc123def4/og-image"></head><body><main data-gap-audit-allow-touch><div data-sandbox-state="loading"><iframe title="${artifactTitle}" sandbox="allow-scripts" ${attribute}="${frameUrl}"></iframe></div><p>14479 views Coji Mizoguchi</p></main></body></html>`,
+      { headers: { 'Content-Type': 'text/html' } },
+    );
+  }
+
+  it.each(['data-src', 'src'])(
+    'Artifact Shareの%sが指すHTMLから資料本文を取得する',
+    async (attribute) => {
+      const requests = mockNetwork((url) =>
+        url.href === artifactViewer
+          ? artifactPage(artifactFrame, attribute)
+          : new Response(`<html><body><article><p>${articleText}</p></article></body></html>`, {
+              headers: { 'Content-Type': 'text/html' },
+            }),
+      );
+      await expect(fetchArticle(env, artifactViewer)).resolves.toEqual({
+        title: artifactTitle,
+        text: articleText,
+        ogImageUrl: `${artifactViewer}a/abc123def4/og-image`,
+      });
+      expect(requests).toEqual([artifactViewer, artifactFrame]);
+    },
+  );
+
+  it.each([
+    'https://l-other12345--v-7631.artifactshareusercontent.com/',
+    'https://l-abc123def4--v-7631.artifactshareusercontent.com.example.com/',
+  ])(
+    'Artifact Shareの許可範囲外のフレームは要求せず、閲覧情報を保存しない（%s）',
+    async (frame) => {
+      const requests = mockNetwork(() => artifactPage(frame));
+      const retain = vi.fn();
+      await expect(fetchArticle(env, artifactViewer, undefined, retain)).rejects.toThrow(
+        '記事本文を十分に取得できませんでした',
+      );
+      expect(requests).toEqual([artifactViewer]);
+      expect(retain).not.toHaveBeenCalled();
+    },
+  );
+
+  it('Artifact Shareの本文ホストから別オリジンへリダイレクトしない', async () => {
+    const diagnostics = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const requests = mockNetwork((url) =>
+      url.href === artifactViewer
+        ? artifactPage(artifactFrame)
+        : new Response(null, { status: 302, headers: { Location: 'https://example.com/article' } }),
+    );
+    await expect(fetchArticle(env, artifactViewer)).rejects.toThrow('リダイレクト');
+    expect(requests).toEqual([artifactViewer, artifactFrame]);
+    expect(diagnostics).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stage: 'fetch_embedded_html',
+        reason: 'redirect_failed',
+        http_status: 200,
+        embedded_html_http_status: 302,
+      }),
+    );
+  });
+
+  it('Artifact Shareの本文ホストでrobots.txtが禁止している場合は本文を要求しない', async () => {
+    const requests = mockNetwork(
+      () => artifactPage(artifactFrame),
+      (url) =>
+        url.origin === new URL(artifactFrame).origin
+          ? new Response('User-agent: PufuLens\nDisallow: /')
+          : new Response(null, { status: 404 }),
+    );
+    await expect(fetchArticle(env, artifactViewer)).rejects.toThrow('robots.txt でクロールが禁止');
+    expect(requests).toEqual([artifactViewer]);
+  });
+
+  it('Artifact Shareのrobots.txtを別オリジンから取得しない', async () => {
+    const robotsRequests: string[] = [];
+    const requests = mockNetwork(
+      () => artifactPage(artifactFrame),
+      (url) => {
+        robotsRequests.push(url.href);
+        return url.origin === new URL(artifactFrame).origin
+          ? new Response(null, {
+              status: 302,
+              headers: { Location: 'https://example.com/robots.txt' },
+            })
+          : new Response(null, { status: 404 });
+      },
+    );
+    await expect(fetchArticle(env, artifactViewer)).rejects.toThrow(
+      'robots.txt を確認できなかった',
+    );
+    expect(robotsRequests).toEqual([
+      `${artifactViewer}robots.txt`,
+      new URL('/robots.txt', artifactFrame).href,
+    ]);
+    expect(requests).toEqual([artifactViewer]);
+  });
+
   const deckUrl = 'https://speakerdeck.com/pufu-test/storage-slides?slide=22';
   const slideFiles = 'https://files.speakerdeck.com/presentations/0123456789abcdef0123456789abcdef';
   const deckPdf = `${slideFiles}/storage-slides.pdf`;

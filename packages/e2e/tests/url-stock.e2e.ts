@@ -129,6 +129,23 @@ test('STOCK-002 URL記事の取得中・完了と取得失敗後の本文補完�
     ).join('\n\n'),
   );
 
+  await screen.getByRole('button', '前の画面に戻る', { exact: true }).click();
+  await screen.getByRole('button', '記事をストック', { exact: true }).click();
+  const artifactUrl = `https://pufue2e123.artifactshare.link/?key=${requestId()}`;
+  await screen.getByLabel('投稿URL').fill(artifactUrl);
+  await screen.getByRole('button', 'ストックする', { exact: true }).click();
+  const artifactButton = screen.getByRole('button', 'E2EのArtifact Share記事', { exact: true });
+  await expect(artifactButton).toBeVisible({ timeout: 15000 });
+  await artifactButton.click();
+  await expect(screen.getByRole('link', '元の記事を開く', { exact: true })).toHaveAttribute(
+    'href',
+    artifactUrl,
+  );
+  await screen.getByRole('button', '取得した本文', { exact: true }).click();
+  await expect(browser.locator('.article-body')).toHaveText(
+    'Artifact Shareの埋め込みHTMLから取得した、スキル設計の資料本文です。'.repeat(8),
+  );
+
   const { publication } = (await fixture.request(
     `/projects/${fixture.projectId}/publication`,
     'PATCH',

@@ -48,6 +48,36 @@
       "old": "facts.pdfPath && facts.samePresentation",
       "new": "facts.pdfPath",
       "theorem": "other_presentation_does_not_fetch"
+    },
+    {
+      "name": "B09-artifact-frame-viewer",
+      "old": "facts.recognizedViewer && facts.publishedFrame",
+      "new": "facts.publishedFrame",
+      "theorem": "rejected_artifact_frame_does_not_fetch"
+    },
+    {
+      "name": "B09-artifact-frame-published",
+      "old": "facts.recognizedViewer && facts.publishedFrame",
+      "new": "facts.recognizedViewer",
+      "theorem": "rejected_artifact_frame_does_not_fetch"
+    },
+    {
+      "name": "B09-artifact-frame-host",
+      "old": "facts.deliveryHost && facts.matchingShareId",
+      "new": "facts.matchingShareId",
+      "theorem": "rejected_artifact_frame_does_not_fetch"
+    },
+    {
+      "name": "B09-artifact-frame-share-id",
+      "old": "facts.deliveryHost && facts.matchingShareId",
+      "new": "facts.deliveryHost",
+      "theorem": "rejected_artifact_frame_does_not_fetch"
+    },
+    {
+      "name": "B09-artifact-frame-redirect",
+      "old": "facts.matchingShareId && facts.sameOrigin",
+      "new": "facts.matchingShareId",
+      "theorem": "rejected_artifact_frame_does_not_fetch"
     }
   ]
 }
