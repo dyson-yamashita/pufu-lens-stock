@@ -36,6 +36,24 @@
       "old": "managerAllowed m g && !revoked (lookup s.settings g) &&",
       "new": "managerAllowed m g &&",
       "theorem": "revoked_settings_cannot_revive"
+    },
+    {
+      "name": "B03-cimd-replacement",
+      "old": "cimd || old.client != fresh.client",
+      "new": "false || old.client != fresh.client",
+      "theorem": "cimd_preserves_prior_grants"
+    },
+    {
+      "name": "B03-registered-replacement",
+      "old": "old.resource != fresh.resource)",
+      "new": "true)",
+      "theorem": "registered_replaces_matching_grants"
+    },
+    {
+      "name": "B03-individual-revocation",
+      "old": "old.grant.id != id)",
+      "new": "false)",
+      "theorem": "individual_revocation"
     }
   ]
 }

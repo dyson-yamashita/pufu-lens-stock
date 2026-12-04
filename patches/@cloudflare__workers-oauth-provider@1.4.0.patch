@@ -1,8 +1,19 @@
 diff --git a/dist/oauth-provider.js b/dist/oauth-provider.js
-index c12a1c7aee8320c923c86f7fd9c69d7046b1c92d..651f258df402339d7ee030abc20456d60fe86edb 100644
 --- a/dist/oauth-provider.js
 +++ b/dist/oauth-provider.js
-@@ -3426,7 +3426,7 @@ var OAuthProviderImpl = class {
+@@ -1672,9 +1672,8 @@
+ 		if (maxAgeSeconds !== void 0 && (timedOut || originUnavailable)) {
+ 			const lastGood = await tryResolveLastGood(store, cache, metadataUrl, server, maxAgeSeconds);
+ 			if (lastGood) {
+-				const ageSeconds = Math.max(0, Math.floor(Date.now() / 1e3) - lastGood.storedAt);
+-				const reason = originError instanceof Error ? originError.message : String(originError);
+-				console.warn(`CIMD origin unavailable for ${metadataUrl}, using copy stored ${ageSeconds}s ago: ${reason}`);
++
++				console.warn("oauth_client_metadata_fallback_used");
+ 				return lastGood.resolved;
+ 			}
+ 		}
+@@ -3557,7 +3556,7 @@
  			if (error instanceof OAuthError && error.code === "invalid_grant") try {
  				await this.createOAuthHelpers(env).revokeGrant(options.grantId, options.userId);
  			} catch (revokeError) {
@@ -11,7 +22,7 @@ index c12a1c7aee8320c923c86f7fd9c69d7046b1c92d..651f258df402339d7ee030abc20456d6
  			}
  			throw error;
  		}
-@@ -4690,7 +4690,7 @@ var OAuthProviderImpl = class {
+@@ -4821,7 +4820,7 @@
  			const current = await env.OAUTH_KV.get(`client:${client.clientId}`, { type: "json" });
  			if (current) await this.putRegisteredClient(env, current, now);
  		} catch (error) {
@@ -20,9 +31,9 @@ index c12a1c7aee8320c923c86f7fd9c69d7046b1c92d..651f258df402339d7ee030abc20456d6
  		}
  	}
  	async getClient(env, clientId) {
-@@ -4703,7 +4703,7 @@ var OAuthProviderImpl = class {
+@@ -4834,7 +4833,7 @@
  			try {
- 				return await fetchClientIdMetadataDocument(clientId, this.serverCapabilities);
+ 				return await fetchClientIdMetadataDocument(clientId, this.serverCapabilities, env.OAUTH_KV, this.options.clientIdMetadataDocumentFallback);
  			} catch (error) {
 -				console.warn(`CIMD fetch failed for ${clientId}:`, error instanceof Error ? error.message : error);
 +				console.warn("oauth_client_metadata_fetch_failed");

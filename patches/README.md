@@ -14,6 +14,6 @@
 
 ## OAuthエラーログの個人情報保護
 
-`@cloudflare__workers-oauth-provider@1.2.3.patch` は、OAuth SDKが直接出力する認可失効・クライアント登録更新・CIMDメタデータ取得の失敗ログを、入力値や例外を含まない固定コードに置き換えます。SDKの標準エラー応答はアプリ側の `onError` で同様に処理します。認証・認可の動作は変更しません。
+`@cloudflare__workers-oauth-provider@1.4.0.patch` は、OAuth SDKが直接出力する認可失効・クライアント登録更新・CIMDメタデータ取得の失敗や保存済みメタデータを再利用した際のログを、入力値や例外を含まない固定コードに置き換えます。SDKの標準エラー応答はアプリ側の `onError` で同様に処理します。認証・認可の動作は変更しません。
 
-バージョンは1.2.3のまま、`patchedDependencies` とロックファイルで適用します。元パッケージのMITライセンスを [workers-oauth-provider-LICENSE](workers-oauth-provider-LICENSE) に保持しています。`tests/onboarding.test.ts` はメールアドレス入りの不正パラメーター・CIMD URL・例外で、ログへ出力されないことを検証します。上流でログ出力が修正された場合はパッチの撤去を検討してください。
+1.4.0に固定し、`patchedDependencies` とロックファイルで適用します。元パッケージのMITライセンスを [workers-oauth-provider-LICENSE](workers-oauth-provider-LICENSE) に保持しています。`tests/onboarding.test.ts` はメールアドレス入りの不正パラメーター・CIMD URL・例外で、ログへ出力されないことを検証します。上流でログ出力が修正された場合はパッチの撤去を検討してください。

@@ -35,10 +35,16 @@ refreshは発行→provider検証→callbackの小さい合成モデルに分け
 | callbackと入口の区別・保存grantの受渡し: `callback_alone_accepts_added_offline_example`, `minted_credential_preserves_original`, `latest_offline_missing_refresh_rejected`, `provider_denial_preserves_all`, `refresh_preserves_settings`                | callbackは元scope不足でも最新offlineありなら単体で通る。実入口のcredential発行禁止は上記PKCE/KV照合、通常refresh成功と最新offline取消拒否は既存connection-settingsテストで確認                                                                                                                                                                          |
 | 必要scope不足は業務不変: `missing_scope_preserves_business`                                                                                                                                                                                              | 上記追加B03テストのadd_stock拒否とarticles/stocks/projects/jobs/キー/users.memory_revision比較、既存[mcp.test.ts](../../../tests/mcp.test.ts)のscope拒否                                                                                                                                                                                                |
 
-6変異は最新scopeの積集合・失効access・project所有者・offline refresh・tombstone更新防止・発行TTLの元offline条件を個別に外す。最後の変異では元scope不足でも後付け設定だけでcredentialを発行でき、公開refreshの拒否例`added_offline_cannot_refresh_example`が失敗する。[connection.json](../mutations/connection.json)の対応定理で証明失敗を確認する。
+接続設定に関する6変異は最新scopeの積集合・失効access・project所有者・offline refresh・tombstone更新防止・発行TTLの元offline条件を個別に外す。最後の変異では元scope不足でも後付け設定だけでcredentialを発行でき、公開refreshの拒否例`added_offline_cannot_refresh_example`が失敗する。[connection.json](../mutations/connection.json)の対応定理で証明失敗を確認する。
 
 ## 判定時点・未検証の前提
 
 設定はhandleMcpのunwrapToken後のDB照会時、refreshはtokenExchangeCallbackの照会時に判定する。既存の「認証済みリクエストと解除が競合しても元の権限に戻さない」テストはunwrapTokenと設定読込の間の競合を確認する。設定読込後に始まった失効/変更による実行中ツール取消し、最後の所有者照会と保存の競合はモデル・追加テストの対象外。
 
 providerVerified/providerValidはOAuthライブラリによる署名・暗号・grant/client/resource/token期限・current/previous refresh token照合・unwrap検証を抽象化した前提。providerValidは元scopeのoffline条件を仮定しない。credentialの発行有無と保存grantの受渡しはモデルに含めるが、暗号的な偽造不可能性、KV記録の完全性、rotationの内部手順、ライブラリ全体、KV/D1間の原子性、ネットワーク、props/JSONのパーサー、SQLとの同値性は証明しない。公開refreshは同じ元grantの発行履歴を圧縮した経路であり、任意のcredential/別scopeのgrantを外部入力する経路ではない。正常なrefreshの有効期間の延長一般を禁止するモデルではない。証明するのは元offlineなしの新規credential発行禁止、そこからのrefresh入口拒否、失効/最新offline取消後のrefresh拒否、および元offline不足/最新offline取消時の発行TTL=0であり、認可済み実行中要求の取消しや発行済みtokenの回収ではない。管理APIの入力長/重複除去、旧project_id列からの互換解決・移行は既存テストへ委ねる。全件AccessはownerのSQL絞り込みを利用する前提で、全データの読み取り非漏洩はB05で扱う。
+
+## 同じ利用者による複数の認可
+
+`authorize` は新しい固有のgrant IDが発行され、providerが対象とする既存認可のKV削除がすべて成功した状態を表す。対象は同一ユーザーの認可。CIMDでは新しい認可の追加後も既存の各grantとそのscope・projectがそのまま残る（`cimd_preserves_prior_grants`）。登録済みクライアントではclient IDとresourceが両方一致する旧grantを置換する（`registered_replaces_matching_grants`）。resourceはこのアプリの単一MCPリソースを前提に、正規化と旧grantのresource補完を終えた識別子で表す。複数audience配列の照合は対象外。明示的な解除後に残るのは、元から存在し解除IDと異なるgrantだけ（`individual_revocation`）。この3条件にはそれぞれ変異を登録した。
+
+[OAuthの照合テスト](../../../tests/mcp-oauth.test.ts)で同一ユーザーの認可を扱う。現在設定とのscope積集合、refresh時の設定不変、解除後の拒否には上記の既存定理を使う。分類に使うURLの構文、個々のトークンの暗号処理、KV削除の個別失敗、並行処理とKVの伝播時間、ChatGPTが実際に選んだクライアントIDはモデルの対象外。
