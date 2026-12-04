@@ -1,6 +1,6 @@
 # B05: MCPのscope・所有者・プロジェクト・一覧可視性
 
-対象は `Verification.McpVisibility`。実際のIDと許可集合、対象種別ごとのscope、一覧のフィルタとページ/件数、書込応答の投影を扱う。
+対象は `Verification.McpVisibility`。実際のIDと許可集合、対象種別ごとのscope、一覧のフィルタとページ/件数、問い取得時のジョブ起動、書込応答の投影を扱う。
 
 ## 実装と判定時点
 
@@ -9,6 +9,7 @@
 - [project-access](../../../server/features/projects/project-access.ts) の `null` は本人の全プロジェクト、空配列は許可なし。選択済みの複数プロジェクトはそれぞれ集合の要素として扱う。
 - stocks/questions/pufusの一覧は所有者・許可プロジェクト・明示指定先・全体一覧表示設定を**ページ分割、総数、意味検索候補の前**に適用する。本人所有の非表示プロジェクトも明示指定または接続先選択があれば一覧対象になる。projects一覧は非表示先も含む。
 - [handleMcp](../../../server/mcp/server.ts) は接続設定読込時に許可先を本人所有の現存プロジェクトと照合し、現存する許可先が空ならHTTP403で入口を拒否する。認証後に接続が失効・範囲変更された実行中要求の強制取消しは証明しない。
+- [問い一覧GET](../../../server/api/routes/question-collection.ts) と [問い詳細GET](../../../server/api/routes/question-details.ts) は、取得結果に基づいて `waitUntil` にジョブ処理を渡す直前に、OAuth認証後にサーバーが決定した `principal.kind` を参照する。MCPは保存済みの問い・関連プ譜と処理状態を返す。Webはこれまでどおり、一覧のページ内の問い、または詳細の問い・関連プ譜に `queued`／`generating` があれば [dispatchJobs](../../../server/infrastructure/jobs/jobs.ts) を呼ぶ。保存経路とCronの起動は別の入口で行う。
 
 ## モデルと保護状態
 
@@ -17,6 +18,8 @@
 `filtered` はこれに要求プロジェクトと表示設定を加えて絞り込む。`page` は絞り込み済みリストをdrop/takeし、`total` は同じ絞り込み済みリストを数える。拒否された行が1つ追加されても総数が変わらない性質と、返した各ページの全要素が許可集合に属する性質を証明する。
 
 `questionWrite` は `add_question` のMCP応答投影を抽象化する。保存処理を通過した要求の応答は送信値から作り、既存の私的行を応答へ混ぜない。保存前のscope/owner/project拒否では、入力記録・私的行・revision・関連・履歴・利用記録から成る `WriteState` 全体を維持する。成功時のsavedInputsは単一保存の抽象的記録であり、問い作成自体のrequest_id再送をモデル化したものではない。
+
+`QuestionRead` は認可と照会の後に得られる状態を、一覧ではページ内の問い、詳細では問いと関連プ譜に分けて持つ。`ReadState` は業務データ・版・関連・履歴・利用枠と、許可外のプロジェクトも含むジョブ状態・起動試行回数を保護する。`readQuestions` は dispatcher を任意の状態遷移と Workflow の開始・再開列として扱う。MCP主体では dispatcher を選択せず、保護状態を維持し、開始・再開列は空になる。
 
 ## 定理・実装・テストの対応
 
@@ -29,8 +32,11 @@
 | プ譜コメントの書込scopeはquestions:write                                                                         | `pufu_comment_requires_questions_write`                                                                                                          | `tools/comments.ts` のtarget_type分岐。新テスト「B05: プ譜のコメントはquestions権限を使い、pufus書込権限を読取・コメント権限へ昇格しない」                                                                                          |
 | 書込拒否は保護状態を維持。問い書込応答は送信内容に限定                                                           | `write_denied_unchanged`, `question_response_only_submitted`                                                                                     | `tools/question-write.ts` の送信値からの応答構築。既存 `mcp-relations` の「問いの書き込み許可だけで関連ストック名や再送後の個人メモを読み出せない」。新テストのコメントscope拒否ではレシート/関連/履歴/利用記録を含むDB状態を比較   |
 | 詳細・ページ・書込の成功と拒否に具体的到達例がある                                                               | `detail_success_reachable`, `detail_rejection_reachable`, `page_success_reachable`, `writer_success_reachable`, `writer_missing_scope_reachable` | 具体ID・scope・許可先をLeanのカーネルで評価                                                                                                                                                                                         |
+| MCPの問い一覧・詳細取得では保護状態を維持し、Workflowを開始・再開しない。Webでは生成待ちの場合に起動可能         | `mcp_question_read_unchanged`, `question_read_without_processing`, `web_collection_dispatch_reachable`, `web_detail_dispatch_reachable`          | `question-collection.ts` と `question-details.ts` のGET。照合テスト「B05: MCPの問い取得は … を返し、Webの … はジョブを起動する」                                                                                                    |
 
 新規テストは [boundary-mcp-verification.test.ts](../../../tests/boundary-mcp-verification.test.ts)。入口はOAuthで発行した実トークンを使う `/mcp` の `tools/call` で、認可関数の直接呼出しやDBのモックは使わない。一覧はローカルD1へ種データを挿入し、24件/1件/0件の3ページ、全体一覧・明示指定・selected接続を比較する。外部通信は行わない。
+
+問い一覧・詳細では `queued`／`generating` の問いと、問いが `ready` で関連プ譜が `queued`／`generating` の場合を通す。許可外プロジェクトにも待機ジョブを置き、各応答後に `waitUntil` を完了させてから、業務データ・`processing_jobs`・`job_dispatch_attempts`・利用枠関連テーブルの不変と、Workflowバインディングの開始・再開の不発生を確認する。同じ種データのWebセッションで、生成待ちを含まない一覧結果・詳細では起動せず、生成待ちの問いを含む一覧・関連プ譜が生成中の詳細から起動・再開できることを照合する。保存とCronは既存の [保存テスト](../../../tests/text-stocks.test.ts) と [Cronテスト](../../../tests/hourly-job-history.test.ts) を参照する。
 
 ## 前提と未検証
 
@@ -39,7 +45,8 @@
 - 空許可集合・scope不足はフィルタ層では0件を表現するが、実MCP入口はそれぞれ403で拒否する。許可外の明示project_idも、モデルの返却候補0件という性質に対し実装は403/404を返す。モデルはエラー番号の完全同値を主張しない。
 - `questionWrite` の応答投影は `add_question` に限定する。他のツール、特にstock追加が常に送信値だけを返すというルールは追加しない。私的本文の完全な情報流・タイミング漏洩は対象外。
 - `WriteState` の逐次保存を扱い、D1原子性、DBトリガー、並行要求、途中の移動/削除・接続失効の全インターリーブは未証明。拒否時の業務データ・関連・履歴・利用枠は照合テストの比較範囲で確認し、OAuth利用記録は不変としない。
+- 問い取得の不変条件は、認証・認可と保存済みデータの照会結果を前提に、GET自体が発生させる作用に限定する。OAuthの利用記録・通常の診断情報は保護状態の範囲外。別の要求・Cron・稼働済みWorkflowによる並行更新、TypeScript・SQL・Cloudflareランタイム全体の同値性は照合対象の定理に含まない。
 
 ## 検証
 
-Lean 4.36.0標準ライブラリだけを使用。定理22件。`sorry` / `admit` / 独自公理 / `native_decide` は使わない。[変異8件](../mutations/mcp-visibility.json) は一覧フィルタ、scope、owner、project、空集合、非表示条件、コメントscope、問い応答の投影を破り、各指定定理の証明失敗で検出する。
+Lean 4.36.0標準ライブラリだけを使用。定理26件。`sorry` / `admit` / 独自公理 / `native_decide` は使わない。[変異9件](../mutations/mcp-visibility.json) は一覧フィルタ、scope、owner、project、空集合、非表示条件、コメントscope、問い応答の投影、問い取得時のMCP主体の除外を破り、各指定定理の証明失敗で検出する。モデルと照合テストは既に [登録表](../../targets.json) のB05を含むプロジェクトに登録済みで、既存CIが証明・公理依存・変異・照合テストを実行する。

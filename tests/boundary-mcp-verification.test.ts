@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../server/index';
 import score from './fixtures/pufu-sparse.json';
 import { testApp } from './helpers';
@@ -76,6 +76,7 @@ describe('B04/B05: MCP境界モデルと実入口・D1の照合', () => {
   // OAuthの利用記録は含めず、業務データ・再送レシート・関連・履歴・利用枠を保護する。
   async function snapshot() {
     const tables = [
+      ['projects', 'id'],
       ['articles', 'id'],
       ['stocks', 'id'],
       ['pufu_scores', 'id'],
@@ -87,8 +88,13 @@ describe('B04/B05: MCP境界モデルと実入口・D1の照合', () => {
       ['question_stocks', 'question_id,stock_id'],
       ['comments', 'phase,id'],
       ['memory_versions', 'user_id,project_id,revision'],
+      ['processing_jobs', 'id'],
+      ['job_dispatch_attempts', 'job_id'],
       ['ai_operations', 'id'],
-      ['stock_usage', 'user_id'],
+      ['ai_calls', 'id'],
+      ['ai_attempts', 'id'],
+      ['ai_deferrals', 'job_id'],
+      ['stock_usage', 'stock_id'],
     ];
     const results = await app.env.DB.batch<Record<string, unknown>>(
       tables.map(([table, order]) =>
@@ -386,6 +392,110 @@ describe('B04/B05: MCP境界モデルと実入口・D1の照合', () => {
     ).toBe(25);
     expect(await snapshot()).toEqual(before);
   });
+
+  it.each([
+    { status: 'queued', webTrigger: '/api/v1/questions?status=processing' },
+    { status: 'generating', webTrigger: '/api/v1/questions/ready-q' },
+  ])(
+    'B05: MCPの問い取得は $status を返し、Webの $webTrigger はジョブを起動する',
+    async ({ status, webTrigger }) => {
+      const db = app.env.DB;
+      await db.batch([
+        db
+          .prepare(
+            `INSERT INTO questions(id,project_id,source,text,status) VALUES
+        ('processing-q','alice-project','ai',NULL,?),
+        ('ready-q','alice-project','user','保存済みの問い','ready'),
+        ('idle-q','alice-project','user','処理待ちのない問い','ready')`,
+          )
+          .bind(status),
+        db
+          .prepare(
+            `INSERT INTO pufu_scores(id,user_id,project_id,task,input_json,editor_version,status) VALUES
+        ('processing-p','alice','alice-project','対象のプ譜','{}','test',?),
+        ('outside-p','alice','alice-second','許可外のプ譜','{}','test','queued')`,
+          )
+          .bind(status),
+        db.prepare(
+          "INSERT INTO pufu_questions(pufu_id,question_id) VALUES ('processing-p','ready-q')",
+        ),
+        db.prepare(`INSERT INTO processing_jobs(id,user_id,kind,target_id,revision,status) VALUES
+        ('visible-job','alice','pufu','processing-p',1,'pending'),
+        ('outside-job','alice','pufu','outside-p',1,'pending')`),
+        db.prepare("INSERT INTO job_dispatch_attempts(job_id,attempts) VALUES ('outside-job',1)"),
+      ]);
+      const create = vi
+        .mocked(app.env.ARTICLE_WORKFLOW.create)
+        .mockImplementation(async (options) => {
+          if (options?.id === 'outside-job') throw new Error('Workflow instance already exists');
+          return { id: options?.id } as WorkflowInstance;
+        });
+      const restart = vi.fn(async () => undefined);
+      const get = vi.mocked(app.env.ARTICLE_WORKFLOW.get).mockResolvedValue({
+        status: async () => ({ status: 'complete' }),
+        restart,
+      } as unknown as WorkflowInstance);
+      const token = await mcpToken(app, 'alice-project', ['questions:read']);
+      await app.drain();
+      const before = await snapshot();
+      for (const [tool, args, expected] of [
+        [
+          'list_questions',
+          { status: 'processing' },
+          {
+            questions: [{ id: 'processing-q', status }],
+            total: 1,
+          },
+        ],
+        [
+          'get_question',
+          { question_id: 'processing-q' },
+          {
+            question: { id: 'processing-q', status },
+            pufus: [],
+          },
+        ],
+        [
+          'get_question',
+          { question_id: 'ready-q' },
+          {
+            question: { id: 'ready-q', status: 'ready' },
+            pufus: [{ id: 'processing-p', status }],
+          },
+        ],
+      ] as const) {
+        const result = await call(token, tool, args);
+        expect(result.isError).not.toBe(true);
+        expect(result.structuredContent).toMatchObject(expected);
+        await app.drain();
+        expect(create, tool).not.toHaveBeenCalled();
+        expect(restart, tool).not.toHaveBeenCalled();
+        expect(await snapshot(), tool).toEqual(before);
+      }
+
+      // 一覧はページ内の問いだけを判定し、詳細は関連プ譜も判定する。
+      for (const path of ['/api/v1/questions?status=ready', '/api/v1/questions/idle-q']) {
+        expect((await app.request(path)).status).toBe(200);
+      }
+      expect(create).not.toHaveBeenCalled();
+      expect(await snapshot()).toEqual(before);
+
+      // 同じ待機ジョブで、Web主体の取得から起動・再開まで到達できることを確認する。
+      expect((await app.request(webTrigger)).status).toBe(200);
+      expect(create).toHaveBeenCalledWith({ id: 'visible-job', params: { jobId: 'visible-job' } });
+      expect(get).toHaveBeenCalledWith('outside-job');
+      expect(restart).toHaveBeenCalledTimes(1);
+      const after = await snapshot();
+      expect(after.processing_jobs).toMatchObject([
+        { id: 'outside-job', status: 'dispatched' },
+        { id: 'visible-job', status: 'dispatched' },
+      ]);
+      expect(after.job_dispatch_attempts).toEqual([
+        { job_id: 'outside-job', attempts: 2 },
+        { job_id: 'visible-job', attempts: 1 },
+      ]);
+    },
+  );
 
   it('B05: プ譜のコメントはquestions権限を使い、pufus書込権限を読取・コメント権限へ昇格しない', async () => {
     const id = await createPufu();

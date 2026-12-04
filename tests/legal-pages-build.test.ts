@@ -85,6 +85,7 @@ it.each([
   expect(document.querySelector('main h1')?.textContent).toBe(title);
   expect(document.querySelector(`#${section} h2`)).not.toBeNull();
   expect(document.querySelector('#retention, #termination')).not.toBeNull();
+  expect(document.querySelector('#contact a')?.getAttribute('href')).toBe('/faq#faq-contact');
   expect(document.querySelectorAll('main section').length).toBeGreaterThanOrEqual(10);
   for (const href of ['/', '/privacy', '/terms', '#legal-start']) {
     expect(document.querySelector(`a[href="${href}"]`)).not.toBeNull();
@@ -278,6 +279,7 @@ it.each([
     expect(document.querySelector('script[type="module"]')).toBeNull();
     expect(document.querySelector('script[src="/theme.js"]')).not.toBeNull();
     expect(document.querySelector('main')?.textContent).toContain('Japanese original');
+    expect(document.querySelector('#contact a')?.getAttribute('href')).toBe('/en/faq#faq-contact');
   },
 );
 

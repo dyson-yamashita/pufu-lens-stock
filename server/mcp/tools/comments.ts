@@ -11,7 +11,7 @@ export function registerCommentsTools(context: McpToolContext) {
         title: write ? 'コメント追加' : 'コメント一覧',
         description: t(write ? 'mcp.comments.add' : 'mcp.comments.list'),
         inputSchema: write ? addCommentSchema : listCommentsSchema,
-        annotations: write ? { ...add, openWorldHint: false } : read,
+        annotations: write ? add : read,
         _meta: {
           securitySchemes: ['stocks', 'questions'].map((kind) => ({
             type: 'oauth2',

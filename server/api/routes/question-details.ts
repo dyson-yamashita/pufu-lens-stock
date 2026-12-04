@@ -59,6 +59,7 @@ export function registerQuestionDetailsRoutes(app: Hono<AppEnv>) {
       .bind(reflectionId ?? question.id, principal.user.id, question.project_id)
       .all<PufuSummary>();
     if (
+      principal.kind !== 'mcp' &&
       [question, ...pufus.results].some(
         ({ status }) => status === 'queued' || status === 'generating',
       )

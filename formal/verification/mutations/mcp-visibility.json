@@ -48,6 +48,12 @@
       "old": "⟨true, some submitted, { s with savedInputs := s.savedInputs ++ [submitted] }⟩",
       "new": "⟨true, some target.privateData, { s with savedInputs := s.savedInputs ++ [submitted] }⟩",
       "theorem": "question_response_only_submitted"
+    },
+    {
+      "name": "B05-question-read-dispatch",
+      "old": "decide (kind ≠ .mcp) && request.hasProcessing",
+      "new": "request.hasProcessing",
+      "theorem": "mcp_question_read_unchanged"
     }
   ]
 }

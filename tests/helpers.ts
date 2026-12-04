@@ -236,6 +236,7 @@ export async function testApp(
     env,
     ctx,
     request,
+    drain,
     getCaches: () => runtime.getCaches(),
     dispose: async () => {
       await drain();

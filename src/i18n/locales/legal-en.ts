@@ -165,7 +165,7 @@ export const legalEn = {
       blocks: [
         {
           type: 'paragraph',
-          text: "Operator: Pufu Lens operator. Contact: the user-support email shown on Google's sign-in consent screen. Contact this address for disclosure, correction, deletion, suspension or questions about the Service.",
+          text: 'Operator: Pufu Lens operator. For disclosure, correction, deletion, suspension or questions about the Service, use the [contact details in the FAQ](/en/faq#faq-contact).',
         },
       ],
     },
@@ -308,7 +308,7 @@ export const legalEn = {
       blocks: [
         {
           type: 'paragraph',
-          text: "Operator: Pufu Lens operator. Contact: the user-support email shown on Google's sign-in consent screen. Use this address for disclosure, correction, deletion, suspension or questions about the Service.",
+          text: 'Operator: Pufu Lens operator. For disclosure, correction, deletion, suspension or questions about the Service, use the [contact details in the FAQ](/en/faq#faq-contact).',
         },
       ],
     },
