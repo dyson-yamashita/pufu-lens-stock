@@ -450,6 +450,8 @@ export function createMcpOAuthProvider(
         clientRegistrationEndpoint: '/oauth/register',
         clientRegistrationTTL: 90 * 86400,
         clientIdMetadataDocumentEnabled: true,
+        // Preserve the pre-1.3 policy when the client metadata host is unavailable.
+        clientIdMetadataDocumentFallback: false,
         scopesSupported: Object.keys(mcpScopes),
         requiredScopes: Object.keys(mcpScopes),
         accessTokenTTL: 3600,

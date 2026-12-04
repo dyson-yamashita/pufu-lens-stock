@@ -14,6 +14,36 @@ structure Grant where
   projects : Option (List Nat)
   deriving DecidableEq, Repr
 
+-- State for one user after all intended KV deletions have succeeded.
+-- resource denotes the effective audience after legacy-resource resolution.
+structure ProviderGrant where
+  grant : Grant
+  client : Nat
+  resource : Nat
+  deriving DecidableEq, Repr
+
+def authorize (cimd : Bool) (fresh : ProviderGrant) (previous : List ProviderGrant) :
+    List ProviderGrant :=
+  fresh :: previous.filter (fun old =>
+    cimd || old.client != fresh.client || old.resource != fresh.resource)
+
+def revokeProviderGrant (id : Nat) (previous : List ProviderGrant) : List ProviderGrant :=
+  previous.filter (fun old => old.grant.id != id)
+
+theorem cimd_preserves_prior_grants (fresh : ProviderGrant) (previous : List ProviderGrant) :
+    authorize true fresh previous = fresh :: previous := by
+  simp [authorize]
+
+theorem registered_replaces_matching_grants (fresh old : ProviderGrant)
+    (previous : List ProviderGrant) (distinct : old ≠ fresh) :
+    old ∈ authorize false fresh previous ↔
+      old ∈ previous ∧ (old.client ≠ fresh.client ∨ old.resource ≠ fresh.resource) := by
+  simp [authorize, distinct]
+
+theorem individual_revocation (id : Nat) (old : ProviderGrant) (previous : List ProviderGrant) :
+    old ∈ revokeProviderGrant id previous ↔ old ∈ previous ∧ old.grant.id ≠ id := by
+  simp [revokeProviderGrant]
+
 structure Settings where
   grant : Nat
   owner : Nat

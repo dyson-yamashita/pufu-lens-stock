@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../server/index';
 import { testApp } from './helpers';
 import { parseHTML } from 'linkedom';
@@ -9,6 +9,7 @@ describe('MCP OAuth連携', () => {
     app = await testApp();
   });
   afterEach(async () => {
+    vi.unstubAllGlobals();
     await app.dispose();
   });
 
@@ -44,17 +45,7 @@ describe('MCP OAuth連携', () => {
     expect((await request('/mcp')).status).toBe(503);
     expect((await request('/oauth/authorize')).status).toBe(503);
   });
-  async function authorize(
-    options: {
-      project?: string;
-      projects?: string[];
-      selectedScopes?: string;
-      user?: string;
-      decision?: string;
-      noCookie?: boolean;
-      theme?: string;
-    } = {},
-  ) {
+  async function registerClient() {
     const registered = await request('/oauth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -67,7 +58,21 @@ describe('MCP OAuth連携', () => {
       }),
     });
     expect(registered.status).toBe(201);
-    const client = (await registered.json()) as { client_id: string };
+    return (await registered.json()) as { client_id: string };
+  }
+  async function authorize(
+    options: {
+      project?: string;
+      projects?: string[];
+      clientId?: string;
+      selectedScopes?: string;
+      user?: string;
+      decision?: string;
+      noCookie?: boolean;
+      theme?: string;
+    } = {},
+  ) {
+    const client = options.clientId ? { client_id: options.clientId } : await registerClient();
     const verifier = 'a'.repeat(64);
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
     const params = new URLSearchParams({
@@ -234,6 +239,135 @@ describe('MCP OAuth連携', () => {
         })
       ).status,
     ).toBe(400);
+  });
+  it.each(['CIMD', 'DCR'])('%s の二つの認可を独立して更新・解除できる', async (mode) => {
+    const clientId = mode === 'CIMD' ? 'https://client.example.org/oauth/metadata' : undefined;
+    // Node のテスト環境に、wrangler.jsonc で有効な Workers のフラグを反映する。
+    vi.stubGlobal('Cloudflare', { compatibilityFlags: { global_fetch_strictly_public: true } });
+    using metadata = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (!clientId || String(url) !== clientId) throw new Error('Unexpected outbound request');
+      return Response.json({
+        client_id: clientId,
+        client_name: '<ChatGPT>',
+        redirect_uris: ['https://chatgpt.com/callback'],
+        token_endpoint_auth_method: 'none',
+        grant_types: ['authorization_code', 'refresh_token'],
+        response_types: ['code'],
+      });
+    });
+    type Tokens = { access_token: string; refresh_token: string; scope: string };
+    async function connect(selectedScopes: string) {
+      const auth = await authorize({ clientId, selectedScopes, project: 'alice-project' });
+      expect(auth.approve.status).toBe(302);
+      const response = await exchange(auth);
+      expect(response.status).toBe(200);
+      return { id: auth.client.client_id, tokens: (await response.json()) as Tokens };
+    }
+    async function refresh(connection: Awaited<ReturnType<typeof connect>>) {
+      return request('/oauth/token', {
+        method: 'POST',
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          client_id: connection.id,
+          refresh_token: connection.tokens.refresh_token,
+          resource: `${app.env.APP_URL}/mcp`,
+        }),
+      });
+    }
+    async function call(token: string, name: string, args: Record<string, unknown> = {}) {
+      const response = await request('/mcp', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Host: new URL(app.env.APP_URL).host,
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }),
+      });
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      const data = body.split('\n').find((line) => line.startsWith('data: '));
+      return JSON.parse(data ? data.slice(6) : body).result;
+    }
+    const readScopes = 'projects:read offline_access';
+    const write = await connect(scopes);
+    const read = await connect(readScopes);
+    await app.drain();
+    expect(write.id === read.id).toBe(mode === 'CIMD');
+    expect(metadata.mock.calls.length > 0).toBe(mode === 'CIMD');
+    const writeRefresh = await refresh(write);
+    expect(writeRefresh.status).toBe(200);
+    write.tokens = (await writeRefresh.json()) as Tokens;
+    expect(write.tokens.scope.split(' ').sort()).toEqual(scopes.split(' ').sort());
+    const projects = { structuredContent: { projects: [{ id: 'alice-project' }] } };
+    expect(await call(read.tokens.access_token, 'list_projects')).toMatchObject(projects);
+    const readRefresh = await refresh(read);
+    expect(readRefresh.status).toBe(200);
+    read.tokens = (await readRefresh.json()) as Tokens;
+    expect(read.tokens.scope.split(' ').sort()).toEqual(readScopes.split(' ').sort());
+    expect(
+      await call(read.tokens.access_token, 'add_question', {
+        project_id: 'alice-project',
+        text: '合成データ',
+        request_id: crypto.randomUUID(),
+      }),
+    ).toMatchObject({
+      isError: true,
+      _meta: { 'mcp/www_authenticate': [expect.stringContaining('scope="questions:write"')] },
+    });
+    expect(await call(write.tokens.access_token, 'list_projects')).toMatchObject(projects);
+    const listing = await request('/api/v1/mcp/connections', { headers: session });
+    const { connections } = (await listing.json()) as {
+      connections: { id: string; scopes: string[] }[];
+    };
+    expect(connections).toHaveLength(2);
+    const readGrant = connections.find((grant) => !grant.scopes.includes('questions:write'))!;
+    expect(
+      (
+        await request(`/api/v1/mcp/connections/${readGrant.id}`, {
+          method: 'DELETE',
+          headers: session,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await request('/mcp', { headers: { Authorization: `Bearer ${read.tokens.access_token}` } }))
+        .status,
+    ).toBe(401);
+    expect((await refresh(read)).status).toBe(400);
+    const surviving = await refresh(write);
+    expect(surviving.status).toBe(200);
+    const next = (await surviving.json()) as Tokens;
+    expect(
+      await call(next.access_token, 'add_question', {
+        project_id: 'alice-project',
+        text: '合成データの問い',
+        request_id: crypto.randomUUID(),
+      }),
+    ).toMatchObject({ structuredContent: { question: { id: expect.any(String) } } });
+  });
+  it('同じ DCR クライアントの再同意は以前の認可を置き換える', async () => {
+    const first = await authorize();
+    expect((await exchange(first)).status).toBe(200);
+    const grants = async () => {
+      const listing = await request('/api/v1/mcp/connections', { headers: session });
+      expect(listing.status).toBe(200);
+      return ((await listing.json()) as { connections: { id: string }[] }).connections;
+    };
+    const previous = await grants();
+    expect(previous).toHaveLength(1);
+    const renewed = await authorize({ clientId: first.client.client_id });
+    expect((await exchange(renewed)).status).toBe(200);
+    await app.drain();
+    const current = await grants();
+    expect(current).toHaveLength(1);
+    expect(current[0].id).not.toBe(previous[0].id);
   });
   it('誤ったPKCE・他ユーザーの保存先・同意時のアカウント切替を拒否する', async () => {
     const auth = await authorize();
