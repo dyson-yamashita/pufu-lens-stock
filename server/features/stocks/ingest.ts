@@ -34,6 +34,9 @@ const MAX_ARTICLE_HTML_BYTES = 3 * 1024 * 1024;
 const TEXT_TOO_LARGE = 'ページが大きすぎます（上限2MB）。';
 const ARTICLE_HTML_TOO_LARGE = 'ページが大きすぎます（上限3MB）。';
 const ARTICLE_TIMEOUT = '記事取得の時間上限を超えました。';
+const INVALID_REDIRECT = 'リダイレクトが多すぎるか、移動先が無効です。';
+const INSUFFICIENT_TEXT =
+  '記事本文を十分に取得できませんでした。ログインやアクセス制限が必要な可能性があります。';
 const SPEAKER_DECK_PDF_UNAVAILABLE =
   '公開PDFを取得できませんでした。本文を補完して再試行してください。';
 
@@ -95,7 +98,34 @@ async function limitedArticleHtml(response: Response): Promise<string> {
   );
 }
 type ArticleContent = { title: string; text: string; ogImageUrl?: string };
-type HtmlContent = ArticleContent & { speakerDeck?: SpeakerDeckPage };
+type HtmlContent = ArticleContent & {
+  speakerDeck?: SpeakerDeckPage;
+  artifactShare?: { frame?: URL };
+};
+
+function readArtifactShareViewer(document: ReturnType<typeof parseHTML>['document'], url: URL) {
+  const id = /^([a-z0-9]{10})\.artifactshare\.link$/.exec(url.hostname)?.[1];
+  if (!id || url.protocol !== 'https:' || url.port || !['/', `/a/${id}`].includes(url.pathname))
+    return;
+
+  // Artifact Share publishes the frame URL in data-src before client hydration.
+  for (const iframe of document.querySelectorAll('main iframe[sandbox]:not([srcdoc])')) {
+    const source = iframe.getAttribute('src') || iframe.getAttribute('data-src');
+    if (!source) continue;
+    try {
+      const frame = validateUrl(source);
+      const frameId = /^l-([a-z0-9]{10})--v-(?:[a-f0-9]{2})+\.artifactshareusercontent\.com$/.exec(
+        frame.hostname,
+      )?.[1];
+      if (frameId === id && frame.protocol === 'https:' && !frame.port)
+        return { frame, title: iframe.getAttribute('title')?.trim().slice(0, 300) || url.hostname };
+    } catch {
+      // A malformed frame URL is not an article source.
+    }
+  }
+  return { title: url.hostname };
+}
+
 export function extractHtml(html: string, url: string, initialDeck?: SpeakerDeckPage): HtmlContent {
   const { document } = parseHTML(html);
   let ogImageUrl: string | undefined;
@@ -116,9 +146,18 @@ export function extractHtml(html: string, url: string, initialDeck?: SpeakerDeck
     }
     if (ogImageUrl) break;
   }
+  const articleUrl = new URL(url);
+  const viewer = readArtifactShareViewer(document, articleUrl);
+  if (viewer)
+    return {
+      title: viewer.title,
+      text: '',
+      ...(ogImageUrl ? { ogImageUrl } : {}),
+      artifactShare: { frame: viewer.frame },
+    };
   const deck = readSpeakerDeck(
     document as unknown as Document,
-    new URL(url),
+    articleUrl,
     initialDeck,
     ogImageUrl,
   );
@@ -126,7 +165,7 @@ export function extractHtml(html: string, url: string, initialDeck?: SpeakerDeck
   const base = document.createElement('base');
   base.setAttribute('href', url);
   document.head.insertBefore(base, document.head.firstChild);
-  const fallbackTitle = document.title || new URL(url).hostname;
+  const fallbackTitle = document.title || articleUrl.hostname;
   const parsed = new Readability(document as unknown as Document).parse();
   const text = (parsed?.textContent ?? document.querySelector('article, main')?.textContent ?? '')
     .replace(/[\t ]+/g, ' ')
@@ -289,10 +328,7 @@ async function fetchValidated(
       const location = response.headers.get('Location');
       await response.body?.cancel();
       if (!location || redirects === 5)
-        throw new ArticleFetchError(
-          'redirect_failed',
-          'リダイレクトが多すぎるか、移動先が無効です。',
-        );
+        throw new ArticleFetchError('redirect_failed', INVALID_REDIRECT);
       url = validateUrl(new URL(location, url).href);
       continue;
     }
@@ -306,6 +342,7 @@ async function fetchRobots(
   deadline: number,
   signal: AbortSignal,
   onResponseStatus: (status: number) => void,
+  guard?: (url: URL) => void,
 ): Promise<Response> {
   const targetPath = robotsPath(target);
   const { response } = await fetchValidated(`${target.origin}/robots.txt`, {
@@ -314,6 +351,7 @@ async function fetchRobots(
     onResponseStatus,
     accept: 'text/plain, */*;q=0.1',
     guard: (url) => {
+      guard?.(url);
       if (url.origin === target.origin && robotsPath(url) === targetPath)
         throw new Error('robots.txt redirects to the article URL');
     },
@@ -397,7 +435,38 @@ async function retrieveArticle(
     ? extractHtml(content, url.href)
     : { title: url.hostname, text: content.trim() };
   details.initial_text_length = result.text.length;
-  if (result.text.length < minArticleTextLength) {
+  if (result.artifactShare) {
+    const { frame } = result.artifactShare;
+    if (frame) {
+      const guard = (target: URL) => {
+        if (target.origin !== frame.origin)
+          throw new ArticleFetchError('redirect_failed', INVALID_REDIRECT);
+      };
+      details.stage = 'fetch_embedded_html';
+      const { response: embedded, url: embeddedUrl } = await fetchPublic(frame.href, {
+        deadline,
+        robots: createRobotsGuard((target, time, signal, status) =>
+          fetchRobots(target, time, signal, status, guard),
+        ),
+        guard,
+        onResponseStatus: (status) => {
+          details.embedded_html_http_status = status;
+        },
+      });
+      if (!embedded.ok || !isHtmlContentType(embedded.headers.get('Content-Type') ?? '')) {
+        await embedded.body?.cancel();
+        throw new ArticleFetchError(
+          embedded.ok ? 'unsupported_content_type' : 'http_error',
+          INSUFFICIENT_TEXT,
+        );
+      }
+      const extracted = extractHtml(await limitedArticleHtml(embedded), embeddedUrl.href);
+      const title = result.title === url.hostname ? extracted.title : result.title;
+      result = { ...result, title, text: extracted.text };
+      details.initial_text_length = result.text.length;
+      rememberShortText(result.text);
+    }
+  } else if (result.text.length < minArticleTextLength) {
     rememberShortText(result.text);
     if (!result.speakerDeck || env.BROWSER) {
       try {
@@ -454,14 +523,14 @@ async function retrieveArticle(
       'insufficient_text',
       result.speakerDeck
         ? 'Speaker Deckの資料本文を十分に取得できませんでした。本文を補完して再試行してください。'
-        : '記事本文を十分に取得できませんでした。ログインやアクセス制限が必要な可能性があります。',
+        : INSUFFICIENT_TEXT,
     );
   if (result.text.length > 120000)
     throw new ArticleFetchError(
       'text_too_long',
       '本文が長すぎます（上限12万文字）。URLは保存されています。',
     );
-  if (result.speakerDeck) {
+  if (result.speakerDeck || result.artifactShare) {
     const { title, text, ogImageUrl } = result;
     return { title, text, ...(ogImageUrl ? { ogImageUrl } : {}) };
   }

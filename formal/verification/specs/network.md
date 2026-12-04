@@ -22,6 +22,14 @@ OG画像の拒否は画像を書き込まず `false` を返し、記事本文・
 
 [取得テスト](../../../tests/ingest.test.ts) はリンク未掲載、robots拒否、許可範囲外へのリダイレクトのHTTP取得列を照合する。正常系は実PDF解析Workerの文字抽出を通す。モデルへの資料判別、リンク、オリジンとパスの入力値は実装の判定を抽象化し、HTMLの構造を数学的には検証しない。外部応答にはテスト用のHTMLとPDFを使う。
 
+## Artifact Shareで埋め込みHTMLを取得する条件
+
+[本文取得処理](../../../server/features/stocks/ingest.ts) は、検証済みの `https://<資料ID>.artifactshare.link/` または同オリジンの `/a/<資料ID>` で、閲覧ページに掲載された sandbox iframe の `src` または `data-src` を確認する。取得候補は同じ資料IDを含む `https://l-<資料ID>--v-<バージョン>.artifactshareusercontent.com` に限る。本文とそのrobots.txtの取得は、最初の要求と各リダイレクトの直前に候補のオリジンと照合し、共通の期限・URL・DNS検証を通す。本文取得にはrobots.txtの許可も必要になる。
+
+`artifactFrameRequest` は閲覧ページの判別、iframeの掲載、配信ホストの形式、資料IDの一致、取得先のオリジンの一致を caller guard に加える。`rejected_artifact_frame_does_not_fetch` はいずれかの条件を欠くと既存のHTTP取得列を保持し、拒否した取得先を列に加えないことを証明する。各条件を外す変異で定理が失敗する。`artifact_frame_robots_refusal_does_not_fetch` はrobots.txtで本文を拒否できることを示す。`artifact_frame_outcomes_reachable` は許可された本文取得と、別資料および別オリジンへの移動の拒否が到達可能であることを示す。
+
+[取得テスト](../../../tests/ingest.test.ts) は本文とrobots.txtのHTTP取得列を計測し、別資料・別オリジン・robots.txtの拒否を照合する。[STOCK-002](../../../packages/e2e/tests/url-stock.e2e.ts) はURL登録からWorkflowとストレージを通し、共有URLと埋め込み本文が詳細に表示されることを確認する。テストは公開先のHTML構造を再現したfixtureを使う。Leanの証明はHTML解析やホスト名の正規表現の正しさ、配信側のリンク失効判定、本番のHTTP応答を対象に含まない。
+
 ## 明示した許可条件
 
 `Url` はWHATWG URLによる解析・正規化後の値と検証対象文字列長を抽象化する。`urlAllowed` は次の条件を独立に要求する。
