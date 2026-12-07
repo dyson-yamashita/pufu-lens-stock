@@ -763,21 +763,16 @@
   font-size: 13px;
   font-weight: 600;
 }
-.share-url-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+.share-field-heading {
+  display: flex;
   align-items: center;
-  gap: 8px;
 }
-.share-url-row input {
+.share-panel .share-field-heading label {
+  margin: 0;
+}
+.share-panel input[type='url'] {
+  display: block;
   font-size: 16px;
-}
-.share-copy {
-  gap: 6px;
-  padding-inline: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
 }
 .share-tags {
   min-width: 0;
@@ -848,15 +843,6 @@
 }
 .share-text {
   margin-top: 6px;
-}
-.share-text-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.share-panel .share-text-heading label {
-  margin: 0;
 }
 .share-text textarea {
   display: block;

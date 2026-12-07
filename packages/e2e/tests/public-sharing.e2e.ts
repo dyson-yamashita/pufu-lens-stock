@@ -197,18 +197,31 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
 
   expect(
     await browser.evaluate(() => {
-      const input = document.querySelector('.share-panel input');
-      const copy = document.querySelector('.share-panel button[aria-label="リンクをコピー"]');
-      if (!input || !copy) return null;
-      const field = input.getBoundingClientRect();
-      const button = copy.getBoundingClientRect();
-      return {
-        besideLink:
-          button.left >= field.right && button.top < field.bottom && button.bottom > field.top,
-        text: copy.textContent?.trim(),
-      };
+      const panel = document.querySelector('.share-panel');
+      const fields = [
+        [panel?.querySelector<HTMLInputElement>('input[type="url"]'), 'リンクをコピー'],
+        [panel?.querySelector<HTMLTextAreaElement>('textarea'), '共有文をコピー'],
+      ] as const;
+      return fields.map(([field, name]) => {
+        const label = field?.labels?.[0];
+        const button = panel?.querySelector(`button[aria-label="${name}"]`);
+        const icon = button?.querySelector('svg');
+        if (!label || !button || !icon) return null;
+        const heading = label.getBoundingClientRect();
+        const glyph = icon.getBoundingClientRect();
+        const gap = glyph.left - heading.right;
+        return {
+          name,
+          besideLabel:
+            gap >= 0 && gap <= 18 && glyph.top < heading.bottom && glyph.bottom > heading.top,
+          text: button.textContent?.trim(),
+        };
+      });
     }),
-  ).toEqual({ besideLink: true, text: 'コピー' });
+  ).toEqual([
+    { name: 'リンクをコピー', besideLabel: true, text: '' },
+    { name: '共有文をコピー', besideLabel: true, text: '' },
+  ]);
   await copyLink.click();
   await expect(browser.locator('html')).toHaveAttribute('data-copied', firstPhaseUrl);
   await expect(screen.getByText('リンクをコピーしました。')).toBeVisible();
@@ -370,22 +383,11 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
     await browser.evaluate(() => {
       const draft = document.querySelector('.share-panel textarea');
       const tags = document.querySelector('.share-panel fieldset');
-      const label = document.querySelector('.share-text label');
-      const copy = document.querySelector('.share-panel button[aria-label="共有文をコピー"]');
-      if (!draft || !tags || !label || !copy) return null;
-      const field = draft.getBoundingClientRect();
-      const heading = label.getBoundingClientRect();
-      const button = copy.getBoundingClientRect();
-      return {
-        aboveTags: field.bottom <= tags.getBoundingClientRect().top,
-        besideLabel:
-          button.left >= heading.right &&
-          button.top < heading.bottom &&
-          button.bottom > heading.top,
-        text: copy.textContent?.trim(),
-      };
+      return Boolean(
+        draft && tags && draft.getBoundingClientRect().bottom <= tags.getBoundingClientRect().top,
+      );
     }),
-  ).toEqual({ aboveTags: true, besideLabel: true, text: 'コピー' });
+  ).toBe(true);
   await expect(copyUrl).toBeEnabled();
   await expect(tag(3)).toHaveValue(initial[2]);
   await expect(screen.getByRole('button', '再生成', { exact: true })).toHaveCount(0);

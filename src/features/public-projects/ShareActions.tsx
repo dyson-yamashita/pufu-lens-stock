@@ -191,33 +191,33 @@ export function ShareActions({
   return (
     <>
       <p>{t('share.public')}</p>
-      <label htmlFor={id}>{t('share.url')}</label>
-      <div className="share-url-row">
-        <input id={id} ref={urlInput} type="url" readOnly disabled={suspended} value={url} />
+      <div className="share-field-heading">
+        <label htmlFor={id}>{t('share.url')}</label>
         <button
           type="button"
-          className="icon-button share-copy"
+          className="icon-button small"
           aria-label={t('share.copy')}
+          title={t('share.copy')}
           disabled={suspended}
           onClick={() => void copy('url')}
         >
-          <Copy size={18} aria-hidden="true" />
-          {t('ui.public_projects.copy')}
+          <Copy size={16} aria-hidden="true" />
         </button>
       </div>
+      <input id={id} ref={urlInput} type="url" readOnly disabled={suspended} value={url} />
 
       <div className="share-text">
-        <div className="share-text-heading">
+        <div className="share-field-heading">
           <label htmlFor={`${id}-text`}>{t('share.text')}</label>
           <button
             type="button"
-            className="icon-button share-copy"
+            className="icon-button small"
             aria-label={t('share.copy_text')}
+            title={t('share.copy_text')}
             disabled={suspended}
             onClick={() => void copy('text')}
           >
-            <Copy size={18} aria-hidden="true" />
-            {t('ui.public_projects.copy')}
+            <Copy size={16} aria-hidden="true" />
           </button>
         </div>
         <textarea
