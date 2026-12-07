@@ -153,7 +153,9 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   await expect(draft).toHaveValue(`第1局面\n\n${fixture.url}${untitledPath}?phase=1`);
 
   const copyLink = screen.getByRole('button', 'リンクをコピー', { exact: true });
+  const copyText = screen.getByRole('button', '共有文をコピー', { exact: true });
   const nativeShare = screen.getByRole('button', '別のアプリで共有', { exact: true });
+  const xShare = screen.getByRole('link', 'Xで共有', { exact: true });
   for (const [, publicPage, canonical, heading] of pages) {
     await app.open(publicPage);
     await expect(share).toHaveCount(1);
@@ -165,8 +167,7 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
       await browser.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
     if (canonical === base) {
-      const copyText = screen.getByRole('button', '共有文をコピー', { exact: true });
-      const lastAction = (await nativeShare.isVisible()) ? nativeShare : copyText;
+      const lastAction = (await nativeShare.isVisible()) ? nativeShare : xShare;
       await lastAction.press('Tab');
       await expect(link).toHaveCount(0);
     }
@@ -230,6 +231,16 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
         : null;
     }),
   ).toBe(firstPhaseUrl);
+  await copyText.click();
+  await expect(screen.getByText('選択された共有文をコピーしてください。')).toBeVisible();
+  expect(
+    await browser.evaluate(() => {
+      const field = document.activeElement;
+      return field instanceof HTMLTextAreaElement
+        ? field.value.slice(field.selectionStart, field.selectionEnd)
+        : null;
+    }),
+  ).toBe(firstPhaseText);
   await screen.getByRole('button', '共有を閉じる', { exact: true }).click();
   await expect(link).toHaveCount(0);
 
@@ -359,11 +370,22 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
     await browser.evaluate(() => {
       const draft = document.querySelector('.share-panel textarea');
       const tags = document.querySelector('.share-panel fieldset');
-      return Boolean(
-        draft && tags && draft.getBoundingClientRect().bottom <= tags.getBoundingClientRect().top,
-      );
+      const label = document.querySelector('.share-text label');
+      const copy = document.querySelector('.share-panel button[aria-label="共有文をコピー"]');
+      if (!draft || !tags || !label || !copy) return null;
+      const field = draft.getBoundingClientRect();
+      const heading = label.getBoundingClientRect();
+      const button = copy.getBoundingClientRect();
+      return {
+        aboveTags: field.bottom <= tags.getBoundingClientRect().top,
+        besideLabel:
+          button.left >= heading.right &&
+          button.top < heading.bottom &&
+          button.bottom > heading.top,
+        text: copy.textContent?.trim(),
+      };
     }),
-  ).toBe(true);
+  ).toEqual({ aboveTags: true, besideLabel: true, text: 'コピー' });
   await expect(copyUrl).toBeEnabled();
   await expect(tag(3)).toHaveValue(initial[2]);
   await expect(screen.getByRole('button', '再生成', { exact: true })).toHaveCount(0);
@@ -384,6 +406,7 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
   await expectIntent(edited);
   await copyText.click();
   await expect(html).toHaveAttribute('data-copied', edited);
+  await expect(screen.getByText('共有文をコピーしました。')).toBeVisible();
   await nativeShare.click();
   await expect(html).toHaveAttribute('data-shared', JSON.stringify({ text: edited }));
   await copyUrl.click();

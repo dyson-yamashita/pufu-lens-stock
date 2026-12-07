@@ -772,7 +772,7 @@
 .share-url-row input {
   font-size: 16px;
 }
-.share-url-row .icon-button {
+.share-copy {
   gap: 6px;
   padding-inline: 6px;
   font-size: 13px;
@@ -847,7 +847,16 @@
   display: none;
 }
 .share-text {
-  margin-top: 14px;
+  margin-top: 6px;
+}
+.share-text-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.share-panel .share-text-heading label {
+  margin: 0;
 }
 .share-text textarea {
   display: block;
