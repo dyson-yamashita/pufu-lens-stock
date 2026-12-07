@@ -151,6 +151,7 @@ export function ShareActions({
   const invalid =
     (newTag.trim() && !addable) ||
     drafts.some(({ value }) => value.trim() && !normalizeResonanceTag(value));
+  const isTextNotice = notice === 'text_copied' || notice === 'manual_text_copy';
 
   function regenerate() {
     setGeneration('loading');
@@ -190,23 +191,35 @@ export function ShareActions({
   return (
     <>
       <p>{t('share.public')}</p>
-      <label htmlFor={id}>{t('share.url')}</label>
-      <div className="share-url-row">
-        <input id={id} ref={urlInput} type="url" readOnly disabled={suspended} value={url} />
+      <div className="share-field-heading">
+        <label htmlFor={id}>{t('share.url')}</label>
         <button
           type="button"
-          className="icon-button"
+          className="icon-button small"
           aria-label={t('share.copy')}
+          title={t('share.copy')}
           disabled={suspended}
           onClick={() => void copy('url')}
         >
-          <Copy size={18} aria-hidden="true" />
-          {t('ui.public_projects.copy')}
+          <Copy size={16} aria-hidden="true" />
         </button>
       </div>
+      <input id={id} ref={urlInput} type="url" readOnly disabled={suspended} value={url} />
 
       <div className="share-text">
-        <label htmlFor={`${id}-text`}>{t('share.text')}</label>
+        <div className="share-field-heading">
+          <label htmlFor={`${id}-text`}>{t('share.text')}</label>
+          <button
+            type="button"
+            className="icon-button small"
+            aria-label={t('share.copy_text')}
+            title={t('share.copy_text')}
+            disabled={suspended}
+            onClick={() => void copy('text')}
+          >
+            <Copy size={16} aria-hidden="true" />
+          </button>
+        </div>
         <textarea
           id={`${id}-text`}
           ref={preview}
@@ -215,6 +228,9 @@ export function ShareActions({
           rows={5}
           value={text}
         />
+        <p className="share-status" role="status">
+          {isTextNotice && t(`share.${notice}`)}
+        </p>
       </div>
 
       <fieldset className="share-tags">
@@ -338,15 +354,6 @@ export function ShareActions({
             {t('share.x')}
           </a>
         )}
-        <button
-          type="button"
-          className="button secondary"
-          disabled={suspended}
-          onClick={() => void copy('text')}
-        >
-          <Copy size={16} aria-hidden="true" />
-          {t('share.copy_text')}
-        </button>
         {canShare && (
           <button
             type="button"
@@ -360,7 +367,7 @@ export function ShareActions({
         )}
       </div>
       <p className="share-status" role="status">
-        {notice && t(`share.${notice}`)}
+        {notice && !isTextNotice && t(`share.${notice}`)}
       </p>
     </>
   );
