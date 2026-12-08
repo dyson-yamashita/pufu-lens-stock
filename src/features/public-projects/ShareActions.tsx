@@ -151,7 +151,6 @@ export function ShareActions({
   const invalid =
     (newTag.trim() && !addable) ||
     drafts.some(({ value }) => value.trim() && !normalizeResonanceTag(value));
-  const isTextNotice = notice === 'text_copied' || notice === 'manual_text_copy';
 
   function regenerate() {
     setGeneration('loading');
@@ -203,6 +202,9 @@ export function ShareActions({
         >
           <Copy size={16} aria-hidden="true" />
         </button>
+        <span className="share-copy-status" role="status">
+          {notice === 'copied' && t('ui.app.copied')}
+        </span>
       </div>
       <input id={id} ref={urlInput} type="url" readOnly disabled={suspended} value={url} />
 
@@ -219,6 +221,9 @@ export function ShareActions({
           >
             <Copy size={16} aria-hidden="true" />
           </button>
+          <span className="share-copy-status" role="status">
+            {notice === 'text_copied' && t('ui.app.copied')}
+          </span>
         </div>
         <textarea
           id={`${id}-text`}
@@ -229,7 +234,7 @@ export function ShareActions({
           value={text}
         />
         <p className="share-status" role="status">
-          {isTextNotice && t(`share.${notice}`)}
+          {notice === 'manual_text_copy' && t('share.manual_text_copy')}
         </p>
       </div>
 
@@ -367,7 +372,7 @@ export function ShareActions({
         )}
       </div>
       <p className="share-status" role="status">
-        {notice && !isTextNotice && t(`share.${notice}`)}
+        {(notice === 'manual_copy' || notice === 'native_failed') && t(`share.${notice}`)}
       </p>
     </>
   );

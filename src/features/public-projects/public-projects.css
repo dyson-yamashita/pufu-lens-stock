@@ -770,6 +770,11 @@
 .share-panel .share-field-heading label {
   margin: 0;
 }
+.share-copy-status {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .share-panel input[type='url'] {
   display: block;
   font-size: 16px;

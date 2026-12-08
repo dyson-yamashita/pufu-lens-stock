@@ -887,7 +887,6 @@ export const en: Record<string, string> = {
   'share.url': 'Public link',
   'share.copy': 'Copy link',
   'share.native': 'Share with another app',
-  'share.copied': 'Link copied.',
   'share.manual_copy': 'Copy the selected link.',
   'share.native_failed': 'The share menu could not open. Copy the link instead.',
   'share.resonance_tags': 'Hashtags',
@@ -904,7 +903,6 @@ export const en: Record<string, string> = {
   'share.resonance_invalid': 'Use up to {{limit}} letters, numbers, or underscores with no spaces.',
   'share.text': 'Share text',
   'share.copy_text': 'Copy share text',
-  'share.text_copied': 'Share text copied.',
   'share.manual_text_copy': 'Copy the selected share text.',
   'share.x': 'Share on X',
   'share.x_limit':
