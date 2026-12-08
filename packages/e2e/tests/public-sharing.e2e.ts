@@ -224,7 +224,9 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
   ]);
   await copyLink.click();
   await expect(browser.locator('html')).toHaveAttribute('data-copied', firstPhaseUrl);
-  await expect(screen.getByText('リンクをコピーしました。')).toBeVisible();
+  await expect(
+    browser.locator('.share-panel button[aria-label="リンクをコピー"] + [role="status"]'),
+  ).toHaveText('コピーしました');
   await nativeShare.click();
   await expect(browser.locator('html')).toHaveAttribute(
     'data-shared',
@@ -360,6 +362,12 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
   const open = screen.getByRole('button', '共有', { exact: true });
   const copyUrl = screen.getByRole('button', 'リンクをコピー', { exact: true });
   const copyText = screen.getByRole('button', '共有文をコピー', { exact: true });
+  const copyUrlStatus = browser.locator(
+    '.share-panel button[aria-label="リンクをコピー"] + [role="status"]',
+  );
+  const copyTextStatus = browser.locator(
+    '.share-panel button[aria-label="共有文をコピー"] + [role="status"]',
+  );
   const nativeShare = screen.getByRole('button', '別のアプリで共有', { exact: true });
   const xShare = screen.getByRole('link', 'Xで共有', { exact: true });
   const include = screen.getByRole('checkbox', 'ハッシュタグを付ける', { exact: true });
@@ -408,11 +416,14 @@ test('PUBLIC-003 ハッシュタグを確認・編集して公開ページを共
   await expectIntent(edited);
   await copyText.click();
   await expect(html).toHaveAttribute('data-copied', edited);
-  await expect(screen.getByText('共有文をコピーしました。')).toBeVisible();
-  await nativeShare.click();
-  await expect(html).toHaveAttribute('data-shared', JSON.stringify({ text: edited }));
+  await expect(copyTextStatus).toHaveText('コピーしました');
+  await expect(copyUrlStatus).toHaveText('');
   await copyUrl.click();
   await expect(html).toHaveAttribute('data-copied', url);
+  await expect(copyUrlStatus).toHaveText('コピーしました');
+  await expect(copyTextStatus).toHaveText('');
+  await nativeShare.click();
+  await expect(html).toHaveAttribute('data-shared', JSON.stringify({ text: edited }));
 
   await include.uncheck();
   await expect(text).toHaveValue(baseText);

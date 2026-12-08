@@ -880,7 +880,6 @@ export const ja: Record<string, string> = {
   'share.url': '公開リンク',
   'share.copy': 'リンクをコピー',
   'share.native': '別のアプリで共有',
-  'share.copied': 'リンクをコピーしました。',
   'share.manual_copy': '選択されたリンクをコピーしてください。',
   'share.native_failed': '共有メニューを開けませんでした。リンクをコピーしてください。',
   'share.resonance_tags': 'ハッシュタグ',
@@ -898,7 +897,6 @@ export const ja: Record<string, string> = {
   'share.resonance_invalid': 'タグは空白なしで{{limit}}文字以内です。文字、数字、下線を使えます。',
   'share.text': '共有文',
   'share.copy_text': '共有文をコピー',
-  'share.text_copied': '共有文をコピーしました。',
   'share.manual_text_copy': '選択された共有文をコピーしてください。',
   'share.x': 'Xで共有',
   'share.x_limit':
