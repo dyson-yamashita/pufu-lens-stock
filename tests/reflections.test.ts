@@ -103,13 +103,19 @@ describe('プロジェクトの自動振り返り', () => {
     expect(await db.prepare('SELECT id FROM reflections').first()).toBeNull();
     await saveStock('最後の観察', week - 1);
     const compared_memory = '手順が伝われば同じ対応ができるという見立て。';
+    const memoryRevision = 3;
+    const projectRevision = 7;
     await db.batch([
+      db
+        .prepare("UPDATE projects SET memory_revision=? WHERE id='alice-project'")
+        .bind(projectRevision),
       db
         .prepare(
           `INSERT INTO memories(id,user_id,project_id,revision,text,data_json,article_count,model)
-        VALUES ('memory','alice','alice-project',1,'',?,3,'test')`,
+        VALUES ('memory','alice','alice-project',?,'',?,3,'test')`,
         )
         .bind(
+          memoryRevision,
           JSON.stringify({
             interests: ['説明より観察を優先する'],
             knowledge: [
@@ -168,18 +174,31 @@ describe('プロジェクトの自動振り返り', () => {
     });
     expect(cardList.questions[0]).not.toHaveProperty('discovery_context');
     expect(question).not.toHaveProperty('discovery_context');
-    await db
-      .prepare("UPDATE memories SET data_json=? WHERE id='memory'")
-      .bind(JSON.stringify({ interests: [], knowledge: [], questions: [] }))
-      .run();
+    const savedDiscovery = {
+      ...discovery,
+      compared_memory,
+      compared_memory_revision: memoryRevision,
+    };
     expect(await detail(question.id)).toMatchObject({
       question: {
         note: '',
         reflection_generation: 1,
-        discovery_context: { ...discovery, compared_memory },
+        discovery_context: savedDiscovery,
       },
       pufus: [{ id: 'score' }],
     });
+    await db
+      .prepare("UPDATE memories SET revision=?,data_json=? WHERE id='memory'")
+      .bind(
+        projectRevision,
+        JSON.stringify({
+          interests: [],
+          knowledge: [{ text: '更新後の記述。', articleIds: ['最後の観察'] }],
+          questions: [],
+        }),
+      )
+      .run();
+    expect((await detail(question.id)).question.discovery_context).toEqual(savedDiscovery);
     expect(ai).toHaveBeenCalledTimes(1);
     const context = JSON.parse(ai.mock.calls[0][1].messages[1].content);
     expect(context.stocks.map((stock: { title: string }) => stock.title)).toEqual([
@@ -285,9 +304,10 @@ describe('プロジェクトの自動振り返り', () => {
     const legacy = await detail('old-answer');
     expect(legacy.question.note).toBe('保存済みの回答');
     expect(legacy.question).not.toHaveProperty('discovery_context');
+    const legacyDiscovery = { ...discovery, compared_memory: '以前のメモリの記述。' };
     await db
       .prepare("UPDATE reflections SET discovery_context_json=? WHERE id='old-answer'")
-      .bind(JSON.stringify(discovery))
+      .bind(JSON.stringify(legacyDiscovery))
       .run();
     expect((await app.request(path, { user: 'bob' })).status).toBe(404);
     expect((await app.request(path, { headers: { Cookie: '' } })).status).toBe(401);
@@ -346,14 +366,14 @@ describe('プロジェクトの自動振り返り', () => {
     });
     const updated = await saveNote(2);
     expect(await updated.json()).toMatchObject({
-      question: { note: '追記した回答', discovery_context: discovery },
+      question: { note: '追記した回答', discovery_context: legacyDiscovery },
     });
     const favorite = await app.request(`${path}/favorite`, {
       method: 'PATCH',
       body: { is_favorite: true },
     });
     expect(await favorite.json()).toEqual({ id: 'reflection-old-answer', is_favorite: 1 });
-    expect((await detail('old-answer')).question.discovery_context).toEqual(discovery);
+    expect((await detail('old-answer')).question.discovery_context).toEqual(legacyDiscovery);
     expect(await db.prepare('SELECT id FROM memories').first()).toBeNull();
     expect(await (await app.request(`${collection}&favorite=true`)).json()).toMatchObject({
       total: 1,
@@ -593,6 +613,7 @@ describe('プロジェクトの自動振り返り', () => {
       discovery_context: otherDiscovery,
     });
     expect(newCard.discovery_context).not.toHaveProperty('compared_memory');
+    expect(newCard.discovery_context).not.toHaveProperty('compared_memory_revision');
     expect((await update(id, { action: 'alternative', generation: 2 })).status).toBe(202);
     model(
       proposal('どこに注目しましたか?', [2], { context: { ...discovery, insight: '別の観点' } }),

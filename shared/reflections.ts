@@ -35,6 +35,7 @@ export const reflectionDiscoverySchema = z.strictObject({
   uncertainty: z.string().trim().min(1).max(300),
   next_check: z.string().trim().min(1).max(300),
   compared_memory: z.string().min(1).max(500).optional(),
+  compared_memory_revision: z.number().int().nonnegative().optional(),
 });
 export type ReflectionDiscovery = z.infer<typeof reflectionDiscoverySchema>;
 

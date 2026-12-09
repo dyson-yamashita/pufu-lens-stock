@@ -22,9 +22,9 @@ const modelOutput = z.strictObject({
     .extend({
       stocks: z.array(z.number().int().positive()).min(1).max(5),
       pufus: z.array(z.number().int().positive()).max(3),
-      discovery_context: reflectionDiscoverySchema.omit({ compared_memory: true }).extend({
-        memory_ref: z.number().int().positive().nullable(),
-      }),
+      discovery_context: reflectionDiscoverySchema
+        .omit({ compared_memory: true, compared_memory_revision: true })
+        .extend({ memory_ref: z.number().int().positive().nullable() }),
     })
     .strict()
     .nullable(),
@@ -42,7 +42,8 @@ function readJson(text: string | null): unknown {
 async function generateReflection(env: Env, job: Job) {
   const reflection = await env.DB.prepare(
     `SELECT r.project_id,r.start_at,r.end_at,r.created_at,r.text,r.previous_questions,r.previous_insights,
-      p.name,p.description,p.auto_generate_questions,p.reflection_period,p.memory_revision,m.data_json
+      p.name,p.description,p.auto_generate_questions,p.reflection_period,p.memory_revision,
+      m.data_json,m.revision AS memory_data_revision
     FROM reflections r JOIN projects p ON p.id=r.project_id
     LEFT JOIN memories m ON m.project_id=p.id AND m.user_id=p.user_id
     WHERE r.id=? AND p.user_id=? AND r.generation=? AND r.status='queued'`,
@@ -62,6 +63,7 @@ async function generateReflection(env: Env, job: Job) {
       reflection_period: ReflectionPeriod;
       memory_revision: number;
       data_json: string | null;
+      memory_data_revision: number | null;
     }>();
   if (!reflection) return { question: null };
   const reservedEnd = Date.parse(reflection.end_at);
@@ -263,14 +265,19 @@ discovery_context に、見えてきた関係・区別など（insight、一文�
     return { question: null, sourceRevision };
   const { memory_ref, ...discovery } = candidate.discovery_context;
   const comparedMemory = memory_ref === null ? undefined : knowledge[memory_ref - 1]?.text;
-  if (memory_ref !== null && !comparedMemory) return { question: null, sourceRevision };
+  const revision = reflection.memory_data_revision;
+  const comparison =
+    comparedMemory && revision !== null
+      ? { compared_memory: comparedMemory, compared_memory_revision: revision }
+      : undefined;
+  if (memory_ref !== null && !comparison) return { question: null, sourceRevision };
   return {
     sourceRevision,
     question: {
       text: candidate.text,
       stocks: [...new Set(candidate.stocks)].map((ref) => stocks[ref - 1].id),
       pufus: [...new Set(candidate.pufus)].map((ref) => pufuRows.results[ref - 1].id),
-      discovery_context: { ...discovery, compared_memory: comparedMemory },
+      discovery_context: { ...discovery, ...comparison },
     },
   };
 }
