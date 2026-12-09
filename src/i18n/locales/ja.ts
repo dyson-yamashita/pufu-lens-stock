@@ -1184,6 +1184,14 @@ export const ja: Record<string, string> = {
   'ui.question_page.explore_this_question_or_insight': '問い・気づきから考える',
   'ui.question_page.delete_question_or_insight': '問い・気づきを削除',
   'ui.question_page.delete_this_question_or_insight': '問い・気づきを削除しますか？',
+  'ui.reflection.insight': '見えてきたこと',
+  'ui.reflection.ai_suggestion': 'AIによる見方の提案',
+  'ui.reflection.next_check': '次に確かめること',
+  'ui.reflection.evidence_and_uncertainty': '根拠と未確認点',
+  'ui.reflection.reason': 'そう考えた理由',
+  'ui.reflection.uncertainty': 'まだ確かめていないこと',
+  'ui.reflection.compared_memory': '比較したメモリの記述',
+  'ui.reflection.referenced_stocks': '参照したストック',
   'ui.question_page.remove_from_list': '一覧から削除',
   'ui.question_page.remove_question_from_list': 'この問いを一覧から削除しますか？',
   'ui.question_page.question_or_insight_awaiting_generation': '生成待ちの問い・気づき',
@@ -1303,7 +1311,7 @@ export const ja: Record<string, string> = {
   'ui.user_manual.use_questions_insights_or_all_questions_insights_to_view':
     '「問い・気づき」には、ストックを振り返ってAIが作った問いも自動でカードとして追加されます。AIは期間内のストックに加え、同じプロジェクトのメモリやプ譜も参考にします。',
   'manual.reflection_answer':
-    'カードを開くと、きっかけになったストックやプ譜を確認できます。気づいたことは詳細の「メモ」に保存できます。振り返りから追加された問いとメモは本人の画面にだけ表示されます。',
+    '新しい振り返りのカードでは、AIが提案した「見えてきたこと」と「次に確かめること」を読めます。「根拠と未確認点」を開くと、理由と参照したストックを確認できます。比較に使ったメモリの記述があれば、ここに表示されます。プ譜は「プ譜」タブで確認し、自分の気づきは「メモ」に保存できます。振り返りの問いとその詳細は本人の画面にだけ表示されます。',
   'ui.user_manual.use_add_question_or_insight_to_save_your_own':
     '「問い・気づきを追加」を開きます。保存先を選んで内容を入力し、同じ名前のボタンで保存します。',
   'manual.question_link_stocks':

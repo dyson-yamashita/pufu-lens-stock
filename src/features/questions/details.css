@@ -55,3 +55,37 @@
   border-radius: 12px;
   background: var(--card);
 }
+.reflection-discovery {
+  margin-bottom: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.reflection-discovery-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.reflection-discovery h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.reflection-discovery small {
+  color: var(--muted);
+}
+.reflection-discovery p {
+  margin: 4px 0 16px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.reflection-discovery summary {
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--primary);
+  cursor: pointer;
+}
+.reflection-discovery .question-detail-source {
+  margin: 4px 0 0;
+}

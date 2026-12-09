@@ -126,6 +126,24 @@
       "old": "if stockRefsCurrent && pufuRefsCurrent then",
       "new": "if pufuRefsCurrent then",
       "theorem": "moved_stock_preserves_previous_question"
+    },
+    {
+      "name": "B16-pufu-scope",
+      "old": "if stockRefsCurrent && pufuRefsCurrent then",
+      "new": "if stockRefsCurrent then",
+      "theorem": "moved_pufu_preserves_previous_question"
+    },
+    {
+      "name": "B16-replace-discovery",
+      "old": "      pufus := candidate.pufus\n      discovery := candidate.discovery }",
+      "new": "      pufus := candidate.pufus\n      discovery := entry.discovery }",
+      "theorem": "adopted_result_replaces_question_and_discovery"
+    },
+    {
+      "name": "B16-keep-discovery-without-candidate",
+      "old": "        | none => { entry with status := .empty })",
+      "new": "        | none => { entry with status := .empty, discovery := none })",
+      "theorem": "no_candidate_preserves_previous_question"
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { expect } from 'e2e';
 import { test } from '../src/fixtures.ts';
 
-test('REFLECTION-001 周期を設定し、振り返りの問いが通常の一覧に追加される', async ({
+test('REFLECTION-001 振り返りの問いが届き、見えてきたことと根拠を確認できる', async ({
   app,
   browser,
   screen,
@@ -92,6 +92,34 @@ test('REFLECTION-001 周期を設定し、振り返りの問いが通常の一�
   await expect(source).toBeVisible();
 
   await card.getByRole('button', /問い・気づきの詳細を開く/).click();
+  await expect(screen.getByRole('heading', '見えてきたこと', { exact: true })).toBeVisible();
+  await expect(screen.getByText('AIによる見方の提案', { exact: true })).toBeVisible();
+  await expect(screen.getByRole('heading', '次に確かめること', { exact: true })).toBeVisible();
+  const reason = screen.getByRole('heading', 'そう考えた理由', { exact: true });
+  await expect(reason).not.toBeVisible();
+  await app.screenshot('reflection-discovery');
+  const evidence = browser.locator('.reflection-discovery summary');
+  await evidence.click();
+  await expect(reason).toBeVisible();
+  await expect(
+    screen.getByRole('heading', 'まだ確かめていないこと', { exact: true }),
+  ).toBeVisible();
+  await expect(screen.getByRole('heading', '比較したメモリの記述', { exact: true })).toHaveCount(0);
+  const citedStock = screen.getByRole('button', title, { exact: true });
+  await expect(citedStock).toBeVisible();
+  await expect(screen.getByRole('button', records[2][0], { exact: true })).toBeVisible();
+  expect(await browser.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+    true,
+  );
+  await browser.evaluate(() => {
+    document.querySelector('.reflection-discovery')?.scrollIntoView({ block: 'start' });
+    return null;
+  });
+  await app.screenshot('reflection-evidence');
+  await citedStock.click();
+  await expect(screen.getByRole('heading', title, { exact: true })).toBeVisible();
+  await browser.back();
+  await expect(screen.getByRole('heading', '見えてきたこと', { exact: true })).toBeVisible();
   const noteTab = screen.getByRole('tab', 'メモ', { exact: true });
   await noteTab.click();
   const note = '説明を短くする前に、最初の操作で迷う場所を見ておく。';
@@ -111,9 +139,18 @@ test('REFLECTION-001 周期を設定し、振り返りの問いが通常の一�
     stocks: { id: string }[];
   }[];
   expect(saved.is_reflection).toBe(1);
-  expect(saved.stocks.map(({ id }) => id)).toEqual([stockIds[0]]);
+  expect(saved.stocks.map(({ id }) => id)).toEqual([stockIds[0], stockIds[2]]);
   const { question } = (await fixture.request(`/questions/${saved.id}`)) as {
-    question: { note: string };
+    question: { note: string; discovery_context: { insight: string } };
   };
   expect(question.note).toBe(note);
+  await screen.getByRole('tab', '本文', { exact: true }).click();
+  await expect(screen.getByText(question.discovery_context.insight, { exact: true })).toBeVisible();
+
+  // 別タブで一覧から外した場合と同じAPIを呼び、開いている詳細の再取得を拒否する。
+  await fixture.request(`/questions/${saved.id}`, 'DELETE');
+  await expect(screen.getByRole('alert')).toHaveText('問い・気づきが見つかりません。', {
+    timeout: 10000,
+  });
+  await expect(browser.locator('.question-detail-card')).toHaveCount(0);
 });

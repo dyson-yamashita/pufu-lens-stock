@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { legalVersions } from './legal';
 import { relationIdsSchema, type StockRelations } from './relations';
 import { languageSchema, type Language } from './locale';
-import type { ReflectionPeriod } from './reflections';
+import type { ReflectionDiscovery, ReflectionPeriod } from './reflections';
 
 export const summarySchema = z.object({
   overview: z.string().min(1).max(1600),
@@ -95,7 +95,11 @@ export type Question = StockRelations & {
   article_status: Stock['status'] | null;
   domain: string | null;
 };
-export type QuestionDetail = Question & { note: string; reflection_generation?: number };
+export type QuestionDetail = Question & {
+  note: string;
+  reflection_generation?: number;
+  discovery_context?: ReflectionDiscovery;
+};
 export const questionSettingsSchema = z
   .strictObject({
     note: z.string().max(2000, 'メモは2,000文字以内で入力してください。').optional(),

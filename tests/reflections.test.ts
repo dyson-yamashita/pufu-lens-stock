@@ -6,11 +6,40 @@ import { scheduledMaintenance } from '../server/infrastructure/jobs/jobs';
 import { ArticleWorkflow } from '../server/infrastructure/jobs/workflows';
 import { queueDueReflections } from '../server/features/questions/reflection-repository';
 import { reflectionPeriodEnd, type ReflectionList } from '../shared/reflections';
-import type { User } from '../shared/domain';
+import type { QuestionDetail, User } from '../shared/domain';
 import { mockEvent, mockStep, testApp } from './helpers';
 
 const day = 86400000;
 const apiPath = '/api/v1/reflections';
+const discovery = {
+  insight: '手順の共有と例外時の判断理由の共有を分けて考えられそうだ。',
+  reason: '手順を共有した記録と、同じ手順でも対応が分かれた観察を照合した。',
+  uncertainty: '担当者の役割の違いが判断に影響したかは分からない。',
+  next_check: '同じ事例で、各担当者が判断の手がかりにしたことを聞く。',
+};
+const otherDiscovery = {
+  insight: '例外を伝えるタイミングでも、判断に使われる情報が変わりそうだ。',
+  reason: '報告の時点が異なる記録を比べた。',
+  uncertainty: '同じ担当者でも報告時点によって判断が変わるかは分からない。',
+  next_check: '同じ担当者に報告の時点を変えた事例を提示して判断を比べる。',
+};
+function proposal(
+  text: string,
+  stocks: number[],
+  {
+    pufus = [],
+    context = discovery,
+    memoryRef = null,
+  }: {
+    pufus?: number[];
+    context?: typeof discovery;
+    memoryRef?: number | null;
+  } = {},
+) {
+  return {
+    question: { text, stocks, pufus, discovery_context: { ...context, memory_ref: memoryRef } },
+  };
+}
 
 describe('プロジェクトの自動振り返り', () => {
   let app: Awaited<ReturnType<typeof testApp>>;
@@ -57,6 +86,12 @@ describe('プロジェクトの自動振り返り', () => {
   }
   const update = (id: string, body: object, user = 'alice') =>
     app.request(`${apiPath}/${id}`, { method: 'PATCH', body, user });
+  async function detail(id: string) {
+    const response = await app.request(`/api/v1/questions/reflection-${id}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    return (await response.json()) as { question: QuestionDetail; pufus: { id: string }[] };
+  }
 
   it('週をまたいだ3件から自動追加し、前の問いが未回答でも次の期間に1件だけ追加する', async () => {
     const week = reflectionPeriodEnd(Date.now(), 'weekly') - 7 * day;
@@ -67,6 +102,7 @@ describe('プロジェクトの自動振り返り', () => {
     await queueDueReflections(app.env, week - 1);
     expect(await db.prepare('SELECT id FROM reflections').first()).toBeNull();
     await saveStock('最後の観察', week - 1);
+    const compared_memory = '手順が伝われば同じ対応ができるという見立て。';
     await db.batch([
       db
         .prepare(
@@ -74,7 +110,14 @@ describe('プロジェクトの自動振り返り', () => {
         VALUES ('memory','alice','alice-project',1,'',?,3,'test')`,
         )
         .bind(
-          JSON.stringify({ interests: ['説明より観察を優先する'], knowledge: [], questions: [] }),
+          JSON.stringify({
+            interests: ['説明より観察を優先する'],
+            knowledge: [
+              { text: '観察を続ける。', articleIds: ['最初の観察'] },
+              { text: compared_memory, articleIds: ['最後の観察'] },
+            ],
+            questions: [],
+          }),
         ),
       db.prepare(
         `INSERT INTO pufu_scores(id,user_id,project_id,title,task,input_json,editor_version,status)
@@ -93,7 +136,7 @@ describe('プロジェクトの自動振り返り', () => {
       ),
     ]);
     const text = 'どの観察が説明文を減らす判断につながりましたか？';
-    const ai = model({ question: { text, stocks: [1, 3], pufus: [1] } });
+    const ai = model(proposal(text, [1, 3], { pufus: [1], memoryRef: 2 }));
     await scheduledMaintenance(app.env, week);
     await queueDueReflections(app.env, week + 600000);
     await runQueued();
@@ -108,7 +151,8 @@ describe('プロジェクトの自動振り返り', () => {
     const cards = await app.request(
       `/api/v1/questions?include_reflections=true&project_id=alice-project&q=${encodeURIComponent(text)}`,
     );
-    expect(await cards.json()).toMatchObject({
+    const cardList = (await cards.json()) as { questions: unknown[] };
+    expect(cardList).toMatchObject({
       total: 1,
       questions: [
         {
@@ -122,9 +166,18 @@ describe('プロジェクトの自動振り返り', () => {
         },
       ],
     });
-    const details = await app.request(`/api/v1/questions/reflection-${question.id}`);
-    expect(await details.json()).toMatchObject({
-      question: { note: '', reflection_generation: 1 },
+    expect(cardList.questions[0]).not.toHaveProperty('discovery_context');
+    expect(question).not.toHaveProperty('discovery_context');
+    await db
+      .prepare("UPDATE memories SET data_json=? WHERE id='memory'")
+      .bind(JSON.stringify({ interests: [], knowledge: [], questions: [] }))
+      .run();
+    expect(await detail(question.id)).toMatchObject({
+      question: {
+        note: '',
+        reflection_generation: 1,
+        discovery_context: { ...discovery, compared_memory },
+      },
       pufus: [{ id: 'score' }],
     });
     expect(ai).toHaveBeenCalledTimes(1);
@@ -135,6 +188,7 @@ describe('プロジェクトの自動振り返り', () => {
       '最後の観察',
     ]);
     expect(context.memory.interests).toEqual(['説明より観察を優先する']);
+    expect(context.memory.knowledge[1]).toEqual({ ref: 2, text: compared_memory });
     expect(context.pufus[0]).toMatchObject({
       title: '説明を減らすプ譜',
       goal: '迷わず使えるようにする',
@@ -144,7 +198,7 @@ describe('プロジェクトの自動振り返り', () => {
       await saveStock(id, week + index * day);
     const nextWeek = week + 7 * day;
     const nextText = '週明けの判断で何を優先しましたか？';
-    model({ question: { text: nextText, stocks: [1, 2], pufus: [] } });
+    model(proposal(nextText, [1, 2], { context: otherDiscovery }));
     await Promise.all([
       queueDueReflections(app.env, nextWeek),
       queueDueReflections(app.env, nextWeek),
@@ -185,6 +239,21 @@ describe('プロジェクトの自動振り返り', () => {
     expect(await list()).toEqual([next]);
   });
 
+  it('AIなしのローカルデモでも次の期間の問いが届く', async () => {
+    app.env.LOCAL_DEMO_ENABLED = 'true';
+    app.env.AI = undefined;
+    const currentWeek = reflectionPeriodEnd(Date.now(), 'weekly');
+    for (const week of [currentWeek - 7 * day, currentWeek]) {
+      for (const index of [1, 2, 3]) await saveStock(`記録${week}-${index}`, week - index * day);
+      await queueDueReflections(app.env, week);
+      await runQueued();
+    }
+    const reflections = await list();
+    expect(reflections).toHaveLength(2);
+    for (const { id } of reflections)
+      expect((await detail(id)).question.discovery_context?.insight).toBeTruthy();
+  });
+
   it('保存済みの振り返りを本人のカードに表示し、回答をメモとして扱う', async () => {
     const db = app.env.DB;
     await db.batch([
@@ -213,9 +282,13 @@ describe('プロジェクトの自動振り返り', () => {
         expect.objectContaining({ id: 'alice-project', question_count: 1 }),
       ]),
     });
-    expect(await (await app.request(path)).json()).toMatchObject({
-      question: { note: '保存済みの回答' },
-    });
+    const legacy = await detail('old-answer');
+    expect(legacy.question.note).toBe('保存済みの回答');
+    expect(legacy.question).not.toHaveProperty('discovery_context');
+    await db
+      .prepare("UPDATE reflections SET discovery_context_json=? WHERE id='old-answer'")
+      .bind(JSON.stringify(discovery))
+      .run();
     expect((await app.request(path, { user: 'bob' })).status).toBe(404);
     expect((await app.request(path, { headers: { Cookie: '' } })).status).toBe(401);
     const publication = await app.request('/api/public/projects/reflection-public/questions', {
@@ -272,12 +345,16 @@ describe('プロジェクトの自動振り返り', () => {
       question: { note: '保存済みの回答', reflection_generation: 2 },
     });
     const updated = await saveNote(2);
-    expect(await updated.json()).toMatchObject({ question: { note: '追記した回答' } });
+    expect(await updated.json()).toMatchObject({
+      question: { note: '追記した回答', discovery_context: discovery },
+    });
     const favorite = await app.request(`${path}/favorite`, {
       method: 'PATCH',
       body: { is_favorite: true },
     });
     expect(await favorite.json()).toEqual({ id: 'reflection-old-answer', is_favorite: 1 });
+    expect((await detail('old-answer')).question.discovery_context).toEqual(discovery);
+    expect(await db.prepare('SELECT id FROM memories').first()).toBeNull();
     expect(await (await app.request(`${collection}&favorite=true`)).json()).toMatchObject({
       total: 1,
       questions: [{ id: 'reflection-old-answer', is_favorite: 1 }],
@@ -303,9 +380,7 @@ describe('プロジェクトの自動振り返り', () => {
         db.prepare("UPDATE articles SET input_text=NULL,status='queued' WHERE id='要約待ち'"),
         db.prepare("UPDATE stocks SET note='' WHERE id='要約待ち'"),
       ]);
-      const ai = model({
-        question: { text: '存在しない記録に基づく問い？', stocks: [4], pufus: [] },
-      });
+      const ai = model(proposal('存在しない記録に基づく問い？', [4]));
       await queueDueReflections(app.env, week);
       await runQueued();
       expect(await list()).toEqual([]);
@@ -338,9 +413,7 @@ describe('プロジェクトの自動振り返り', () => {
         expect(edited.status).toBe(200);
       }
       await queueDueReflections(app.env, nextWeek);
-      model({
-        question: { text: '観察の目の付け所はどう変わりましたか？', stocks: [1, 4], pufus: [] },
-      });
+      model(proposal('観察の目の付け所はどう変わりましたか？', [1, 4]));
       await runQueued();
       expect((await list())[0].stocks.map(({ id }) => id)).toContain('要約待ち');
     },
@@ -362,9 +435,7 @@ describe('プロジェクトの自動振り返り', () => {
     // 隔週の締めの1週前や、月末までの最終月曜を過ぎてもまだ作らない。
     await queueDueReflections(app.env, end - 1);
     expect(await app.env.DB.prepare('SELECT id FROM reflections').first()).toBeNull();
-    const ai = model({
-      question: { text: '記録の変化は何ですか？', stocks: [1, 2, 3], pufus: [] },
-    });
+    const ai = model(proposal('記録の変化は何ですか？', [1, 2, 3]));
     await queueDueReflections(app.env, end);
     await runQueued();
     const [reflection] = await list();
@@ -398,7 +469,7 @@ describe('プロジェクトの自動振り返り', () => {
     });
     const nextMonth = Date.parse('2025-02-28T15:00:00Z');
     await queueDueReflections(app.env, nextMonth);
-    model({ question: { text: 'どの時点で考えが変わりましたか？', stocks: [1], pufus: [] } });
+    model(proposal('どの時点で考えが変わりましたか？', [1]));
     await runQueued();
     expect((await list())[0].end_at).toBe(new Date(nextMonth).toISOString());
   });
@@ -415,7 +486,7 @@ describe('プロジェクトの自動振り返り', () => {
         })
       ).status,
     ).toBe(200);
-    const ai = model({ question: { text: 'どんな変化がありましたか？', stocks: [1], pufus: [] } });
+    const ai = model(proposal('どんな変化がありましたか？', [1]));
     await runQueued();
     expect(ai).not.toHaveBeenCalled();
     expect(await app.env.DB.prepare('SELECT id FROM reflections').first()).toBeNull();
@@ -433,7 +504,7 @@ describe('プロジェクトの自動振り返り', () => {
       for (const offset of [1, 2, 3])
         await saveStock(`${project}-${offset}`, week - offset * day, project);
     await queueDueReflections(app.env, week);
-    model({ question: { text: '設定した周期で何に気づきましたか？', stocks: [1], pufus: [] } });
+    model(proposal('設定した周期で何に気づきましたか？', [1]));
     await runQueued();
     await runQueued();
     const reflections = await list();
@@ -489,7 +560,7 @@ describe('プロジェクトの自動振り返り', () => {
       ).status,
     ).toBe(200);
     await queueDueReflections(app.env, week);
-    const ai = model({ question: { text: 'どこに注目しましたか？', stocks: [3], pufus: [] } });
+    const ai = model(proposal('どこに注目しましたか？', [3]));
     await runQueued();
     const context = JSON.parse(ai.mock.calls[0][1].messages[1].content);
     expect(context.stocks).toMatchObject([
@@ -499,6 +570,8 @@ describe('プロジェクトの自動振り返り', () => {
     ]);
     const [original] = await list();
     const { id } = original;
+    const originalCard = (await detail(id)).question;
+    expect(originalCard.discovery_context).toEqual(discovery);
     expect(original.stocks).toMatchObject([{ id: '記録1' }]);
     app.env.AI_QUESTION_DAILY_LIMIT = '1';
     const limited = await update(id, { action: 'alternative', generation: 1 });
@@ -508,18 +581,29 @@ describe('プロジェクトの自動振り返り', () => {
     expect(await list()).toEqual([original]);
     app.env.AI_QUESTION_DAILY_LIMIT = undefined;
     expect((await update(id, { action: 'alternative', generation: 1 })).status).toBe(202);
+    expect((await detail(id)).question).toEqual(originalCard);
     const alternative = '同じ場面でもう一度試すなら何を変えますか？';
-    model({ question: { text: alternative, stocks: [1], pufus: [] } });
+    model(proposal(alternative, [1], { context: otherDiscovery }));
     await runQueued();
-    expect((await list())[0]).toMatchObject({ text: alternative, generation: 2 });
+    const newCard = (await detail(id)).question;
+    expect(newCard).toMatchObject({
+      text: alternative,
+      reflection_generation: 2,
+      stocks: [{ id: '記録3' }],
+      discovery_context: otherDiscovery,
+    });
+    expect(newCard.discovery_context).not.toHaveProperty('compared_memory');
     expect((await update(id, { action: 'alternative', generation: 2 })).status).toBe(202);
-    model({ question: { text: 'どこに注目しましたか?', stocks: [1], pufus: [] } });
+    model(
+      proposal('どこに注目しましたか?', [2], { context: { ...discovery, insight: '別の観点' } }),
+    );
     await runQueued();
     expect((await list())[0]).toMatchObject({
       status: 'empty',
       text: alternative,
       generation: 3,
     });
+    expect((await detail(id)).question).toEqual({ ...newCard, reflection_generation: 3 });
     expect((await update(id, { action: 'answer', generation: 1, answer: '古い回答' })).status).toBe(
       409,
     );
@@ -562,13 +646,77 @@ describe('プロジェクトの自動振り返り', () => {
     expect(await published.json()).toMatchObject({ items: [] });
   });
 
-  it.each(['stock', 'project'])(
+  it.each([
+    ['候補なし', { question: null }],
+    [
+      '存在しないメモリ参照',
+      proposal('新しい問い？', [2], { context: otherDiscovery, memoryRef: 1 }),
+    ],
+    [
+      '既出の観点',
+      proposal('新しい問い？', [2], {
+        context: { ...otherDiscovery, insight: discovery.insight.replace('。', '') },
+      }),
+    ],
+  ])('%sの場合は、再生成前の本文・根拠・文脈を保持する', async (_case, output) => {
+    const week = reflectionPeriodEnd(Date.now(), 'weekly');
+    for (const index of [1, 2, 3]) await saveStock(`記録${index}`, week - index * day);
+    await queueDueReflections(app.env, week);
+    model(proposal('手順と判断理由のどちらを残すと引き継ぎやすいですか？', [1, 3]));
+    await runQueued();
+    const [{ id }] = await list();
+    const previous = await detail(id);
+    expect((await update(id, { action: 'alternative', generation: 1 })).status).toBe(202);
+    model(output);
+    await runQueued();
+    expect((await list())[0].status).toBe('empty');
+    expect(await detail(id)).toEqual({
+      ...previous,
+      question: { ...previous.question, reflection_generation: 2 },
+    });
+  });
+
+  it('別案の本文が異なっても、置き換え前の観点と同じ候補は採用しない', async () => {
+    const week = reflectionPeriodEnd(Date.now(), 'weekly');
+    for (const index of [1, 2, 3]) await saveStock(`記録${index}`, week - index * day);
+    await queueDueReflections(app.env, week);
+    model(proposal('例外対応を引き継ぐには何を残す必要がありますか？', [1, 2]));
+    await runQueued();
+    const [{ id }] = await list();
+    expect((await update(id, { action: 'alternative', generation: 1 })).status).toBe(202);
+    model(
+      proposal('例外を共有するタイミングはいつがよいですか？', [2, 3], { context: otherDiscovery }),
+    );
+    await runQueued();
+    const alternative = await detail(id);
+    expect(alternative.question.discovery_context).toEqual(otherDiscovery);
+    expect((await update(id, { action: 'alternative', generation: 2 })).status).toBe(202);
+    const ai = model(proposal('例外時に判断した手がかりを共有できていますか？', [1, 3]));
+    await runQueued();
+    expect(JSON.parse(ai.mock.calls[0][1].messages[1].content).previousInsights).toEqual([
+      otherDiscovery.insight,
+      discovery.insight,
+    ]);
+    expect((await list())[0].status).toBe('empty');
+    expect(await detail(id)).toEqual({
+      ...alternative,
+      question: { ...alternative.question, reflection_generation: 3 },
+    });
+  });
+
+  it.each(['stock', 'pufu', 'project'])(
     '生成中に%sが元の保存先からなくなると結果を確定しない',
     async (target) => {
       const week = reflectionPeriodEnd(Date.now(), 'weekly');
       await saveStock('source', week - 3 * day);
       await saveStock('second-source', week - 2 * day);
       await saveStock('third-source', week - day);
+      if (target === 'pufu') {
+        await app.env.DB.prepare(
+          `INSERT INTO pufu_scores(id,user_id,project_id,task,input_json,editor_version,status)
+           VALUES ('source-pufu','alice','alice-project','観察する','{}','test','ready')`,
+        ).run();
+      }
       await queueDueReflections(app.env, week);
       app.env.AI = {
         run: async () => {
@@ -578,21 +726,26 @@ describe('プロジェクトの自動振り返り', () => {
                   method: 'PATCH',
                   body: { project_id: 'alice-second', note: 'メモ' },
                 })
-              : await app.request('/api/v1/projects/alice-project', { method: 'DELETE' });
+              : target === 'pufu'
+                ? await app.request('/api/v1/pufus/source-pufu', { method: 'DELETE' })
+                : await app.request('/api/v1/projects/alice-project', { method: 'DELETE' });
           expect(changed.status).toBe(200);
           return {
-            response: { question: { text: '前の記録からの問い？', stocks: [1], pufus: [] } },
+            response: proposal('前の記録からの問い？', [1], {
+              pufus: target === 'pufu' ? [1] : [],
+            }),
           };
         },
       };
       await runQueued();
-      if (target === 'stock') {
-        expect(await list()).toEqual([]);
+      expect(await list()).toEqual([]);
+      if (target !== 'project') {
         expect(
-          await app.env.DB.prepare('SELECT text,status,stock_ids FROM reflections').first(),
-        ).toEqual({ text: null, status: 'empty', stock_ids: '[]' });
+          await app.env.DB.prepare(
+            'SELECT text,status,stock_ids,discovery_context_json FROM reflections',
+          ).first(),
+        ).toEqual({ text: null, status: 'empty', stock_ids: '[]', discovery_context_json: null });
       } else {
-        expect(await list()).toEqual([]);
         const cached = await app.env.DB.prepare(
           "SELECT result_json FROM ai_calls WHERE job_id IN (SELECT id FROM processing_jobs WHERE purpose='reflection')",
         ).first();
