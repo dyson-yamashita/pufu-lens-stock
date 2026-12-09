@@ -676,6 +676,34 @@ describe('プロジェクトの自動振り返り', () => {
     });
   });
 
+  it('別案の本文が異なっても、置き換え前の観点と同じ候補は採用しない', async () => {
+    const week = reflectionPeriodEnd(Date.now(), 'weekly');
+    for (const index of [1, 2, 3]) await saveStock(`記録${index}`, week - index * day);
+    await queueDueReflections(app.env, week);
+    model(proposal('例外対応を引き継ぐには何を残す必要がありますか？', [1, 2]));
+    await runQueued();
+    const [{ id }] = await list();
+    expect((await update(id, { action: 'alternative', generation: 1 })).status).toBe(202);
+    model(
+      proposal('例外を共有するタイミングはいつがよいですか？', [2, 3], { context: otherDiscovery }),
+    );
+    await runQueued();
+    const alternative = await detail(id);
+    expect(alternative.question.discovery_context).toEqual(otherDiscovery);
+    expect((await update(id, { action: 'alternative', generation: 2 })).status).toBe(202);
+    const ai = model(proposal('例外時に判断した手がかりを共有できていますか？', [1, 3]));
+    await runQueued();
+    expect(JSON.parse(ai.mock.calls[0][1].messages[1].content).previousInsights).toEqual([
+      otherDiscovery.insight,
+      discovery.insight,
+    ]);
+    expect((await list())[0].status).toBe('empty');
+    expect(await detail(id)).toEqual({
+      ...alternative,
+      question: { ...alternative.question, reflection_generation: 3 },
+    });
+  });
+
   it.each(['stock', 'pufu', 'project'])(
     '生成中に%sが元の保存先からなくなると結果を確定しない',
     async (target) => {

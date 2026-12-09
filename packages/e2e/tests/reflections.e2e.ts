@@ -146,4 +146,11 @@ test('REFLECTION-001 振り返りの問いが届き、見えてきたことと�
   expect(question.note).toBe(note);
   await screen.getByRole('tab', '本文', { exact: true }).click();
   await expect(screen.getByText(question.discovery_context.insight, { exact: true })).toBeVisible();
+
+  // 別タブで一覧から外した場合と同じAPIを呼び、開いている詳細の再取得を拒否する。
+  await fixture.request(`/questions/${saved.id}`, 'DELETE');
+  await expect(screen.getByRole('alert')).toHaveText('問い・気づきが見つかりません。', {
+    timeout: 10000,
+  });
+  await expect(browser.locator('.question-detail-card')).toHaveCount(0);
 });

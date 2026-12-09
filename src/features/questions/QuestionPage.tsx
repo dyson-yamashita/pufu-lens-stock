@@ -4,7 +4,7 @@ import type { Project, Question, QuestionDetail } from '../../../shared/domain';
 import { pufuDisplayTitle, type PufuSummary } from '../../../shared/pufu';
 import DeleteAction from '../../components/DeleteAction';
 import { applicationError, intlLocale, t, useLanguage } from '../../i18n/i18n';
-import { api, send } from '../../lib/api';
+import { api, ApiError, send } from '../../lib/api';
 import Comments from '../comments/Comments';
 import PufuForm from '../pufu/PufuForm';
 import { ShareLink } from '../public-projects/ShareLink';
@@ -64,17 +64,24 @@ export default function QuestionPage({
       if (inFlight) return;
       inFlight = true;
       const version = detailsVersion.current;
+      const canUseResponse = () =>
+        !controller.signal.aborted && version === detailsVersion.current && version % 2 === 0;
       try {
         const result = await api<{
           question: QuestionDetail;
           pufus: PufuSummary[];
         }>(`/api/v1/questions/${encodeURIComponent(id)}`, { signal: controller.signal });
-        if (!controller.signal.aborted && version === detailsVersion.current && version % 2 === 0) {
+        if (canUseResponse()) {
           setQuestion(result.question);
           setPufus(result.pufus);
         }
       } catch (e) {
-        if (!controller.signal.aborted) setError(applicationError((e as Error).message));
+        if (!canUseResponse()) return;
+        if (e instanceof ApiError && [401, 403, 404].includes(e.status)) {
+          setQuestion(undefined);
+          setPufus([]);
+        }
+        setError(applicationError((e as Error).message));
       } finally {
         inFlight = false;
       }

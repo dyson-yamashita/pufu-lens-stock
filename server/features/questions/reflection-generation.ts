@@ -41,7 +41,7 @@ function readJson(text: string | null): unknown {
 
 async function generateReflection(env: Env, job: Job) {
   const reflection = await env.DB.prepare(
-    `SELECT r.project_id,r.start_at,r.end_at,r.created_at,r.text,r.previous_questions,
+    `SELECT r.project_id,r.start_at,r.end_at,r.created_at,r.text,r.previous_questions,r.previous_insights,
       p.name,p.description,p.auto_generate_questions,p.reflection_period,p.memory_revision,m.data_json
     FROM reflections r JOIN projects p ON p.id=r.project_id
     LEFT JOIN memories m ON m.project_id=p.id AND m.user_id=p.user_id
@@ -55,6 +55,7 @@ async function generateReflection(env: Env, job: Job) {
       created_at: string;
       text: string | null;
       previous_questions: string;
+      previous_insights: string;
       name: string;
       description: string;
       auto_generate_questions: number;
@@ -131,9 +132,10 @@ async function generateReflection(env: Env, job: Job) {
     ...priorRows.results.map(({ text }) => text),
     ...(JSON.parse(reflection.previous_questions) as string[]),
   ];
-  const priorInsights = priorRows.results.flatMap(({ insight }) =>
-    typeof insight === 'string' ? [insight] : [],
-  );
+  const priorInsights = [
+    ...priorRows.results.flatMap(({ insight }) => (typeof insight === 'string' ? [insight] : [])),
+    ...(JSON.parse(reflection.previous_insights) as string[]),
+  ];
   const memory = memorySchema.safeParse(readJson(reflection.data_json));
   const knowledge = (memory.data?.knowledge ?? [])
     .slice(0, 8)
@@ -228,7 +230,7 @@ async function generateReflection(env: Env, job: Job) {
 期間内のストックを読み合わせ、新しい関係、同じように扱っていた事例を分ける観点、既存の説明に当てはまらない例や条件、判断に足りない情報のいずれかを探してください。
 複数の記録にまたがる根拠を優先します。具体的な観察が一件にだけある場合はその一件を根拠にできます。
 メモリとプ譜はストックに具体的な接点がある場合だけ使います。計画・関心・記事の主張を本人の実績や信念として扱わず、未記載を不存在の証拠にせず、反例を無視して一般化しません。メモや個人情報をそのまま引用しません。
-既知の内容や前の問い・発見の言い換え、資料に答えがある問い、根拠が足りない場合は {"question":null} を返します。
+既知の内容や前の問い・発見の言い換え、資料に答えがある問い、どの期間にも当てはまる問い、根拠が足りない場合は {"question":null} を返します。
 候補があれば question に短い問い text と、根拠にした stocks の ref 番号1〜5件、pufus の ref 番号0〜3件を入れます。資料にない番号は使いません。
 discovery_context に、見えてきた関係・区別など（insight、一文）、どの記録をどう照合したか（reason、番号だけでなく記録を識別できる説明）、仮説や未確認の条件・別の説明（uncertainty）、次の具体的な観察・ヒアリング・比較・試行（next_check）を入れます。insight には未検証の原因や仮説の正しさを断定せず、読み合わせで得られた観点を書きます。
 比較した過去の理解が memory.knowledge にあるときだけ、その ref 番号を memory_ref に入れます。それ以外は null にし、過去の理解を推測で補いません。出力は指定のJSONのみ。`,
@@ -320,7 +322,14 @@ export async function runReflection(env: Env, job: Job, step: WorkflowStep) {
               SELECT json_group_array(prior) FROM (
                 SELECT text AS prior UNION ALL SELECT value FROM json_each(previous_questions) LIMIT 5
               )
-            ) ELSE previous_questions END
+            ) ELSE previous_questions END,
+            previous_insights=CASE WHEN EXISTS(SELECT 1 FROM result)
+              AND json_type(discovery_context_json,'$.insight')='text' THEN (
+              SELECT json_group_array(prior) FROM (
+                SELECT json_extract(discovery_context_json,'$.insight') AS prior
+                UNION ALL SELECT value FROM json_each(previous_insights) LIMIT 5
+              )
+            ) ELSE previous_insights END
           WHERE id=?4 AND generation=?5 AND status='queued'
             AND EXISTS(SELECT 1 FROM projects WHERE id=reflections.project_id AND user_id=?6)
             AND EXISTS(SELECT 1 FROM processing_jobs WHERE id=?7 AND status='running')`,
