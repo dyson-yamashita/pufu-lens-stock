@@ -1195,6 +1195,14 @@ export const en: Record<string, string> = {
   'ui.question_page.explore_this_question_or_insight': 'Explore this question or insight',
   'ui.question_page.delete_question_or_insight': 'Delete question or insight',
   'ui.question_page.delete_this_question_or_insight': 'Delete this question or insight?',
+  'ui.reflection.insight': 'What emerged',
+  'ui.reflection.ai_suggestion': 'AI-suggested perspective',
+  'ui.reflection.next_check': 'What to check next',
+  'ui.reflection.evidence_and_uncertainty': 'Evidence and open points',
+  'ui.reflection.reason': 'Reasoning',
+  'ui.reflection.uncertainty': 'What remains uncertain',
+  'ui.reflection.compared_memory': 'Memory entry used for comparison',
+  'ui.reflection.referenced_stocks': 'Referenced stocks',
   'ui.question_page.remove_from_list': 'Remove from list',
   'ui.question_page.remove_question_from_list': 'Remove this question from the list?',
   'ui.question_page.question_or_insight_awaiting_generation':
@@ -1321,7 +1329,7 @@ export const en: Record<string, string> = {
   'ui.user_manual.use_questions_insights_or_all_questions_insights_to_view':
     'AI-generated reflection questions appear automatically as cards in Questions & insights. AI uses stocks from the period and can draw on memory and Pufu from the same project.',
   'manual.reflection_answer':
-    'Open the question to find the stocks and Pufu that prompted it. Use the Note tab to save what you noticed. Reflection questions and their notes are visible only in your account.',
+    'New reflection cards show a perspective suggested by AI and what to check next. Open Evidence and open points to read the reasoning, find the referenced stocks, and see any memory entry used for comparison. Use the Pufu tab to find related Pufu and the Note tab to save your own observations. Reflection questions and their details are visible only in your account.',
   'ui.user_manual.use_add_question_or_insight_to_save_your_own':
     'Open Add question or insight. Choose a project, enter your text, and press the button of the same name to save.',
   'manual.question_link_stocks':

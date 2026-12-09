@@ -15,6 +15,7 @@ structure Entry where
   text : Option Nat
   stocks : List Nat
   pufus : List Nat
+  discovery : Option Nat
   answer : Option Nat
   dismissed : Bool
   deriving DecidableEq, Repr
@@ -208,6 +209,7 @@ structure Candidate where
   text : Nat
   stocks : List Nat
   pufus : List Nat
+  discovery : Option Nat
   deriving DecidableEq, Repr
 
 def adopt (entry : Entry) (candidate : Candidate) (stockRefsCurrent pufuRefsCurrent : Bool) : Entry :=
@@ -216,7 +218,8 @@ def adopt (entry : Entry) (candidate : Candidate) (stockRefsCurrent pufuRefsCurr
       status := .ready
       text := some candidate.text
       stocks := candidate.stocks
-      pufus := candidate.pufus }
+      pufus := candidate.pufus
+      discovery := candidate.discovery }
   else { entry with status := .empty }
 
 def commit (owner : Option Nat) (jobUser generation : Nat)
@@ -250,9 +253,30 @@ theorem moved_stock_preserves_previous_question (entry : Entry) (candidate : Can
     adopt entry candidate false pufuRefsCurrent = { entry with status := .empty } := by
   simp [adopt]
 
+theorem moved_pufu_preserves_previous_question (entry : Entry) (candidate : Candidate)
+    (stockRefsCurrent : Bool) :
+    adopt entry candidate stockRefsCurrent false = { entry with status := .empty } := by
+  simp [adopt]
+
+theorem adopted_result_replaces_question_and_discovery (entry : Entry) (candidate : Candidate) :
+    adopt entry candidate true true =
+      { entry with
+        status := .ready
+        text := some candidate.text
+        stocks := candidate.stocks
+        pufus := candidate.pufus
+        discovery := candidate.discovery } := by
+  simp [adopt]
+
+theorem no_candidate_preserves_previous_question (user : Nat) (entry : Entry)
+    (stockRefsCurrent pufuRefsCurrent : Bool) (queued : entry.status = .queued) :
+    commit (some user) user entry.generation true none stockRefsCurrent pufuRefsCurrent (some entry) =
+      some { entry with status := .empty } := by
+  simp [commit, queued]
+
 def web : Auth.Request := ⟨.session, true, true, true, true, .patch, .other⟩
-def initial : Entry := ⟨1, .queued, none, [], [], none, false⟩
-def generated : Entry := ⟨1, .ready, some 10, [20], [30], none, false⟩
+def initial : Entry := ⟨1, .queued, none, [], [], none, none, false⟩
+def generated : Entry := ⟨1, .ready, some 10, [20], [30], some 40, none, false⟩
 
 theorem card_success_and_denial_reachable :
     let before : CardState := ⟨generated, false⟩
@@ -268,7 +292,7 @@ theorem success_reachable :
     configurePeriod web (some 1) 1 .weekly .monthly = .monthly ∧
     (schedule ⟨true, true, 7, true, false, 3, true⟩ 14).latestEnd = 14 ∧
     mayStartAutomatic true 14 14 = true ∧
-    commit (some 1) 1 1 true (some ⟨10, [20], [30]⟩) true true (some initial) = some generated ∧
+    commit (some 1) 1 1 true (some ⟨10, [20], [30], some 40⟩) true true (some initial) = some generated ∧
     regenerate web (some 1) 1 1 false false true ⟨generated, 0, 0⟩ =
       ⟨{ generated with status := .queued, generation := 2 }, 1, 1⟩ ∧
     read web (some 1) 1 (answer web (some 1) 1 1 12 generated) =
@@ -280,7 +304,7 @@ theorem rejection_reachable :
     (schedule ⟨true, true, 14, false, false, 3, true⟩ 7).latestEnd = 14 ∧
     mayStartAutomatic true 14 7 = false ∧
     regenerate web (some 1) 1 1 false false true ⟨initial, 0, 0⟩ = ⟨initial, 0, 0⟩ ∧
-    commit none 1 1 true (some ⟨10, [20], [30]⟩) true true none = none := by
+    commit none 1 1 true (some ⟨10, [20], [30], some 40⟩) true true none = none := by
   decide
 
 end Verification.Reflections

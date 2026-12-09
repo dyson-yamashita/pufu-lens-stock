@@ -29,6 +29,15 @@ export const reflectionUpdateSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
+export const reflectionDiscoverySchema = z.strictObject({
+  insight: z.string().trim().min(1).max(200),
+  reason: z.string().trim().min(1).max(400),
+  uncertainty: z.string().trim().min(1).max(300),
+  next_check: z.string().trim().min(1).max(300),
+  compared_memory: z.string().min(1).max(500).optional(),
+});
+export type ReflectionDiscovery = z.infer<typeof reflectionDiscoverySchema>;
+
 export type Reflection = {
   id: string;
   project_id: string;

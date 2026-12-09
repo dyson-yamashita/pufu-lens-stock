@@ -52,6 +52,7 @@ export default function QuestionPage({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const isReflection = question?.is_reflection === 1;
+  const discovery = isReflection ? question?.discovery_context : undefined;
   const resolving = resolve && !isReflection;
   const tabs = detailTabs(isReflection).filter(([key]) => !isReflection || key !== 'comments');
   const detailsVersion = useRef(0);
@@ -90,6 +91,26 @@ export default function QuestionPage({
   useEffect(() => {
     if (question) onLoaded?.();
   }, [question, onLoaded]);
+  const sources = (
+    question?.stocks ??
+    (question?.stock_id ? [{ id: question.stock_id, title: question.article_title }] : [])
+  ).map((stock) => (
+    <div className="question-detail-source" key={stock.id}>
+      <button
+        onClick={async () => {
+          try {
+            await onStock(stock.id);
+          } catch (e) {
+            setError(applicationError((e as Error).message));
+          }
+        }}
+      >
+        <BookOpen size={17} aria-hidden="true" />
+        <span>{stock.title}</span>
+        <ArrowRight size={16} aria-hidden="true" />
+      </button>
+    </div>
+  ));
   return (
     <section
       className="question-detail-page"
@@ -201,28 +222,38 @@ export default function QuestionPage({
                     ? t('ui.question_page.could_not_generate_questions_or_insights')
                     : t('ui.question_page.generating_questions_insights'))}
               </h2>
-              {(
-                question.stocks ??
-                (question.stock_id
-                  ? [{ id: question.stock_id, title: question.article_title }]
-                  : [])
-              ).map((stock) => (
-                <div className="question-detail-source" key={stock.id}>
-                  <button
-                    onClick={async () => {
-                      try {
-                        await onStock(stock.id);
-                      } catch (e) {
-                        setError(applicationError((e as Error).message));
-                      }
-                    }}
-                  >
-                    <BookOpen size={17} aria-hidden="true" />
-                    <span>{stock.title}</span>
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </button>
+              {discovery ? (
+                <div className="reflection-discovery">
+                  <div className="reflection-discovery-heading">
+                    <h3>{t('ui.reflection.insight')}</h3>
+                    <small>{t('ui.reflection.ai_suggestion')}</small>
+                  </div>
+                  <p>{discovery.insight}</p>
+                  <h3>{t('ui.reflection.next_check')}</h3>
+                  <p>{discovery.next_check}</p>
+                  <details>
+                    <summary>{t('ui.reflection.evidence_and_uncertainty')}</summary>
+                    <h3>{t('ui.reflection.reason')}</h3>
+                    <p>{discovery.reason}</p>
+                    <h3>{t('ui.reflection.uncertainty')}</h3>
+                    <p>{discovery.uncertainty}</p>
+                    {discovery.compared_memory && (
+                      <>
+                        <h3>{t('ui.reflection.compared_memory')}</h3>
+                        <p>{discovery.compared_memory}</p>
+                      </>
+                    )}
+                    {sources.length > 0 && (
+                      <>
+                        <h3>{t('ui.reflection.referenced_stocks')}</h3>
+                        {sources}
+                      </>
+                    )}
+                  </details>
                 </div>
-              ))}
+              ) : (
+                sources
+              )}
               <div className="question-card-footer">
                 <time dateTime={question.created_at}>
                   {new Intl.DateTimeFormat(intlLocale(), {

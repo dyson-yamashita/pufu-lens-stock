@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { questionSettingsSchema, type QuestionDetail } from '../../../shared/domain';
 import { type PufuSummary } from '../../../shared/pufu';
+import { reflectionDiscoverySchema } from '../../../shared/reflections';
 import type { AppEnv, Env } from '../../env';
 import { generateQuestionPufuImage } from '../../features/pufu/images/pufu-images';
 import { readQuestionPufu } from '../../features/pufu/pufu-read';
@@ -29,34 +30,50 @@ const reflectionNoteSchema = z.strictObject({
 });
 
 async function readReflectionCard(env: Env, reflectionId: string, userId: string) {
-  const question = await env.DB.prepare(
-    `SELECT ${questionCardColumns},q.note,q.reflection_generation FROM ${reflectionQuestionJoins}
+  const row = await env.DB.prepare(
+    `SELECT ${questionCardColumns},q.note,q.reflection_generation,q.discovery_context_json,
+      q.reference_pufu_ids
+    FROM ${reflectionQuestionJoins}
     WHERE q.reflection_id=? AND p.user_id=?`,
   )
     .bind(reflectionId, userId)
-    .first<QuestionDetail>();
-  if (!question) throw new HTTPException(404, { message: '問い・気づきが見つかりません。' });
-  return withRelations(question);
+    .first<
+      QuestionDetail & { discovery_context_json: string | null; reference_pufu_ids: string }
+    >();
+  if (!row) throw new HTTPException(404, { message: '問い・気づきが見つかりません。' });
+  const { discovery_context_json, reference_pufu_ids, ...card } = row;
+  const discovery = reflectionDiscoverySchema.safeParse(
+    discovery_context_json === null ? null : JSON.parse(discovery_context_json),
+  );
+  return {
+    question: withRelations({ ...card, discovery_context: discovery.data }),
+    pufuIds: reference_pufu_ids,
+  };
 }
 
 export function registerQuestionDetailsRoutes(app: Hono<AppEnv>) {
   app.get('/api/v1/questions/:id', async (c) => {
     const principal = c.get('principal');
     const reflectionId = reflectionIdForQuestion(principal, c.req.param('id'));
-    const question =
+    const reflection =
       reflectionId === null
-        ? await ownedQuestion(c)
+        ? null
         : await readReflectionCard(c.env, reflectionId, principal.user.id);
-    const relatedPufus =
-      reflectionId === null
-        ? 'EXISTS (SELECT 1 FROM pufu_questions pq WHERE pq.pufu_id=pufu_scores.id AND pq.question_id=?)'
-        : `status='ready' AND id IN (SELECT ref.value FROM reflections r, json_each(r.pufu_ids) ref
-        WHERE r.id=? AND r.dismissed_at IS NULL)`;
+    const question = reflection?.question ?? (await ownedQuestion(c));
+    // プ譜の参照も、問い本文を読んだ時点の保存結果に揃える。
+    const relatedPufus = reflection
+      ? `status='ready' AND id IN (SELECT value FROM json_each(?))
+        AND EXISTS (SELECT 1 FROM reflections r WHERE r.id=? AND r.dismissed_at IS NULL)`
+      : 'EXISTS (SELECT 1 FROM pufu_questions pq WHERE pq.pufu_id=pufu_scores.id AND pq.question_id=?)';
     const pufus = await c.env.DB.prepare(
       `SELECT ${pufuColumns},${firstPhaseTaskColumn('pufu_scores')} FROM pufu_scores
       WHERE ${relatedPufus} AND user_id=? AND project_id=? ORDER BY created_at DESC,id DESC`,
     )
-      .bind(reflectionId ?? question.id, principal.user.id, question.project_id)
+      .bind(
+        ...(reflection ? [reflection.pufuIds, reflectionId] : [question.id]),
+        principal.user.id,
+        question.project_id,
+      )
       .all<PufuSummary>();
     if (
       principal.kind !== 'mcp' &&
@@ -82,7 +99,7 @@ export function registerQuestionDetailsRoutes(app: Hono<AppEnv>) {
       )
         .bind(data.note || null, reflectionId, user.id, data.generation)
         .run();
-      const question = await readReflectionCard(c.env, reflectionId, user.id);
+      const { question } = await readReflectionCard(c.env, reflectionId, user.id);
       if (!result.meta.changes)
         throw new HTTPException(409, {
           message:
