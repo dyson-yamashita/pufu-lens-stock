@@ -222,11 +222,27 @@ test('PUBLIC-002 公開中の項目と表示中のプ譜局面を共有する', 
     { name: 'リンクをコピー', besideLabel: true, text: '' },
     { name: '共有文をコピー', besideLabel: true, text: '' },
   ]);
-  await copyLink.click();
+  await copyLink.press('Enter');
   await expect(browser.locator('html')).toHaveAttribute('data-copied', firstPhaseUrl);
   await expect(
     browser.locator('.share-panel button[aria-label="リンクをコピー"] + [role="status"]'),
   ).toHaveText('コピーしました');
+  expect(
+    await browser.evaluate(() => {
+      const button = document.querySelector('.share-panel button[aria-label="リンクをコピー"]');
+      const copy = button?.getBoundingClientRect();
+      const status = button?.nextElementSibling?.getBoundingClientRect();
+      return Boolean(
+        button === document.activeElement &&
+        copy &&
+        status &&
+        status.left >= copy.right - 1 &&
+        status.left - copy.right <= 24 &&
+        status.top < copy.bottom &&
+        status.bottom > copy.top,
+      );
+    }),
+  ).toBe(true);
   await nativeShare.click();
   await expect(browser.locator('html')).toHaveAttribute(
     'data-shared',

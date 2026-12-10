@@ -22,7 +22,10 @@ export default {
     const layer = source.split('/')[0];
 
     function check(specifier) {
-      const name = specifier?.value;
+      const name =
+        specifier?.type === 'TemplateLiteral' && specifier.expressions.length === 0
+          ? specifier.quasis[0].value.cooked
+          : specifier?.value;
       if (typeof name !== 'string' || !/^\.{1,2}\//.test(name)) return;
       const target = repoPath(resolve(dirname(file), name.split(/[?#]/, 1)[0]));
       const targetLayer = target.split('/')[0];

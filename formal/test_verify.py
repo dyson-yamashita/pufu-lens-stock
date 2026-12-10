@@ -20,16 +20,21 @@ class RegistryTests(unittest.TestCase):
         (project / 'lean-toolchain').write_text('leanprover/lean4:v4.36.0\n')
         (project / 'lakefile.toml').write_text('name = "example"\n')
         (project / 'Model.lean').write_text('theorem identity (p : Prop) (h : p) : p := h\n')
+        (project / 'specs').mkdir()
+        (project / 'specs' / 'example.md').write_text('# Example model assumptions\n')
         tests = self.root.parent / 'tests'
         tests.mkdir()
         (tests / 'example.test.ts').write_text('// Dummy test path for registry validation\n')
         self.config = {
-            'version': 1,
+            'version': 2,
             'toolchain': 'leanprover/lean4:v4.36.0',
             'targets': [{
-                'ids': ['B00'], 'directory': 'example', 'modules': ['Model'],
+                'directory': 'example',
                 'build': ['lake', 'build'], 'mutations': ['python3', 'check.py'],
-                'tests': ['tests/example.test.ts'],
+                'models': {'B00': {
+                    'module': 'Model', 'notes': 'specs/example.md',
+                    'tests': ['tests/example.test.ts'],
+                }},
             }],
         }
         self.save()
@@ -38,7 +43,24 @@ class RegistryTests(unittest.TestCase):
         (self.root / 'targets.json').write_text(json.dumps(self.config))
 
     def test_registered_project(self):
-        self.assertEqual(load_targets(self.root)[0]['ids'], ['B00'])
+        self.assertEqual(list(load_targets(self.root)[0]['models']), ['B00'])
+
+    def test_missing_model_notes_are_rejected(self):
+        (self.root / 'example' / 'specs' / 'example.md').unlink()
+        with self.assertRaisesRegex(VerificationError, 'Missing model notes'):
+            load_targets(self.root)
+
+    def test_model_requires_its_own_test_mapping(self):
+        self.config['targets'][0]['models']['B00']['tests'] = []
+        self.save()
+        with self.assertRaisesRegex(VerificationError, 'Register implementation tests: B00'):
+            load_targets(self.root)
+
+    def test_repeated_model_key_is_rejected_before_it_can_hide_a_model(self):
+        path = self.root / 'targets.json'
+        path.write_text(path.read_text().replace('"B00":', '"B00": {}, "B00":', 1))
+        with self.assertRaisesRegex(VerificationError, 'Duplicate registry key: B00'):
+            load_targets(self.root)
 
     def test_unregistered_source_is_rejected(self):
         (self.root / 'example' / 'Forgotten.lean').write_text('theorem omitted : True := True.intro\n')
@@ -65,7 +87,7 @@ class RegistryTests(unittest.TestCase):
 
 class AxiomAuditTests(unittest.TestCase):
     def test_indirect_custom_axiom_and_native_decide_are_rejected(self):
-        target = next(target for target in load_targets() if "B00" in target["ids"])
+        target = next(target for target in load_targets() if 'B00' in target['models'])
         # All fixtures are deliberately valid Lean. A build failure is not evidence
         # that our axiom gate caught the prohibited dependency.
         cases = {

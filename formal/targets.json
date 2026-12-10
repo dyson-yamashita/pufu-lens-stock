@@ -1,103 +1,193 @@
 {
-  "version": 1,
+  "version": 2,
   "toolchain": "leanprover/lean4:v4.36.0",
   "targets": [
     {
-      "ids": [
-        "B00",
-        "B01",
-        "B02",
-        "B03",
-        "B04",
-        "B05",
-        "B06",
-        "B07",
-        "B08",
-        "B09",
-        "B10",
-        "B11",
-        "B12",
-        "B13",
-        "B14",
-        "B15",
-        "B16",
-        "B17"
-      ],
       "directory": "verification",
-      "modules": [
-        "Verification",
-        "Verification.McpUpdate",
-        "Verification.Auth",
-        "Verification.Shortcut",
-        "Verification.Connection",
-        "Verification.McpWrites",
-        "Verification.McpVisibility",
-        "Verification.Publication",
-        "Verification.ImageLink",
-        "Verification.Jobs",
-        "Verification.Network",
-        "Verification.Deletion",
-        "Verification.Quota",
-        "Verification.Sns",
-        "Verification.Push",
-        "Verification.Intake",
-        "Verification.TextStock",
-        "Verification.Reflections",
-        "Verification.ResonanceTags"
-      ],
       "build": ["lake", "build"],
       "mutations": ["python3", "check.py"],
-      "tests": [
-        "tests/mcp-update-pufu-verification.test.ts",
-        "tests/boundary-auth-verification.test.ts",
-        "tests/boundary-mcp-verification.test.ts",
-        "tests/boundary-public-verification.test.ts",
-        "tests/boundary-lifecycle-verification.test.ts",
-        "tests/boundary-network-quota-verification.test.ts",
-        "tests/boundary-social-verification.test.ts",
-        "tests/boundary-intake-verification.test.ts",
-        "tests/tokens.test.ts",
-        "tests/security.test.ts",
-        "tests/onboarding.test.ts",
-        "tests/mcp-oauth.test.ts",
-        "tests/mcp-connection-settings.test.ts",
-        "tests/text-stocks.test.ts",
-        "tests/mcp.test.ts",
-        "tests/mcp-pufu-phases.test.ts",
-        "tests/mcp-memory.test.ts",
-        "tests/mcp-relations.test.ts",
-        "tests/public-projects.test.ts",
-        "tests/public-footprints.test.ts",
-        "tests/project-footprints.test.ts",
-        "tests/public-directory-cache.test.ts",
-        "tests/pufu-image-links.test.ts",
-        "tests/workflows.test.ts",
-        "tests/memory-history.test.ts",
-        "tests/privacy-cleanup.test.ts",
-        "tests/account-deletion.test.ts",
-        "tests/usage-limits.test.ts",
-        "tests/ai-neurons.test.ts",
-        "tests/og-images.test.ts",
-        "tests/x-integration.test.ts",
-        "tests/push.test.ts",
-        "tests/push-delivery.test.ts",
-        "tests/stock-images.test.ts",
-        "tests/pdf-worker.test.ts",
-        "tests/ai-output.test.ts",
-        "tests/job-retry-limits.test.ts",
-        "tests/request-id.test.ts",
-        "tests/ingest.test.ts",
-        "tests/ingest-render.test.ts",
-        "tests/comments.test.ts",
-        "tests/pufu-images.test.ts",
-        "tests/api.test.ts",
-        "tests/public-pages.test.ts",
-        "tests/mcp-pufu-viewer.test.ts",
-        "tests/ai-neurons-runtime.test.ts",
-        "tests/reflections.test.ts",
-        "tests/project-question-settings.test.ts",
-        "tests/resonance-tags.test.ts"
-      ]
+      "supportModules": ["Verification"],
+      "models": {
+        "B00": {
+          "module": "Verification.McpUpdate",
+          "notes": "specs/mcp-update.md",
+          "tests": [
+            "tests/mcp-pufu-phases.test.ts",
+            "tests/mcp-relations.test.ts",
+            "tests/mcp-update-pufu-verification.test.ts",
+            "tests/mcp.test.ts"
+          ]
+        },
+        "B01": {
+          "module": "Verification.Auth",
+          "notes": "specs/auth.md",
+          "tests": [
+            "tests/api.test.ts",
+            "tests/boundary-auth-verification.test.ts",
+            "tests/boundary-social-verification.test.ts",
+            "tests/mcp.test.ts",
+            "tests/onboarding.test.ts",
+            "tests/push.test.ts",
+            "tests/x-integration.test.ts"
+          ]
+        },
+        "B02": {
+          "module": "Verification.Shortcut",
+          "notes": "specs/shortcut.md",
+          "tests": [
+            "tests/api.test.ts",
+            "tests/boundary-auth-verification.test.ts",
+            "tests/text-stocks.test.ts",
+            "tests/tokens.test.ts"
+          ]
+        },
+        "B03": {
+          "module": "Verification.Connection",
+          "notes": "specs/connection.md",
+          "tests": [
+            "tests/boundary-auth-verification.test.ts",
+            "tests/mcp-connection-settings.test.ts",
+            "tests/mcp-oauth.test.ts",
+            "tests/mcp-registration.test.ts",
+            "tests/mcp.test.ts"
+          ]
+        },
+        "B04": {
+          "module": "Verification.McpWrites",
+          "notes": "specs/mcp-writes.md",
+          "tests": [
+            "tests/boundary-mcp-verification.test.ts",
+            "tests/mcp-pufu-phases.test.ts",
+            "tests/mcp-relations.test.ts",
+            "tests/mcp.test.ts"
+          ]
+        },
+        "B05": {
+          "module": "Verification.McpVisibility",
+          "notes": "specs/mcp-visibility.md",
+          "tests": [
+            "tests/boundary-mcp-verification.test.ts",
+            "tests/comments.test.ts",
+            "tests/hourly-job-history.test.ts",
+            "tests/mcp-memory.test.ts",
+            "tests/mcp-relations.test.ts",
+            "tests/mcp.test.ts",
+            "tests/text-stocks.test.ts"
+          ]
+        },
+        "B06": {
+          "module": "Verification.Publication",
+          "notes": "specs/publication.md",
+          "tests": [
+            "tests/boundary-public-verification.test.ts",
+            "tests/project-footprints.test.ts",
+            "tests/public-directory-cache.test.ts",
+            "tests/public-footprints.test.ts",
+            "tests/public-pages.test.ts",
+            "tests/public-projects.test.ts"
+          ]
+        },
+        "B07": {
+          "module": "Verification.ImageLink",
+          "notes": "specs/image-link.md",
+          "tests": [
+            "tests/boundary-public-verification.test.ts",
+            "tests/mcp-pufu-viewer.test.ts",
+            "tests/pufu-image-links.test.ts",
+            "tests/pufu-images.test.ts"
+          ]
+        },
+        "B08": {
+          "module": "Verification.Jobs",
+          "notes": "specs/jobs.md",
+          "tests": [
+            "tests/account-deletion.test.ts",
+            "tests/boundary-lifecycle-verification.test.ts",
+            "tests/job-retry-limits.test.ts",
+            "tests/memory-history.test.ts",
+            "tests/project-footprints.test.ts",
+            "tests/text-stocks.test.ts",
+            "tests/usage-limits.test.ts",
+            "tests/workflows.test.ts"
+          ]
+        },
+        "B09": {
+          "module": "Verification.Network",
+          "notes": "specs/network.md",
+          "tests": [
+            "tests/boundary-network-quota-verification.test.ts",
+            "tests/ingest-render.test.ts",
+            "tests/ingest.test.ts",
+            "tests/og-images.test.ts",
+            "tests/request-id.test.ts",
+            "tests/security.test.ts"
+          ]
+        },
+        "B10": {
+          "module": "Verification.Deletion",
+          "notes": "specs/deletion.md",
+          "tests": [
+            "tests/account-deletion.test.ts",
+            "tests/boundary-lifecycle-verification.test.ts",
+            "tests/memory-history.test.ts",
+            "tests/privacy-cleanup.test.ts",
+            "tests/text-stocks.test.ts"
+          ]
+        },
+        "B11": {
+          "module": "Verification.Quota",
+          "notes": "specs/quota.md",
+          "tests": [
+            "tests/ai-neurons-runtime.test.ts",
+            "tests/ai-neurons.test.ts",
+            "tests/boundary-network-quota-verification.test.ts",
+            "tests/reflections.test.ts",
+            "tests/usage-limits.test.ts"
+          ]
+        },
+        "B12": {
+          "module": "Verification.Sns",
+          "notes": "specs/sns.md",
+          "tests": ["tests/boundary-social-verification.test.ts", "tests/x-integration.test.ts"]
+        },
+        "B13": {
+          "module": "Verification.Push",
+          "notes": "specs/push.md",
+          "tests": [
+            "tests/boundary-social-verification.test.ts",
+            "tests/push-delivery.test.ts",
+            "tests/push.test.ts"
+          ]
+        },
+        "B14": {
+          "module": "Verification.Intake",
+          "notes": "specs/intake.md",
+          "tests": [
+            "tests/ai-output.test.ts",
+            "tests/boundary-intake-verification.test.ts",
+            "tests/ingest.test.ts",
+            "tests/pdf-worker.test.ts",
+            "tests/project-footprints.test.ts",
+            "tests/stock-images.test.ts",
+            "tests/workflows.test.ts"
+          ]
+        },
+        "B15": {
+          "module": "Verification.TextStock",
+          "notes": "specs/text-stock.md",
+          "tests": ["tests/text-stocks.test.ts"]
+        },
+        "B16": {
+          "module": "Verification.Reflections",
+          "notes": "specs/reflections.md",
+          "tests": ["tests/project-question-settings.test.ts", "tests/reflections.test.ts"]
+        },
+        "B17": {
+          "module": "Verification.ResonanceTags",
+          "notes": "specs/resonance-tags.md",
+          "tests": ["tests/resonance-tags.test.ts"]
+        }
+      }
     }
   ]
 }

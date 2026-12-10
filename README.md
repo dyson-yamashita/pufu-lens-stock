@@ -18,7 +18,7 @@
 
 ## ローカルで試す
 
-**Node.js 24.11.0以上（推奨24系） / pnpm 11.28.6** が必要です。Corepackを使う場合は、初回に `corepack enable` を実行します。
+[package.json](package.json) の `engines` と `packageManager` にあるNode.jsとpnpmを使います。Corepackを使う場合は、初回に `corepack enable` を実行します。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -36,28 +36,20 @@ pnpm run dev
 
 通常利用はGoogleアカウントでログインし、初回登録を完了して始めます。詳しい操作はアプリ内の「ユーザーマニュアル」を参照してください。
 
-プロジェクトは初期状態で非公開です。共有する場合は、[公開範囲と設定](docs/SPEC.md#プロジェクトの公開)を確認してください。
+共有するときは [ユーザーマニュアル](https://pufu-lens.dev/manual) の公開設定を確認してください。
 
 ## 詳細ドキュメント
 
-コードの入口と機能別フォルダの役割は[コードの読み方](docs/ARCHITECTURE.md)を参照してください。
-
-| 内容                             | 参照先                                                                                                                 |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 機能・データ・API・利用上限      | [詳細仕様](docs/SPEC.md)                                                                                               |
-| iPhone・MCP・Xとの連携           | [iOSショートカット](docs/SPEC.md#iosショートカット) / [MCP](docs/SPEC.md#mcp連携chatgptなど) / [X](docs/SPEC.md#x連携) |
-| Codex CLI・Claude Code向けスキル | [配布スキル一覧](skills/README.md)                                                                                     |
-| 開発環境・認証・AI設定           | [ローカル開発](docs/SPEC.md#ローカル開発)                                                                              |
-| 本番環境の構築・デプロイ         | [本番設定](docs/SPEC.md#cloudflareの本番設定)                                                                          |
-| 開発・検証・E2E                  | [開発と検証](docs/SPEC.md#開発と検証) / [ブラウザーE2E](packages/e2e/README.md)                                        |
-| 境界処理の形式検証               | [適用条件・検証対象・優先順位](docs/FORMAL_VERIFICATION.md) / [共通基盤・実行方法](formal/README.md)                   |
-| 配色・レイアウト・画面設計       | [デザイン仕様](docs/DESIGN.md)                                                                                         |
-| お知らせ・Push通知の運用         | [運用手順](docs/ANNOUNCEMENTS.md)                                                                                      |
-| フィードバック保守               | [保守手順](docs/FEEDBACK.md)                                                                                           |
-| ブランチ・PR・開発スキル         | [作業ルール](AGENTS.md)                                                                                                |
+- [外部連携と本番運用](docs/SPEC.md)
+- [配布スキル](skills/README.md)
+- [ブラウザーE2E](packages/e2e/README.md)
+- [境界処理の形式検証](docs/FORMAL_VERIFICATION.md)
+- [お知らせの運用](docs/ANNOUNCEMENTS.md)
+- [フィードバック保守](docs/FEEDBACK.md)
+- [接続切断の切り分け](docs/diagnostic-logging.md)
 
 ## ライセンス・商標
 
-独自ソースコードのライセンスは [BSD-3-Clause](LICENSE) です。第三者コードは各提供元のライセンスに従います：[Pufu editor（BSD-3-Clause）](public/licenses/pufu-editor.txt)、[Superpowers（MIT）](.agents/SUPERPOWERS-LICENSE)、[Miniflareパッチ（MIT）](patches/LICENSE-MIT)、[MCP Apps SDK](public/licenses/mcp-apps.txt)。
+独自ソースコードのライセンスは [BSD-3-Clause](LICENSE) です。第三者コードは各提供元のライセンスに従います：[Pufu editor（BSD-3-Clause）](public/licenses/pufu-editor.txt)、[Miniflareパッチ（MIT）](patches/LICENSE-MIT)、[MCP Apps SDK](public/licenses/mcp-apps.txt)。
 
 「プ譜」は株式会社ゴトーラボの登録商標です。

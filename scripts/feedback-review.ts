@@ -8,8 +8,15 @@ const { values } = parseArgs({
   options: {
     remote: { type: 'boolean', default: false },
     limit: { type: 'string', default: '20' },
+    help: { type: 'boolean', default: false },
   },
 });
+if (values.help) {
+  console.log(`pnpm feedback:review [--limit <1–100>] [--remote]
+  未確認の相談を古い順に読み取る。既定はローカルDB、20件。
+  --remote  production ビルドの設定で本番D1を選択`);
+  process.exit(0);
+}
 if (!/^(?:[1-9]|[1-9][0-9]|100)$/.test(values.limit!)) throw new Error('limitは1〜100です。');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const columns =

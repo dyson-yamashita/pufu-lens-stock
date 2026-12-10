@@ -73,10 +73,9 @@ class MutationTests(unittest.TestCase):
         cases = check.load_cases()
         target = next(target for target in load_targets() if target['directory'] == 'verification')
         self.assertEqual(
-            {module for module, _, _ in cases},
-            set(target['modules']) - {'Verification'},
+            {(case['name'].split('-', 1)[0], module) for module, _, case in cases},
+            {(identity, model['module']) for identity, model in target['models'].items()},
         )
-        self.assertEqual({case['name'][:3] for _, _, case in cases}, set(target['ids']))
 
 
 if __name__ == '__main__':

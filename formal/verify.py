@@ -20,6 +20,14 @@ def require(condition, message):
         raise VerificationError(message)
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, f'Duplicate registry key: {key}')
+        result[key] = value
+    return result
+
+
 def source_files(root):
     return {
         p.resolve()
@@ -29,20 +37,15 @@ def source_files(root):
 
 
 def load_targets(root=ROOT):
-    data = json.loads((root / 'targets.json').read_text())
-    require(data.get('version') == 1, 'Unsupported registry version')
+    data = json.loads((root / 'targets.json').read_text(), object_pairs_hook=unique_object)
+    require(data.get('version') == 2, 'Unsupported registry version')
     toolchain = data.get('toolchain', '')
     require(re.fullmatch(r'leanprover/lean4:v\d+\.\d+\.\d+', toolchain), 'Pin a stable Lean version')
     targets = data.get('targets')
     require(isinstance(targets, list) and targets, 'Register at least one target')
     ids, directories, registered = set(), set(), set()
+    projects = []
     for target in targets:
-        target_ids = target.get('ids')
-        require(isinstance(target_ids, list) and target_ids, 'Target IDs are required')
-        for identity in target_ids:
-            require(isinstance(identity, str) and re.fullmatch(r'B\d{2,}', identity), 'Invalid target ID')
-            require(identity not in ids, f'Duplicate target ID: {identity}')
-            ids.add(identity)
         relative = Path(target['directory'])
         require(not relative.is_absolute() and '..' not in relative.parts, 'Invalid project path')
         directory = (root / relative).resolve()
@@ -54,20 +57,38 @@ def load_targets(root=ROOT):
         require(target.get('build') == ['lake', 'build'], 'Build must use lake build')
         command = target.get('mutations')
         require(isinstance(command, list) and command and all(isinstance(x, str) and x for x in command), 'Mutation command is required')
-        modules = target.get('modules')
-        require(isinstance(modules, list) and modules and len(modules) == len(set(modules)), 'Register unique modules')
+        models = target.get('models')
+        require(isinstance(models, dict) and models, 'Register at least one boundary model')
+        support = target.get('supportModules', [])
+        require(isinstance(support, list), 'Support modules must be a list')
+        modules = [*support]
+        tests, notes = set(), set()
+        for identity, model in models.items():
+            require(re.fullmatch(r'B\d{2,}', identity), 'Invalid target ID')
+            require(identity not in ids, f'Duplicate target ID: {identity}')
+            ids.add(identity)
+            require(isinstance(model, dict), f'Invalid boundary model: {identity}')
+            modules.append(model.get('module'))
+            spec = model.get('notes')
+            require(isinstance(spec, str) and re.fullmatch(r'specs/[\w-]+\.md', spec), f'Invalid notes path: {identity}')
+            path = (directory / spec).resolve()
+            require(path.is_relative_to(directory / 'specs') and path.is_file(), f'Missing model notes: {spec}')
+            require(path not in notes, f'Duplicate model notes: {spec}')
+            notes.add(path)
+            model_tests = model.get('tests')
+            require(isinstance(model_tests, list) and model_tests, f'Register implementation tests: {identity}')
+            for test in model_tests:
+                require(isinstance(test, str) and re.fullmatch(r'tests/(?:[\w-]+/)*[\w-]+\.test\.ts', test), 'Tests must be in the existing Vitest include range')
+                path = (root.parent / test).resolve()
+                require(path.is_relative_to((root.parent / 'tests').resolve()) and path.is_file(), f'Missing test: {test}')
+                tests.add(test)
         for module in modules:
             require(isinstance(module, str) and re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*', module), 'Invalid module name')
             source = directory.joinpath(*module.split('.')).with_suffix('.lean').resolve()
             require(source.is_relative_to(directory) and source.is_file(), f'Missing module: {module}')
             require(source not in registered, f'Duplicate source ownership: {module}')
             registered.add(source)
-        tests = target.get('tests')
-        require(isinstance(tests, list) and tests, 'Register implementation tests')
-        for test in tests:
-            require(isinstance(test, str) and test.startswith('tests/') and test.endswith('.test.ts'), 'Tests must be in the existing Vitest include range')
-            path = (root.parent / test).resolve()
-            require(path.is_relative_to((root.parent / 'tests').resolve()) and path.is_file(), f'Missing test: {test}')
+        projects.append({**target, 'modules': modules, 'tests': sorted(tests)})
     discovered = {
         p.parent.resolve()
         for name in ('lean-toolchain', 'lakefile.toml', 'lakefile.lean')
@@ -76,7 +97,7 @@ def load_targets(root=ROOT):
     }
     require(discovered == directories, 'Unregistered Lean project or missing configuration')
     require(source_files(root) == registered, 'Unregistered Lean source or duplicate source ownership')
-    return targets
+    return projects
 
 
 def run(command, directory, timeout=180):
@@ -129,7 +150,7 @@ def main():
     parser.add_argument('--tests', action='store_true', help='Also run registered Vitest files locally')
     args = parser.parse_args()
     targets = load_targets()
-    print('Registry OK:', ', '.join(identity for target in targets for identity in target['ids']), flush=True)
+    print('Registry OK:', ', '.join(identity for target in targets for identity in target['models']), flush=True)
     if args.check_only:
         return
     for target in targets:

@@ -16,8 +16,22 @@ const { values } = parseArgs({
     shard: { type: 'string' },
     related: { type: 'boolean' },
     base: { type: 'string', default: 'origin/main' },
+    help: { type: 'boolean', default: false },
   },
 });
+if (values.help) {
+  console.log(`pnpm e2e:ci [--target desktop|phone] [--scenario ID] [--shard N/TOTAL]
+pnpm e2e:related [--base origin/main] [--target desktop|phone]
+pnpm e2e:record --scenario ID --target desktop|phone
+pnpm e2e:bootstrap --scenario ID --target desktop|phone
+
+  e2e:check    台帳と全ターゲットのシナリオを照合。ブラウザー不要。
+  e2e:related  比較元と作業ツリーの差分から選択。共通コードの変更は全件。
+  e2e:ci       実ブラウザーで検証。AI呼出しなし。
+  e2e:record   ローカルで認証済みCodexを使用して操作を記録。
+  e2e:bootstrap  ローカルで初期操作を記録。AI呼出しなし。`);
+  process.exit(0);
+}
 const mode = executionMode(values.mode, process.env.CI);
 const targets = values.target ? [values.target] : ['desktop', 'phone'];
 if (targets.some((target) => !['desktop', 'phone'].includes(target)))
