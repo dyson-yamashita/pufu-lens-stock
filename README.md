@@ -13,6 +13,8 @@
 
 [Pufu Lens 公式サイト（pufu-lens.dev）](https://pufu-lens.dev/)
 
+![プフィとプロジェクトのストック画面を描いたPufu Lensの紹介画像](docs/screenshots/readme-pufu-lens.png)
+
 ## ローカルで試す
 
 **Node.js 24.11.0以上（推奨24系） / pnpm 11.28.6** が必要です。Corepackを使う場合は、初回に `corepack enable` を実行します。
