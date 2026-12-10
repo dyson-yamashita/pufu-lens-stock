@@ -1,4 +1,4 @@
-export const ja: Record<string, string> = {
+export const ja = {
   'footprints.title': 'プロジェクトの足あと',
   'footprints.load_failed': '足あとの詳細を読み込めませんでした。',
   'footprints.reanalyze': 'この期間を再分析',
@@ -1766,4 +1766,4 @@ export const ja: Record<string, string> = {
   'manual.stock_images_mcp':
     'MCP連携ではストック追加の権限を許可し、add_stockで保存してからadd_stock_imageで画像を添付します。',
   'boot.waiting': '棚の準備に時間がかかっています。\nしばらくお待ちください',
-};
+} satisfies Record<string, string>;

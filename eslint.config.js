@@ -1,10 +1,20 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
+import importBoundaries from './scripts/lint/import-boundaries.js';
 
 export default tseslint.config(
   { ignores: ['dist/**', '.wrangler/**', '**/node_modules/**', '**/.e2e/**', '.agents/skills/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    files: [
+      'src/**/*.{js,jsx,ts,tsx}',
+      'server/**/*.{js,jsx,ts,tsx}',
+      'shared/**/*.{js,jsx,ts,tsx}',
+    ],
+    plugins: { pufu: { rules: { 'import-boundaries': importBoundaries } } },
+    rules: { 'pufu/import-boundaries': 'error' },
+  },
   {
     files: ['**/*.ts', '**/*.tsx'],
     rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] },

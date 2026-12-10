@@ -1,4 +1,6 @@
-export const en: Record<string, string> = {
+import type { ja } from './ja';
+
+export const en = {
   'footprints.title': 'Project footprints',
   'footprints.load_failed': 'Could not load the footprint details.',
   'footprints.reanalyze': 'Reanalyze this period',
@@ -1792,4 +1794,4 @@ export const en: Record<string, string> = {
   'manual.stock_images_mcp':
     'In MCP, allow the stocks:write permission, then use add_stock followed by add_stock_image.',
   'boot.waiting': 'Preparing your shelf is taking a little longer.\nPlease wait.',
-};
+} satisfies Record<keyof typeof ja, string>;
