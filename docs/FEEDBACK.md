@@ -4,7 +4,7 @@
 
 ## 保守手順
 
-保守エージェントは [review-feedbackスキル](../.agents/skills/review-feedback/SKILL.md) の手順で未確認の内容を読みます。`pnpm feedback:review`はローカルDB、`pnpm feedback:review --remote`は本番DBを明示的に読み取ります。本番は通常のproductionビルド後の設定とCloudflare D1の管理権限が必要です。自動実行のスケジュールは設定しません。
+保守エージェントは [review-feedbackスキル](../.agents/skills/review-feedback/SKILL.md) の手順で未確認の内容を読みます。`pnpm feedback:review`はローカルDB、`pnpm feedback:review --remote`は本番DBを明示的に読み取ります。本番は`pnpm run build:production` の成果物とCloudflare D1の管理権限が必要です。自動実行のスケジュールは設定しません。
 
 `title`・`summary`・`reproduction_steps`・`expected_behavior`・`actual_behavior`が保守用の整理結果、`conversation`がユーザーとの会話、`detail`が原回答です。`status`は`pending`（整理中）、`needs_info`（任意の返事待ち）、`awaiting_review`（保守待ち）、`held`（秘密情報等で要注意）。途中で会話を閉じた`needs_info`も確認対象です。`review_status`は最初`unreviewed`で、担当者が確認したものだけ`reviewed`に更新します。保守向けの一般ユーザー用API/MCP公開はありません。
 
@@ -22,7 +22,7 @@
 
 ## マニュアル案内
 
-「操作に迷いました」では、実際のマニュアル本文を見出し→小見出し→本文のツリーにし、Cloudflare **Clef**の型付き選択で辿ります。上位の見出しには子項目の補足を付け、本文をClefの`state`へ渡します。判定用の選択肢は短い見出しだけにします。ログイン手順は独立した本文として案内します。単語検索やベクトルDBは使いません。`wrangler.jsonc`の`AI_MANUAL_MODEL`は`@cf/cloudflare/clef`を指定します。既存`AI_MODEL`（Gemma4）は会話の整理用です。AI未設定・失敗・曖昧な判定なら、利用者が実際の見出しを選択できます。表示する回答はマニュアル本文の抜粋と該当箇所へのリンクです。
+「操作に迷いました」では、実際のマニュアル本文を見出し→小見出し→本文のツリーにし、Cloudflare **Clef**の型付き選択で辿ります。上位の見出しには子項目の補足を付け、本文をClefの`state`へ渡します。判定用の選択肢は短い見出しだけにします。ログイン手順は独立した本文として案内します。単語検索やベクトルDBは使いません。`cloudflare.config.ts`の`AI_MANUAL_MODEL`は`@cf/cloudflare/clef`を指定します。既存`AI_MODEL`（Gemma4）は会話の整理用です。AI未設定・失敗・曖昧な判定なら、利用者が実際の見出しを選択できます。表示する回答はマニュアル本文の抜粋と該当箇所へのリンクです。
 
 案内後に「お役に立ちましたか？」を確認します。未解決なら検索し直さず、解決しなかった部分を伺います。検索だけでは会話をDB保存しません。未解決の返答を明示送信した時は、返答全文と最初の質問・案内先を分けて保存し、既存の追加確認・保守レビューにつなげます。
 

@@ -37,7 +37,7 @@ entry.use(
   bodyLimit({ maxSize: 16384, onError: (c) => c.json({ error: '送信内容が大きすぎます。' }, 413) }),
 );
 const publicPages = publicPagesApp();
-// Keep these aligned with wrangler.jsonc assets.run_worker_first (see shared/public-document-routes.ts).
+// Keep these aligned with cloudflare.config.ts assets.runWorkerFirst (see shared/public-document-routes.ts).
 entry.on(
   ['GET', 'HEAD'],
   [...publicDocumentRoutes, '/p/*', '/robots.txt', '/sitemap.xml', '/sitemaps/*'],

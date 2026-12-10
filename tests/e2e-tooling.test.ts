@@ -125,7 +125,7 @@ describe('E2Eの実行ポリシー', () => {
     'server/features/auth/auth.ts',
     'shared/pufu.ts',
     'packages/pufu-image/src/index.ts',
-    'wrangler.jsonc',
+    'cloudflare.config.ts',
     'vite.config.ts',
   ])('共通経路 %s の変更は全シナリオを選ぶ', (path) => {
     const classified = scenarios.map((scenario, index) => ({

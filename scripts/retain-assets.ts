@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { cp, readFile, readdir, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { productionAppUrl } from './production-config.ts';
+import { readBuildOutput } from '@cloudflare/build-output-utils';
+import { cfBin, productionBuild, projectRoot } from './cloudflare-build.ts';
 
 const day = 24 * 60 * 60 * 1000;
 const maxFiles = 20_000;
@@ -24,12 +25,17 @@ export function releaseDigest(bindings: { name: string; type: string; text?: str
   return binding.text;
 }
 
-function activeRelease(config: string): ActiveRelease {
+export function activeRelease(worker: string): ActiveRelease {
   const read = (...args: string[]) =>
     JSON.parse(
-      execFileSync('wrangler', [...args, '--config', config, '--json'], { encoding: 'utf8' }),
+      execFileSync(process.execPath, [cfBin, 'workers', ...args, '--worker', worker, '--quiet'], {
+        encoding: 'utf8',
+        cwd: projectRoot,
+      }),
     );
-  const deployment = read('deployments', 'status');
+  const { deployments } = read('deployments', 'list', '--per-page', '1');
+  const [deployment] = deployments;
+  if (!deployment) throw new Error('Expected an active production deployment');
   const [active] = deployment.versions;
   const deployedAt = Date.parse(deployment.created_on);
   if (
@@ -40,9 +46,9 @@ function activeRelease(config: string): ActiveRelease {
   ) {
     throw new Error('Expected a single fully deployed production version');
   }
-  const version = read('versions', 'view', active.version_id);
+  const version = read('versions', 'get', active.version_id);
   if (version.id !== active.version_id) throw new Error('Active Worker version mismatch');
-  return { hash: releaseDigest(version.resources.bindings), deployedAt };
+  return { hash: releaseDigest(version.bindings), deployedAt };
 }
 
 async function get(origin: string, path: string, limit = maxBytes) {
@@ -144,12 +150,21 @@ export async function prepareRelease(
   return hash;
 }
 
-if (import.meta.main) {
-  const configPath = 'dist/pufu_lens_stock/wrangler.json';
+export async function stageRelease(
+  output: string,
+  { main, appUrl }: Awaited<ReturnType<typeof productionBuild>>,
+  active: ActiveRelease,
+) {
+  const buildOutputPath = '.cloudflare/output';
+  await cp(join(projectRoot, buildOutputPath), join(output, buildOutputPath), {
+    recursive: true,
+    filter: (path) => path !== main.assetsDir,
+  });
+  const assets = join(output, relative(projectRoot, main.assetsDir));
+  const digest = await prepareRelease(main.assetsDir, assets, appUrl, active);
+  const configPath = join(output, relative(projectRoot, main.configPath));
   const config = JSON.parse(await readFile(configPath, 'utf8'));
-  const origin = productionAppUrl(config.vars?.APP_URL);
-  const output = process.argv[2];
-  if (!output) throw new Error('Missing release staging directory');
-  const hash = await prepareRelease('dist/client', output, origin, activeRelease(configPath));
-  console.log(hash);
+  config.env.PUFU_ASSET_RELEASE_SHA256 = { type: 'text', value: digest };
+  await writeFile(configPath, JSON.stringify(config));
+  await readBuildOutput(output);
 }
