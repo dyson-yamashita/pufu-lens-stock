@@ -1,4 +1,4 @@
-# PufuLens Vision
+# Pufu Lens Vision
 
 > 気づきを保存し、AIと共に育て、次の一歩へ。
 
