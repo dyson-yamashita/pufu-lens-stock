@@ -366,6 +366,7 @@ export const ja: Record<string, string> = {
   'ui.app.memory_footprints': 'メモリ・足あと',
   'ui.app.settings': '設定',
   'ui.app.profile': 'プロフィール',
+  'ui.app.open_user_profile': '{{name}}のプロフィールを開く',
   'ui.app.integrations': '外部連携',
   'ui.app.integrations_description': 'ショートカット・AIアプリ・SNSとの連携を設定できます。',
   'ui.app.shortcuts': 'ショートカット',
@@ -1402,7 +1403,8 @@ export const ja: Record<string, string> = {
   'ui.user_manual.disconnect': '接続をやめる：',
   'ui.user_manual.disconnect_a_service_under_integrations_connected_services_open_x':
     '「外部連携」の「MCP」タブにある「接続中のサービス」から、対象の連携を解除できます。Xの認証情報は、「SNS」タブの「Xの認証情報の削除」を開いて削除します。削除してもストック済みの記事は残ります。',
-  'ui.user_manual.open_profile_from_the_side_menu': 'サイドメニューの「プロフィール」を開きます。',
+  'ui.user_manual.open_profile_from_the_side_menu':
+    'サイドメニュー下部のユーザーアイコンか名前を押して、「プロフィール」を開きます。',
   'ui.user_manual.open_how_do_i_delete_my_account_to_show':
     '「退会するには？」を押して退会欄を開きます。',
   'ui.user_manual.press_delete_account_and_review_the_data_to_be':
@@ -1480,7 +1482,7 @@ export const ja: Record<string, string> = {
   'manual.language.start':
     'トップページの「Googleでログイン」を押し、Googleアカウントを選びます。初回はニックネーム（表示名）と表示言語を選びます。',
   'manual.language.profile':
-    'サイドメニューからプロジェクトを追加します。ニックネームと表示言語は「プロフィール」で変更し、「保存する」で確定できます。',
+    'サイドメニューからプロジェクトを追加します。メニュー下部のユーザーアイコンか名前を押すと「プロフィール」が開きます。ニックネームと表示言語を変更し、「保存する」で確定できます。',
   'manual.language.future':
     '表示言語はログイン前にも選べます。ログイン後のアプリと公開プロジェクトではアカウントの設定が優先されます。マニュアルはこのブラウザの選択で表示します。変更はこれから生成する要約・問い・メモリ・プ譜に適用され、保存済みの本文やプ譜は翻訳・変更されません。',
   'error.the_ai_output_format_is_invalid': 'AIの出力形式が正しくありません。',

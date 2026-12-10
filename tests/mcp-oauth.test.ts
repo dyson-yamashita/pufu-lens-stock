@@ -242,7 +242,7 @@ describe('MCP OAuth連携', () => {
   });
   it.each(['CIMD', 'DCR'])('%s の二つの認可を独立して更新・解除できる', async (mode) => {
     const clientId = mode === 'CIMD' ? 'https://client.example.org/oauth/metadata' : undefined;
-    // Node のテスト環境に、wrangler.jsonc で有効な Workers のフラグを反映する。
+    // Node のテスト環境に、cloudflare.config.ts で有効な Workers のフラグを反映する。
     vi.stubGlobal('Cloudflare', { compatibilityFlags: { global_fetch_strictly_public: true } });
     using metadata = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       if (!clientId || String(url) !== clientId) throw new Error('Unexpected outbound request');

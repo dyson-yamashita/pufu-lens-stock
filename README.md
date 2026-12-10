@@ -1,24 +1,23 @@
 # Pufu Lens
 
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-087EA4?logo=react&logoColor=white)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-5851DB?logo=vite&logoColor=white)](https://vite.dev/)
+[![Hono](https://img.shields.io/badge/Hono-AC3D00?logo=hono&logoColor=white)](https://hono.dev/)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare%20Workers-B14500?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers/)
+[![Cloudflare D1](https://img.shields.io/badge/Cloudflare%20D1-B14500?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/d1/)
+[![Cloudflare R2](https://img.shields.io/badge/Cloudflare%20R2-B14500?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/r2/)
+[![Workers AI](https://img.shields.io/badge/Workers%20AI-B14500?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers-ai/)
+
 記事やメモをプロジェクトごとに集め、AIの要約と問いで考えを深めるアプリです。関心や知識を「メモリ」に整理し、行動計画となる「プ譜（プロジェクト譜）」を作成・編集できます。
 
 [Pufu Lens 公式サイト（pufu-lens.dev）](https://pufu-lens.dev/)
 
-## 画面イメージ
-
-パン店向けの取り置き予約サービスを題材にした、架空の新規事業開発の例です。ローカルデモで撮影しました。
-
-### ストックの詳細
-
-![保存した文章の概要と要点を表示したストックの詳細画面](docs/screenshots/readme-stock-detail.png)
-
-### プ譜（プロジェクト譜）
-
-![獲得目標、勝利条件、施策を図で確認できるプ譜の拡大画面](docs/screenshots/readme-pufu.png)
+![プフィとプロジェクトのストック画面を描いたPufu Lensの紹介画像](docs/screenshots/readme-pufu-lens.png)
 
 ## ローカルで試す
 
-**Node.js 24.11.0以上（推奨24系） / pnpm 11.28.6** が必要です。Corepackを使う場合は、初回に `corepack enable` を実行します。
+**Node.js 24.22.0以上の24系（推奨）または26.12.0以上の26系 / pnpm 11.28.6** が必要です。Corepackを使う場合は、初回に `corepack enable` を実行します。
 
 ```sh
 pnpm install --frozen-lockfile

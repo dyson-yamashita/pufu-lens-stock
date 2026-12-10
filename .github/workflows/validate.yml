@@ -12,10 +12,7 @@ permissions:
   contents: read
 
 env:
-  WRANGLER_SEND_METRICS: 'false'
-  WRANGLER_SEND_ERROR_REPORTS: 'false'
-  WRANGLER_LOG_SANITIZE: 'true'
-  CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+  CF_SEND_TELEMETRY: 'false'
 
 jobs:
   formal:
@@ -53,7 +50,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '^24.11.0'
+          node-version: '^24.22.0'
           package-manager-cache: false
       - name: Set up pnpm
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -73,6 +70,17 @@ jobs:
       - name: Build application
         if: ${{ inputs.application }}
         run: pnpm run build
+      - name: Validate both production Workers without deploying
+        if: ${{ inputs.application }}
+        env:
+          APP_URL: https://pufu-lens.dev
+          D1_DATABASE_ID: '11111111-1111-4111-8111-111111111111'
+          OAUTH_KV_ID: '11111111111111111111111111111111'
+          VECTORIZE_INDEX_NAME: pufu-search-production
+        run: |
+          pnpm run build:production
+          pnpm exec cf deploy --prebuilt --worker pufu-lens-pdf-parser --dry-run
+          pnpm exec cf deploy --prebuilt --worker pufu-lens-stock --dry-run
       - name: Audit dependencies
         if: ${{ inputs.application }}
         run: pnpm run audit
@@ -94,7 +102,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '^24.11.0'
+          node-version: '^24.22.0'
           package-manager-cache: false
       - name: Set up pnpm
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -126,7 +134,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '^24.11.0'
+          node-version: '^24.22.0'
           package-manager-cache: false
       - name: Set up pnpm
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0

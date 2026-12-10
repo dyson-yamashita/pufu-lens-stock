@@ -8,7 +8,6 @@ import {
   Plug,
   Plus,
   Sparkles,
-  UserRound,
   X,
 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
@@ -183,14 +182,6 @@ export function AppSidebar({
         </nav>
         <div className="sidebar-bottom">
           <button
-            className={`nav-item ${route.view === 'profile' ? 'active' : ''}`}
-            aria-current={route.view === 'profile' ? 'page' : undefined}
-            onClick={() => navigate('profile')}
-          >
-            <UserRound size={18} aria-hidden="true" />
-            {t('ui.app.profile')}
-          </button>
-          <button
             className={`nav-item ${route.view === 'announcements' ? 'active' : ''}`}
             aria-current={route.view === 'announcements' ? 'page' : undefined}
             onClick={() => navigate('announcements')}
@@ -217,11 +208,22 @@ export function AppSidebar({
             {t('ui.app.integrations')}
           </button>
           <div className="user-row">
-            <div className="avatar">{user.name.slice(0, 1)}</div>
-            <div className="user-info">
-              <strong>{user.name}</strong>
-              {config.demo && <span>{t('ui.app.local_demo')}</span>}
-            </div>
+            <button
+              type="button"
+              className="user-profile"
+              aria-label={t('ui.app.open_user_profile', { name: user.name })}
+              aria-describedby={config.demo ? 'sidebar-demo-label' : undefined}
+              aria-current={route.view === 'profile' ? 'page' : undefined}
+              onClick={() => navigate('profile')}
+            >
+              <span className="avatar" aria-hidden="true">
+                {user.name.slice(0, 1)}
+              </span>
+              <span className="user-info">
+                <strong>{user.name}</strong>
+                {config.demo && <span id="sidebar-demo-label">{t('ui.app.local_demo')}</span>}
+              </span>
+            </button>
             <button
               className="icon-button"
               aria-label={t('ui.app.sign_out')}

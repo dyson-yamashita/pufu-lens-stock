@@ -38,9 +38,7 @@ export function runnerEnvironment(input: NodeJS.ProcessEnv, mode: E2EMode): Node
     ...(mode === 'ci' ? { CI: 'true' } : {}),
     PUFU_E2E_MODE: mode,
     E2E_TELEMETRY_DISABLED: '1',
-    WRANGLER_SEND_METRICS: 'false',
-    WRANGLER_SEND_ERROR_REPORTS: 'false',
-    CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false',
+    CF_SEND_TELEMETRY: 'false',
   };
 }
 
@@ -48,7 +46,7 @@ export function selectScenarios(scenarios: Scenario[], changedPaths: string[]): 
   changedPaths = changedPaths.filter((path) => !isDocumentationPath(path));
   const all = () => scenarios.map(({ id }) => id);
   const common =
-    /^(?:src\/(?:app\/|components\/|lib\/|i18n\/|styles\/|features\/auth\/useAppSession\.|main\.)|server\/(?:api\/(?:app\.|middleware\/)|features\/auth\/|infrastructure\/|(?:env|index)\.)|shared\/|migrations\/|packages\/|scripts\/|package\.json|pnpm-|\.github\/|vite\.|vitest\.|tsconfig\.|wrangler\.|index\.html|public\/)/;
+    /^(?:src\/(?:app\/|components\/|lib\/|i18n\/|styles\/|features\/auth\/useAppSession\.|main\.)|server\/(?:api\/(?:app\.|middleware\/)|features\/auth\/|infrastructure\/|(?:env|index)\.)|shared\/|migrations\/|packages\/|scripts\/|package\.json|pnpm-|\.github\/|vite\.|vitest\.|tsconfig\.|cloudflare\.config\.|index\.html|public\/)/;
   if (changedPaths.some((path) => common.test(path))) return all();
   const relevant = changedPaths.filter((path) => /^(src|server)\//.test(path));
   if (relevant.some((path) => !scenarios.some((item) => item.sources.includes(path)))) return all();
