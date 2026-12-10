@@ -144,6 +144,27 @@
   padding: 20px 0;
   margin-top: 16px;
 }
+.user-profile {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  text-align: left;
+}
+.user-profile:hover {
+  background: var(--wash);
+}
+.user-profile[aria-current='page'] {
+  background: var(--selected);
+  color: var(--primary);
+}
+.user-profile[aria-current='page'] .avatar {
+  background: var(--sidebar);
+}
 .avatar {
   width: 32px;
   height: 32px;

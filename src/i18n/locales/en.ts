@@ -370,6 +370,7 @@ export const en: Record<string, string> = {
   'ui.app.memory_footprints': 'Memory & Footprints',
   'ui.app.settings': 'Settings',
   'ui.app.profile': 'Profile',
+  'ui.app.open_user_profile': 'Open profile for {{name}}',
   'ui.app.integrations': 'Integrations',
   'ui.app.integrations_description':
     'Manage connections with Shortcuts, AI apps, and social networks.',
@@ -1421,7 +1422,8 @@ export const en: Record<string, string> = {
   'ui.user_manual.disconnect': 'Disconnect: ',
   'ui.user_manual.disconnect_a_service_under_integrations_connected_services_open_x':
     'Disconnect a service under Integrations → MCP → Connected services. Open X credential deletion in the SNS tab to remove X credentials. Saved articles remain after removal.',
-  'ui.user_manual.open_profile_from_the_side_menu': 'Open Profile from the side menu.',
+  'ui.user_manual.open_profile_from_the_side_menu':
+    'Select your avatar or name at the bottom of the sidebar to open Profile.',
   'ui.user_manual.open_how_do_i_delete_my_account_to_show':
     'Open How do I delete my account? to show the deletion section.',
   'ui.user_manual.press_delete_account_and_review_the_data_to_be':
@@ -1500,7 +1502,7 @@ export const en: Record<string, string> = {
   'manual.language.start':
     'Choose Sign in with Google on the home page and select your Google account. On your first visit, choose a nickname and language. Review the ',
   'manual.language.profile':
-    'Add a project from the side menu. Change your nickname and language in Profile, then choose Save.',
+    'Add a project from the side menu. Select your avatar or name at the bottom of the sidebar to open Profile. Change your nickname and language, then choose Save.',
   'manual.language.future':
     "You can choose a language before signing in. The app and public project pages use your account setting after sign-in. The manual follows this browser's language choice. Changes apply to future summaries, questions, memories and Pufu; saved text and Pufu are not translated or changed.",
   'error.the_ai_output_format_is_invalid': 'The AI output format is invalid.',
