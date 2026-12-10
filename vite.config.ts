@@ -8,60 +8,32 @@ import { legalPagesPlugin } from './scripts/legal-pages-plugin';
 import { socialImagePath } from './scripts/social-image';
 import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
-import {
-  productionAppUrl,
-  productionResourceIds,
-  searchIndexName,
-} from './scripts/production-config';
+import { pdfWorker, stockWorker } from './cloudflare.config';
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode, isPreview }) => ({
   define: {
     __PUFU_SOCIAL_IMAGE_PATH__: JSON.stringify(socialImagePath),
     'import.meta.env.PUFU_VITE_DEV_SERVER': JSON.stringify(String(command === 'serve')),
   },
+  // E2E preview reads an isolated copy of the build without host variables.
+  envDir: mode === 'e2e' || mode === 'prod' ? false : undefined,
   plugins: [
     react(),
     pufuViewerPlugin(),
     pdfCmapsPlugin(),
     legalPagesPlugin(),
     cloudflare({
-      auxiliaryWorkers: [{ configPath: 'wrangler.pdf.jsonc' }],
+      auxiliaryWorkers: [{ config: pdfWorker }],
+      // The application maintains its Env interface and pins Workers runtime types.
+      types: { generate: false },
+      remoteBindings: mode !== 'e2e',
+      persistState: mode === 'e2e' ? { path: '.cloudflare/state' } : undefined,
       config: (config) => {
-        const envFile = process.env.CLOUDFLARE_ENV
-          ? `.dev.vars.${process.env.CLOUDFLARE_ENV}`
-          : '.dev.vars';
-        const path = existsSync(envFile) ? envFile : '.dev.vars';
-        const vars =
-          command === 'serve' && existsSync(path) ? parseEnv(readFileSync(path, 'utf8')) : {};
-        const indexName = searchIndexName(
-          process.env.VECTORIZE_INDEX_NAME ?? vars.VECTORIZE_INDEX_NAME,
-        );
-        if (indexName) {
-          config.vectorize ??= [];
-          config.vectorize.push({
-            binding: 'SEARCH_INDEX',
-            index_name: indexName,
-            ...(command === 'serve' ? { remote: true } : {}),
-          });
-        }
-        if (command === 'build' && process.env.CLOUDFLARE_ENV === 'production') {
-          const appUrl = productionAppUrl(process.env.APP_URL);
-          const { databaseId, oauthKvId } = productionResourceIds(process.env);
-          config.vars = { ...config.vars, APP_URL: appUrl };
-          // Keep variables that are managed in the Cloudflare dashboard.
-          config.keep_vars = true;
-          // Returned arrays are concatenated by the plugin; update existing bindings in place.
-          for (const database of config.d1_databases ?? []) {
-            if (database.binding === 'DB') database.database_id = databaseId;
-          }
-          for (const namespace of config.kv_namespaces ?? []) {
-            if (namespace.binding === 'OAUTH_KV') namespace.id = oauthKvId;
-          }
-          return;
-        }
-        if (command !== 'serve' || config.ai) return;
-        if ((process.env.WORKERS_AI_ENABLED ?? vars.WORKERS_AI_ENABLED) === 'true')
-          return { ai: { binding: 'AI', remote: true } };
+        if (command !== 'serve' || isPreview || mode === 'prod' || mode === 'e2e') return config;
+        const modeFile = `.dev.vars.${mode}`;
+        const path = existsSync(modeFile) ? modeFile : '.dev.vars';
+        const vars = existsSync(path) ? parseEnv(readFileSync(path, 'utf8')) : {};
+        return { ...config, worker: stockWorker(mode, process.env, vars) };
       },
     }),
   ],

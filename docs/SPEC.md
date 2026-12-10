@@ -285,10 +285,9 @@ D1の`comments`テーブルに`target_type`（`stock / question / pufu`）、`ta
 
 ```sh
 openssl rand -hex 32
-corepack pnpm exec wrangler secret put INTEGRATION_ENCRYPTION_KEY --env production
 ```
 
-生成した値をSecretの登録時に対話入力してください。値はログ・Git・チャットへ貼らず、安全に保管してください。キーを変更すると既存のトークンを復号できなくなるため、各ユーザーの再登録が必要です。ローカルではGit管理対象外の `.dev.vars` に設定します。
+生成した値はCloudflareダッシュボードの本体WorkerにSecretとして登録してください。値はログ・Git・チャットへ貼らず、安全に保管してください。キーを変更すると既存のトークンを復号できなくなるため、各ユーザーの再登録が必要です。ローカルではGit管理対象外の `.dev.vars` に設定します。
 
 ### 認証情報の保護
 
@@ -436,8 +435,8 @@ hybridが未設定・索引準備中・障害・利用上限で意味検索を�
 既存環境は追加設定なしで動作します。有効化する場合だけ、Cloudflareで環境ごとにVectorize V2インデックスを作成してください。次は本番用の例で、開発用は別名を使用します。
 
 ```sh
-pnpm exec wrangler vectorize create pufu-search-production --dimensions=1024 --metric=cosine
-pnpm exec wrangler vectorize create-metadata-index pufu-search-production --property-name=project_id --type=string
+pnpm exec cf vectorize create --name pufu-search-production --index-config-dimensions 1024 --index-config-metric cosine
+pnpm exec cf vectorize metadata-indexes create pufu-search-production --property-name project_id --index-type string
 ```
 
 metadata indexは最初の登録より先に作成します。Workers AIは既存の`AI` bindingを使い、埋め込みには生成用Gemmaとは別に`@cf/baai/bge-m3`を固定で使用します。APIキーをクライアントやMCPへ渡す必要はありません。
@@ -487,10 +486,10 @@ WHERE current=1;
 1. OAuth用KVを作成します。
 
    ```sh
-   pnpm exec wrangler kv namespace create OAUTH_KV --env production
+   pnpm exec cf kv namespaces create --title production-OAUTH_KV
    ```
 
-2. 返されたIDを本番ビルドの環境変数 `OAUTH_KV_ID` に設定します。GitHub Actionsでは `production` EnvironmentのSecretsに登録します。`wrangler.jsonc` のKV IDはゼロのプレースホルダーのままにします。ローカル開発もこのプレースホルダーでローカルKVを使えます。
+2. 返されたIDを本番ビルドの環境変数 `OAUTH_KV_ID` に設定します。GitHub Actionsでは `production` EnvironmentのSecretsに登録します。ローカル開発は `cloudflare.config.ts` のローカル用IDでKVを使います。
 3. `APP_URL` を末尾スラッシュなしの本番HTTPSオリジンに合わせます。既存GoogleログインのClient ID・Secretとコールバック設定を使います。MCPクライアントにGoogleのトークンやセッションCookieを渡す必要はありません。
 4. [本番設定の手順](#cloudflareの本番設定)に従い、環境変数を指定して本番ビルド後にマイグレーション・デプロイを実行します。MCPには `0016_independent_questions.sql` 以降が必要です。0016は既存の問い・お気に入り・プ譜・局面を保全し、移行後も旧Workerのストック指定による問い生成を受け付けます。
 
@@ -498,7 +497,7 @@ WHERE current=1;
 
 `POST /oauth/register` の事前登録は、Cloudflareの `OAUTH_REGISTRATION_RATE_LIMITER` で接続元IPごとに1分10回までに制限します。超過時は登録を保存せず `429` と `Retry-After: 60` を返します。Cloudflareが付ける `CF-Connecting-IP` のハッシュをキーにし、`X-Forwarded-For` などの自己申告は使いません。IPがないローカル要求は共通の枠を使います。バインディングが未設定・障害の場合は `503` にし、制限を迂回して登録を続けません。レート制限はCloudflareの拠点ごとの近似制限で、全拠点を厳密に合算するものではありません。
 
-修正後に作成される動的登録の保存期限は90日です。有効期間の半分を過ぎた登録は、トークンの取得・更新に成功するとSDKが90日へ延長します。変更前の期限なしレコードには遡及適用しません。ログイン・同意・トークン更新・MCPの利用には登録回数制限を適用しません。`wrangler.jsonc` の通常環境と本番環境にレート制限のバインディングを設定しており、追加のSecretやDB移行は不要です。
+修正後に作成される動的登録の保存期限は90日です。有効期間の半分を過ぎた登録は、トークンの取得・更新に成功するとSDKが90日へ延長します。変更前の期限なしレコードには遡及適用しません。ログイン・同意・トークン更新・MCPの利用には登録回数制限を適用しません。`cloudflare.config.ts` の通常環境と本番環境にレート制限のバインディングを設定しており、追加のSecretやDB移行は不要です。
 
 ### ChatGPTから接続
 
@@ -618,7 +617,7 @@ PDF専用Workerは公開URL・preview URLを持たず、DB・R2・AI・OAuthの�
 
 `0013_usage_limits.sql` と `0014_job_retry_limits.sql` をWorker更新前に順番に適用します。`0014` は既存ジョブを保持したまま起動試行の記録用テーブルを追加します。既存ジョブの試行数は次の起動から数えます。直近24時間の新規保存はユーザーごとに200件です。D1トリガーで保存と履歴を同時に確定し、削除しても履歴は減らず、URL/テキスト・Cookie/Bearerで枠は分離しません。別プロジェクトへの新規保存も同じユーザー枠で計上します。重複保存とIdempotency-Keyの再送は二重計上しません。移行前に削除済みの保存履歴は復元できないため、初期履歴には現存するストックを引き継ぎます。
 
-AI処理はD1の利用枠を原子的に確保してからWorkflowを起動します。値は正の整数の環境変数で調整できます（未設定・不正値は下記の既定値）。ローカルは `.dev.vars`、本番は `wrangler.jsonc` の対象環境の `vars` に設定します。
+AI処理はD1の利用枠を原子的に確保してからWorkflowを起動します。値は正の整数の環境変数で調整できます（未設定・不正値は下記の既定値）。ローカルは `.dev.vars`、本番は本体Workerの環境変数に設定します。
 
 | 環境変数                  | 既定値 | 集計対象（ユーザー単位）                                             |
 | ------------------------- | -----: | -------------------------------------------------------------------- |
@@ -652,7 +651,7 @@ WorkflowのAI試行ごとにAsyncLocalStorageで応答の計測を隔離し、�
 
 ## ローカル開発
 
-Node.js 24.11.0以上（推奨24系）とpnpm 11.28.6を使用します。開発・CI・監査・デプロイで使うpnpmのバージョンは、`package.json` の `packageManager` で一元的に固定しています。Cloudflare・Googleの認証情報なしでもローカルで動作確認できます。
+Node.js 24.22.0以上の24系（推奨）または26.12.0以上の26系とpnpm 11.28.6を使用します。開発・CI・監査・デプロイで使うpnpmのバージョンは、`package.json` の `packageManager` で一元的に固定しています。Cloudflare・Googleの認証情報なしでもローカルで動作確認できます。
 
 設定値の例は [.dev.vars.example](../.dev.vars.example) にあります。APIキーなどの秘密情報は `.dev.vars` やサービス側のSecretsで管理し、Gitへ追加しないでください。
 
@@ -666,9 +665,11 @@ pnpm run dev
 
 <http://localhost:5173/> を開き、「ローカルデモを開く」を選択してください。`setup` は既存の `.dev.vars` を上書きせず、ローカルD1へマイグレーションを適用します。
 
+ローカルD1には固定UUIDを使い、`cf` のコマンドには `--local` を付けます。D1・KV・R2の既定の保存先は `.cloudflare/state/v3` です。Wranglerの `.wrangler/state/v3` は別に保持されます。引き継ぎにはデータの保存先とDBを識別するUUIDの対応が必要です。旧データを使う場合は、開発サーバーを止めてバックアップを作り、コピー上で `cf d1 migrations list <UUID> --local --persist-to <保存先>` が既存の適用履歴を認識することを確認してください。[Cloudflareのローカルデータの説明](https://developers.cloudflare.com/cf/projects/#local-resource-data)
+
 デモには公開資料に基づくサンプル記事が4件含まれます。新しく保存した記事は、URLから取得した本文または入力したテキストの**文章の抜粋**を表示します。ローカルデモのメモリもトピックの集計と要点の抜粋です。AIによる要約と区別する表示を付けています。D1・R2・WorkflowsはローカルのCloudflareランタイムで動作します。
 
-ローカルデモは `LOCAL_DEMO_ENABLED=true` かつ `APP_URL` がループバックホストの場合に有効です。ログイン先は同じプロトコル・ポートのループバックホスト、または明示したLAN用アドレスに限ります。本番設定では無効です。`.dev.vars`、`.wrangler`、`dist` はGit管理対象外です。
+ローカルデモは `LOCAL_DEMO_ENABLED=true` かつ `APP_URL` がループバックホストの場合に有効です。ログイン先は同じプロトコル・ポートのループバックホスト、または明示したLAN用アドレスに限ります。本番設定では無効です。`.dev.vars` と `.cloudflare/` はGit管理対象外です。
 
 同じWi-Fiのスマホで試す場合は、MacのプライベートIPv4アドレスを確認し、`.dev.vars` に `LOCAL_DEMO_LAN_ORIGIN=http://MacのIPv4アドレス:5173` を追加して `pnpm run dev:lan` で起動します。`APP_URL` は `http://localhost:5173` のままにします。スマホからそのLAN用URLを開き、「ローカルデモを開く」を選択してください。Macの画面と同じデモデータを利用できます。IPv4アドレスが変わった場合は設定を更新して再起動します。
 
@@ -685,11 +686,11 @@ AI_PUFU_PLAN_MODEL=@cf/deepseek-ai/deepseek-v4.1-flash-1017
 ```
 
 ```sh
-pnpm exec wrangler login
+pnpm exec cf auth login
 pnpm run dev:lan
 ```
 
-すでにWranglerでログイン済みなら、再ログインは不要です。`WORKERS_AI_ENABLED` は起動時のプロセス環境変数でも指定でき、`.dev.vars` より優先します。Cloudflare環境を指定している場合は `.dev.vars.<環境名>` を優先して読みます。モデルは `AI_MODEL` で変更できます。要約・問い・メモリでは保存形式の制約をJSON Schemaとして渡すため、[JSON Mode](https://developers.cloudflare.com/workers-ai/features/json-mode/) に対応したモデルを指定してください。
+`WORKERS_AI_ENABLED` は起動時のプロセス環境変数でも指定でき、`.dev.vars` より優先します。Viteのモードを指定している場合は `.dev.vars.<モード名>` を優先して読みます。モデルは `AI_MODEL` で変更できます。要約・問い・メモリでは保存形式の制約をJSON Schemaとして渡すため、[JSON Mode](https://developers.cloudflare.com/workers-ai/features/json-mode/) に対応したモデルを指定してください。
 
 開発時だけ公式のリモートAIバインディングを追加し、D1・R2・Workflowsは引き続きローカルで動かします。AIを使うと、ストックの本文・要約・関連するメモリなどがCloudflareへ送信され、利用量に応じてWorkers AIの料金が発生します。APIトークンをアプリの入力欄や `VITE_` 付き変数に設定する必要はありません。[Cloudflareのローカル開発の説明](https://developers.cloudflare.com/workers/local-development/)
 
@@ -714,7 +715,7 @@ OAuth同意画面の「アプリのドメイン」には、次のURLを登録で
 | プライバシーポリシー           | `<APP_URL>/privacy` |
 | 利用規約                       | `<APP_URL>/terms`   |
 
-本文の編集元は `src/features/legal/LegalPage.tsx` です。ビルド時に同じコンポーネントから `dist/client/privacy/index.html` と `dist/client/terms/index.html` を生成するため、JavaScriptを実行しない取得でも本文を読めます。トップの初期HTMLにもサービス説明と両ページへのリンクを含めます。開発サーバーでは従来どおりReactで表示します。
+本文の編集元は `src/features/legal/LegalPage.tsx` です。ビルド時に同じコンポーネントから ビルド出力の静的アセットに `privacy/index.html` と `terms/index.html` を生成するため、JavaScriptを実行しない取得でも本文を読めます。トップの初期HTMLにもサービス説明と両ページへのリンクを含めます。開発サーバーでは従来どおりReactで表示します。
 
 Googleから取得する識別子の用途・保存・削除はプライバシーポリシーの「Googleユーザーデータの取り扱い」に記載しています。自己紹介はユーザーメモリ生成時にWorkers AIへ送信します。Googleアカウントの識別子とニックネームはユーザーメモリ生成の入力に使用しません。
 
@@ -743,40 +744,19 @@ DNS・Google Cloud設定と審査状態はコード変更だけでは確認・�
 
 ローカルでは `.dev.vars` の `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` を設定して開発サーバーを再起動します。本番ではWorkerのSecretとして登録します。認証ライブラリはWorkersに対応した `openid-client` を使用しています。
 
-本番用のClient IDとClient Secretは、Git管理対象外の `.dev.vars.production` に記入できます。Google Cloud Consoleでは「承認済みのリダイレクトURI」に上記の本番URIを登録してください。Google側はURIの完全一致を要求します。[GoogleのOpenID Connect仕様](https://developers.google.com/identity/openid-connect/openid-connect#authenticatingtheuser)
+Google Cloud Consoleでは「承認済みのリダイレクトURI」に上記の本番URIを登録してください。Google側はURIの完全一致を要求します。[GoogleのOpenID Connect仕様](https://developers.google.com/identity/openid-connect/openid-connect#authenticatingtheuser)
 
 ## Cloudflareの本番設定
 
-本番URLはビルド時の環境変数 `APP_URL` で指定します。以下は環境を新しく構築する場合の手順です。既存環境ではリソースを重複作成せず、設定と未適用マイグレーションを確認してください。
+本番URLはビルド時の環境変数 `APP_URL` で指定します。以下は既存の本体Worker・PDF専用Workerを更新する手順です。
 
-1. Cloudflareアカウントへログインし、D1・非公開R2バケット・OAuth用KVを作成します。
-
-   ```sh
-   pnpm exec wrangler login
-   pnpm exec wrangler d1 create stock-db
-   pnpm exec wrangler r2 bucket create pufu-lens-stock-content
-   pnpm exec wrangler r2 bucket create pufu-lens-memory-history
-   pnpm exec wrangler kv namespace create OAUTH_KV --env production
-   ```
-
-2. `wrangler.jsonc` の `env.production` を編集します。
-   - D1・KVのIDはゼロのプレースホルダーのままにします。環境変数 `D1_DATABASE_ID`、`OAUTH_KV_ID` に実際のIDを設定すると、本番ビルドで生成設定へ注入されます。
-   - `vars.APP_URL` の `https://app.example.invalid` はダミー値のままにします。本番ビルド時にプロセス環境変数 `APP_URL` から生成設定へ注入します。
-   - 独自ドメインを使う場合はCloudflareのWorkerのルート／カスタムドメインを設定します。
-   - `LOCAL_DEMO_ENABLED` は `false` のままにします。
-   - R2は両バケットとも公開アクセス（r2.dev・カスタムドメイン）を有効にしません。`MEMORY_HISTORY` は履歴専用です。Workerバインディングからのみ参照し、本文・署名付きURL・内部キーを公開ページへ返しません。
-
-3. GoogleのSecretを登録します。値は対話入力してください。
+1. `pnpm exec cf auth login` でCloudflareアカウントにログインします。配備先の `stock-db`、OAuth用KV、`pufu-lens-stock-content` と `pufu-lens-memory-history` の非公開バケットを確認します。
+2. [`cloudflare.config.ts`](../cloudflare.config.ts) の本番モード `prod` でカスタムドメインを設定します。現行の本体は `pufu-lens.dev` に接続し、両Workerの `workers.dev` とプレビューURLは無効です。R2は両バケットとも公開アクセスを無効にし、メモリ履歴はWorkerバインディングから参照します。
+3. 本体に既存のWorker Secretsが登録されていることを確認します。配備時に同じWorkerのSecretsを引き継ぎます。
+4. 本番環境の接続先でビルドを検証し、DB・Workerを順番に更新します。
 
    ```sh
-   pnpm exec wrangler secret put GOOGLE_CLIENT_ID --env production
-   pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --env production
-   ```
-
-4. 環境変数 `APP_URL` に実際のHTTPSオリジンを設定して、本番ビルドを先に検証し、マイグレーション適用とデプロイを実行します。
-
-   ```sh
-   export APP_URL="https://your-app.your-account.workers.dev" # 実際のURLに置き換える
+   export APP_URL="https://pufu-lens.dev"
    export D1_DATABASE_ID="実際のD1データベースUUID"
    export OAUTH_KV_ID="実際のOAuth KVの32桁ID"
    pnpm run build:production
@@ -784,13 +764,13 @@ DNS・Google Cloud設定と審査状態はコード変更だけでは確認・�
    pnpm run deploy:workers
    ```
 
-`APP_URL` はパス・クエリ・フラグメント・認証情報を含まないHTTPSオリジンにします。末尾の `/` は除去されます。未設定、不正なURL、localhost、`.invalid` のダミー値では本番ビルドを停止します。`.dev.vars.production` の値は本番ビルドへ自動注入されません。`pnpm run deploy` も同じ環境変数が必要です。通常の `pnpm run build` とローカル開発には不要です。D1・KVも未設定・不正形式・ゼロのIDでは本番ビルドを停止します。生成された `dist` はGit管理対象外です。`db:migrate:production` は本番ビルドが生成した `dist/pufu_lens_stock/wrangler.json` を明示的に使うため、先に本番ビルドを成功させてください。`deploy:workers` は `dist/pufu_lens_pdf_parser/wrangler.json` のPDF専用Workerを先に配置し、成功後に `dist/pufu_lens_stock/wrangler.json` の本体を配置します。PDF専用Workerは `wrangler.pdf.jsonc`、本体の接続先は `wrangler.jsonc` の `services` で定義します。ローカル開発もViteのauxiliary Workerとして同じ構成を使用し、別プロセスの起動操作は不要です。Workers Observability（logs / traces / issues）は両 `wrangler` 設定の `observability` で有効化しており、ダッシュボードだけの有効化は次のデプロイで上書きされます。
+`APP_URL` はパス・クエリ・フラグメント・認証情報を含まないHTTPSオリジンにします。末尾の `/` は除去されます。接続先が未設定・不正値・ローカル用IDの場合は本番ビルドが停止します。環境変数は本番ビルド時に検証し、`.cloudflare/output/v1` の設定へ記録します。`db:migrate:production` は記録されたD1 UUIDを読み、未適用のマイグレーションを適用します。`deploy:workers` はそのビルドを使ってPDF専用Worker、本体の順に配備します。両WorkerのObservabilityは `cloudflare.config.ts` で設定します。
 
-この設定はアプリのURL設定であり、Cloudflareのドメイン割り当てやGoogle側のOAuth設定は変更しません。URLは秘密情報として扱いません。Git履歴やActionsのログなどから既存URLが見える場合があります。
+`cf 1.0.0` はpnpmワークスペース直下のこの構成を `cf build`・`cf dev` で検出できません。ローカル開発とビルドはViteプラグイン2系を直接起動します。`vite build --mode prod` が書いたBuild Outputは、`cf deploy --prebuilt` で読み込めます。[Viteプラグインの移行ガイド](https://developers.cloudflare.com/workers/vite-plugin/v2-beta/)
 
 Workers AI、Browser Run、Workflowsの利用量に応じた費用が発生します。標準のモデルは `@cf/google/gemma-4-26b-a4b-it` で、`AI_MODEL` から変更できます。モデルは、[仕様に示すJSON形式](#非同期処理とデータ整合性)を返せるテキスト生成モデルを指定してください。
 
-`env.production` にAIとブラウザのバインディング、2つのWorkflows、毎分のCronを定義しています。Cronは未起動の処理要求を再送し、中断された処理の状態を回復します。本文削除の失敗は自動で再試行します。
+`prod` モードにAIとブラウザのバインディング、2つのWorkflows、毎分と毎日のCronを定義しています。Cronは未起動の処理要求を再送し、中断された処理の状態を回復します。本文削除の失敗は自動で再試行します。
 
 環境構築後は、公開画面・Googleログイン・デモ無効化・未認証APIの拒否に加え、ログイン後の保存・Workers AIによる生成・Browser Runによる本文取得を確認してください。この文書は現在の本番環境の検証結果を保証するものではありません。
 
@@ -842,13 +822,13 @@ gh api repos/{owner}/{repo}/rulesets
 2. デプロイジョブは同時に1つだけ実行し、開始時点の `main` を取得します。デプロイジョブの `pnpm install --frozen-lockfile` はSecretsを渡さず実行します。`pnpm run build:production` にだけEnvironment secretsの `APP_URL`、`D1_DATABASE_ID`、`OAUTH_KV_ID` を渡します。Cloudflareのデプロイ認証情報やGoogle OAuthのSecretはビルドに渡しません。
 3. 最後のステップだけに `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` のSecretsを渡し、未設定なら値を表示せず停止します。未適用の本番D1マイグレーションを順に適用し、成功後に `pnpm run deploy:workers` でPDF専用Worker、本体Workerの順に更新します。PDF専用Workerの配置が失敗したら本体の更新を行いません。
 
-依存関係は `pnpm-lock.yaml` と `pnpm install --frozen-lockfile` で固定します。脆弱性対策のoverrideと依存パッケージのビルド許可は `pnpm-workspace.yaml` にまとめ、許可済みの `esbuild`・`sharp`・`workerd` のビルドスクリプトだけを実行します。従来から実行していない `core-js-pure` のインストールスクリプトは、pnpm 11でも実行しないよう明示しています。開発用のWranglerも明示的な依存として固定しています。
+依存関係は `pnpm-lock.yaml` と `pnpm install --frozen-lockfile` で固定します。脆弱性対策のoverrideと依存パッケージのビルド許可は `pnpm-workspace.yaml` にまとめ、許可済みの `esbuild`・`sharp`・`workerd` のビルドスクリプトだけを実行します。従来から実行していない `core-js-pure` のインストールスクリプトは、pnpm 11でも実行しないよう明示しています。`cf` とCloudflare Viteプラグインも開発依存として固定しています。
 
 pnpm 11の公開後24時間の待機設定を維持しつつ、ロックファイルに固定・検証済みの `@goto-lab/pufu-editor@0.9.20` と `@napi-rs/canvas@1.0.13` およびそのOS別パッケージの同じバージョンだけを `minimumReleaseAgeExclude` に列挙しています。別バージョンや新しい依存は、この例外の対象になりません。
 
 同一mainのデプロイは直列実行し、実行中の処理は後続pushでキャンセルしません。待機中の古い実行はGitHubのconcurrencyにより最新の実行へ置き換わる場合があります。マイグレーション後にWorker更新が失敗しても、成功済みのDB変更は戻りません。マイグレーションは旧Workerとも動く追加的な変更にし、削除・破壊的な変更は別途手順を検討してください。再実行では適用済みのマイグレーションをスキップします。
 
-Googleの `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET` はCloudflareのWorker Secretに保持し、GitHubへ複製しません。古いActions実行を再実行すると当時のコミットがデプロイされるため、対象コミットを確認してください。`.dev.vars*`・`.env*`・`.wrangler/`・`dist/` は引き続きGit管理対象外です。D1のIDや公開URLは接続先を識別する情報で、アクセス権を与える認証情報ではありません。新しい秘密をWranglerの `vars` やViteの `VITE_*` に設定しないでください。
+Googleの `GOOGLE_CLIENT_ID`・`GOOGLE_CLIENT_SECRET` はCloudflareのWorker Secretに保持し、GitHubへ複製しません。古いActions実行を再実行すると当時のコミットがデプロイされるため、対象コミットを確認してください。`.dev.vars*`・`.env*`・`.cloudflare/`・`.wrangler/`・`dist/` は引き続きGit管理対象外です。D1のIDや公開URLは接続先を識別する情報で、アクセス権を与える認証情報ではありません。新しい秘密をCloudflare設定の平文変数 やViteの `VITE_*` に設定しないでください。
 
 ActionsはコミットSHAで固定し、`GITHUB_TOKEN` は `contents: read` のみに制限しています。checkoutの認証情報保持とpnpmの依存キャッシュを無効にし、ビルド成果物やログファイルをArtifactsへアップロードしません。Chromium用のUbuntuパッケージキャッシュはブラウザーE2Eジョブで使い、再利用前にAPTが更新した索引と照合します。PRの検証に本番Secretsは不要です。公開リポジトリではActionsログも公開される前提で、環境変数の一覧表示やshellのトレースを追加しないでください。[GitHubの安全な利用ガイド](https://docs.github.com/en/actions/reference/security/secure-use)
 
@@ -944,7 +924,7 @@ R2保存が成功してから、最新メモリ・反映履歴・版一覧を同
 
 ### デプロイをまたぐブラウザーアセットの保持
 
-本番デプロイは GitHub Actions の直列実行を使用します。手動で同じ手順を実行する場合は他の本番反映と重ねないでください。`deploy:workers` はWranglerで現在100%配信中の本体バージョンを特定し、本体バージョンに同梱した非秘密の変数 `PUFU_ASSET_RELEASE_SHA256` に記録したSHA-256を使ってHTTPSオリジンから目録を取得します。新しいビルドとパスが共通するファイルはダイジェストを照合し、旧版だけが使う JS・CSS・WASM・フォント・画像は公開中のバイト列を照合して本体の静的アセットに同梱します。ハッシュ付き出力専用の `dist/client/assets/` に可変の公開ファイルを配置しないでください。旧 HTML、テーマスクリプト等の可変パスをコピーする処理はありません。
+本番デプロイは GitHub Actions の直列実行を使用します。手動で同じ手順を実行する場合は他の本番反映と重ねないでください。`deploy:workers` は `cf` で現在100%配信中の本体バージョンを特定し、本体バージョンに同梱した非秘密の変数 `PUFU_ASSET_RELEASE_SHA256` に記録したSHA-256を使ってHTTPSオリジンから目録を取得します。新しいビルドとパスが共通するファイルはダイジェストを照合し、旧版だけが使う JS・CSS・WASM・フォント・画像は公開中のバイト列を照合してBuild Outputの一時コピーへ同梱します。そのコピーを `cf deploy --prebuilt --worker` で配備します。ハッシュ付き出力専用の `.cloudflare/output/v1/workers/default/assets/assets/` に可変の公開ファイルを配置しないでください。旧 HTML、テーマスクリプト等の可変パスをコピーする処理はありません。
 
 各ファイルは参照する最後のビルドが交代してから最低24時間保持します。交代時に対象ファイルに印を付け、次回の準備時にCloudflareが記録したそのデプロイの開始時刻から期限を算出します。期限後の次回デプロイで整理します。アセットは最大20,000件・各25 MiBで事前検査します。取得・照合・検査の失敗時はWorker更新前に停止します。初回導入前のビルドは対象外です。再ビルドしたファイルで過去の欠損を埋めません。
 

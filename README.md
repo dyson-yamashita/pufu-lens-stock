@@ -17,7 +17,7 @@
 
 ## ローカルで試す
 
-**Node.js 24.11.0以上（推奨24系） / pnpm 11.28.6** が必要です。Corepackを使う場合は、初回に `corepack enable` を実行します。
+**Node.js 24.22.0以上の24系（推奨）または26.12.0以上の26系 / pnpm 11.28.6** が必要です。Corepackを使う場合は、初回に `corepack enable` を実行します。
 
 ```sh
 pnpm install --frozen-lockfile
