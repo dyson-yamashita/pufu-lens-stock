@@ -2,7 +2,7 @@ APP_URL=http://localhost:5173
 LOCAL_DEMO_ENABLED=true
 # トップページに掲載する公開URLの /p/ に続くIDを表示順にカンマ区切りで指定します。
 FEATURED_PUBLIC_PROJECT_IDS=
-# trueにすると、WranglerのCloudflare認証を使ってWorkers AIへ接続します。
+# trueにすると、cfのCloudflare認証を使ってWorkers AIへ接続します。
 # 変更後は開発サーバーを再起動してください。
 WORKERS_AI_ENABLED=false
 # 意味検索を試す場合だけ、開発用Vectorizeの作成後に指定します。
@@ -18,7 +18,7 @@ AI_PUFU_PLAN_MODEL=@cf/deepseek-ai/deepseek-v4.1-flash-1017
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
-# X APIトークン保存用AES-256キー（64文字の16進数）。本番はWrangler Secretへ設定。
+# X APIトークン保存用AES-256キー（64文字の16進数）。本番はWorker Secretへ設定。
 # 値をGitへ追加しないでください。未設定時は登録を受け付けません。
 INTEGRATION_ENCRYPTION_KEY=
 

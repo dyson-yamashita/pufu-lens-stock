@@ -202,6 +202,10 @@ try {
   assert.ok(!pufu.isError);
   assert.deepEqual(pufu.structuredContent, {
     question_id: question.structuredContent.question.id,
+    question_ids: [],
+    stock_ids: [],
+    questions: [],
+    stocks: [],
     project_id: projectId,
     updated_at: null,
     projectScore: null,

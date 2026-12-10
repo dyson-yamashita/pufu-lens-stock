@@ -4,7 +4,7 @@
 
 ## 初回準備
 
-Node.js 24.11.0以上とpnpm 11.28.6が必要です。
+Node.js 24.22.0以上の24系（または26.12.0以上の26系）とpnpm 11.28.6が必要です。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -15,7 +15,7 @@ pnpm run e2e:ci
 
 ブラウザーは公式SDKの通常起動を使います。独自のTCPデバッグポートや外部CDP接続は追加しません。
 
-アプリは毎回ビルドします。動的loopbackポートと使い捨てのD1・R2・KVを使い、終了・中断時に削除します。既存の開発DB、本番リソース、Google認証、Workers AI、実サイトへの記事取得は使用しません。テスト用Workerには `.dev.vars` や本番のbinding・secretを引き継ぎません。通常のViteビルドが既存構成の `.dev.vars` を `dist/` へ複製する場合がありますが、テストはscratch内の新しい設定を使います。CIの失敗成果物に `dist/` は含めません。fixtureは既存のローカルデモログインと通常のAPIを使います。ブラウザーの外部originへの要求は遮断します。ビルド先の `dist/` を共有するため、E2Eを同じcheckoutで同時実行しないでください。
+アプリは毎回 `vite build --mode e2e` でビルドします。Viteのpreviewは `.cloudflare/output` の一時コピーを使い、実行ごとに動的loopbackポートと使い捨てのD1・R2・KVを用意します。終了・中断時に一時コピーとデータを削除します。`.dev.vars` と `.env` の読み込みを無効にし、既存の開発DB、本番リソース、Google認証、Workers AI、実サイトへの記事取得は使用しません。CIの失敗成果物にビルド出力は含めません。fixtureは既存のローカルデモログインと通常のAPIを使います。ブラウザーの外部originへの要求は遮断します。ビルド出力を共有するため、同じcheckoutでの実行は順番に行ってください。
 
 ## 保護する操作
 

@@ -35,7 +35,7 @@ description: Use when the user asks to register, publish, schedule, correct, or 
    ```
 
 3. `pnpm announcements:register --file <JSONファイル> --dry-run`で入力と通知有無・公開日時を確認。本番対象ならdry-runにも`--remote`を付けて対象表示を一致させる。dry-runはDBに書き込まず外部通信もしない。通知ありは`notify: true`とミリ秒付きUTCの`notifyAt`、公開はミリ秒付きUTCの`publishedAt`を指定する。
-4. 授権された対象へ同じコマンドから`--dry-run`だけ外して登録する。本番は通常のproductionビルド後の`dist/pufu_lens_stock/wrangler.json`と管理者のCloudflare認証が必要。鍵や認証情報をチャット・コマンド引数・PRへ出さない。認証や対象DBが未確認なら本番書き込みを推測で行わない。
+4. 授権された対象へ同じコマンドから`--dry-run`だけ外して登録する。本番は`pnpm run build:production` の成果物と管理者のCloudflare認証が必要。鍵や認証情報をチャット・コマンド引数・PRへ出さない。認証や対象DBが未確認なら本番書き込みを推測で行わない。
 5. 公開後はお知らせ画面の本文と通知指定を照合する。通知ありなら管理者の配信台帳で受理・失敗を確認。`sent`は開封や端末到達の保証ではない。報告は記事ID・対象DB・公開日時・通知あり/なし・配信日時・確認結果を短く示す。
 
 ## 訂正・停止

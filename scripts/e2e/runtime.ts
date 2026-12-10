@@ -1,7 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
-import { cp, lstat, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
+import { readBuildOutput } from '@cloudflare/build-output-utils';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -34,12 +35,20 @@ export function child(
   return proc;
 }
 export async function stop(proc: ChildProcess) {
-  const kill = (signal: NodeJS.Signals) => {
-    try {
-      if (process.platform === 'win32') proc.kill(signal);
-      else if (proc.pid) process.kill(-proc.pid, signal);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  const kill = async (signal: NodeJS.Signals) => {
+    for (const retry of [true, false]) {
+      try {
+        if (process.platform === 'win32') proc.kill(signal);
+        else if (proc.pid) process.kill(-proc.pid, signal);
+        return;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === 'ESRCH') return;
+        // macOS can report EPERM for a group while exited children are being reaped.
+        const exited = proc.exitCode !== null || proc.signalCode !== null;
+        if (!retry || !exited || process.platform !== 'darwin' || code !== 'EPERM') throw error;
+        await delay(100);
+      }
     }
   };
   // リーダーが先に終了していても、所有グループの子孫を残さない。
@@ -47,7 +56,7 @@ export async function stop(proc: ChildProcess) {
   const closed = running
     ? new Promise<void>((done) => proc.once('close', () => done()))
     : Promise.resolve();
-  kill('SIGTERM');
+  await kill('SIGTERM');
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
     closed,
@@ -56,7 +65,7 @@ export async function stop(proc: ChildProcess) {
     }),
   ]);
   if (timer) clearTimeout(timer);
-  kill('SIGKILL');
+  await kill('SIGKILL');
   owned.delete(proc);
 }
 export async function command(args: string[], env: NodeJS.ProcessEnv, cwd = repo): Promise<string> {
@@ -99,8 +108,7 @@ export async function withRuntime<T>(
   run: (url: string, env: NodeJS.ProcessEnv) => Promise<T>,
 ): Promise<T> {
   const env = runnerEnvironment(process.env, mode);
-  const scratch = await mkdtemp(join(tmpdir(), 'pufu-e2e-'));
-  env.WRANGLER_LOG_PATH = join(scratch, 'wrangler.log');
+  const scratch = await mkdtemp(join(await realpath(tmpdir()), 'pufu-e2e-'));
   interrupted = false;
   let server: ChildProcess | undefined;
   const onSignal = () => {
@@ -112,7 +120,8 @@ export async function withRuntime<T>(
   process.once('SIGTERM', onSignal);
   try {
     console.log('E2E用アプリをビルドします。');
-    await command([join(repo, 'node_modules/vite/bin/vite.js'), 'build'], env);
+    const vite = join(repo, 'node_modules/vite/bin/vite.js');
+    await command([vite, 'build', '--mode', 'e2e'], env);
     const portServer = createServer();
     await new Promise<void>((done, reject) => {
       portServer.once('error', reject);
@@ -124,25 +133,25 @@ export async function withRuntime<T>(
     const port = address.port;
     await new Promise<void>((done) => portServer.close(() => done()));
     const url = `http://127.0.0.1:${port}`;
-    const built = JSON.parse(
-      await readFile(join(repo, 'dist/pufu_lens_stock/wrangler.json'), 'utf8'),
-    );
-    const workerDir = join(scratch, 'worker');
-    // Copy executable modules only, never .dev.vars, configuration or source maps.
-    await cp(join(repo, 'dist/pufu_lens_stock'), workerDir, {
+    // The test entrypoint and dummy bindings only exist in this disposable build copy.
+    await cp(join(repo, '.cloudflare/output'), join(scratch, '.cloudflare/output'), {
       recursive: true,
-      filter: async (path) => (await lstat(path)).isDirectory() || /\.(?:m?js|wasm)$/.test(path),
     });
+    const { workers } = await readBuildOutput(scratch);
+    const { bundleDir, config, configPath } = workers.default;
+    if (!bundleDir || !config.manifest) throw new Error('E2E用のWorkerビルドが見つかりません。');
+    const { manifest } = config;
+    const workerDir = bundleDir;
     const network = await transform(
       await readFile(join(workspace, 'src/article-network.ts'), 'utf8'),
       { loader: 'ts', format: 'esm', target: 'es2022' },
     );
     await writeFile(join(workerDir, 'article-network.mjs'), network.code);
     await writeFile(
-      join(workerDir, 'entry.mjs'),
+      join(workerDir, 'e2e-entry.mjs'),
       `
 import { handleArticleControl } from './article-network.mjs';
-import worker, { ArticleWorkflow, MemoryWorkflow } from './${built.main}';
+import worker, { ArticleWorkflow, MemoryWorkflow } from ${JSON.stringify('./' + manifest.mainModule)};
 export { ArticleWorkflow, MemoryWorkflow };
 export default { ...worker, async fetch(request, env, ctx) {
   const url = new URL(request.url);
@@ -163,80 +172,56 @@ export default { ...worker, async fetch(request, env, ctx) {
 } };
 `,
     );
-    const config = join(scratch, 'wrangler.json');
+    const variables = {
+      APP_URL: url,
+      LOCAL_DEMO_ENABLED: 'true',
+      AI_MODEL: 'e2e-no-ai',
+      // 同じデモ利用者の枠をシナリオ間で使い切らないようにする。
+      AI_MEMORY_DAILY_LIMIT: '200',
+    };
     await writeFile(
-      config,
+      configPath,
       JSON.stringify({
-        name: 'pufu-lens-e2e',
-        main: join(workerDir, 'entry.mjs'),
-        compatibility_date: '2026-07-30',
-        compatibility_flags: ['nodejs_compat', 'global_fetch_strictly_public'],
-        no_bundle: true,
-        rules: built.rules,
-        find_additional_modules: built.find_additional_modules,
-        assets: {
-          binding: 'ASSETS',
-          directory: join(repo, 'dist/client'),
-          not_found_handling: 'single-page-application',
-          run_worker_first: built.assets.run_worker_first,
+        ...config,
+        assets: { ...config.assets, notFoundHandling: 'single-page-application' },
+        env: {
+          ...Object.fromEntries(
+            Object.entries(config.env ?? {}).filter(([, binding]) => binding.type !== 'secret'),
+          ),
+          ...Object.fromEntries(
+            Object.entries(variables).map(([key, value]) => [key, { type: 'text', value }]),
+          ),
         },
-        d1_databases: [
-          {
-            binding: 'DB',
-            database_name: 'stock-db',
-            database_id: '00000000-0000-0000-0000-000000000000',
-            migrations_dir: join(repo, 'migrations'),
+        manifest: {
+          ...manifest,
+          mainModule: 'e2e-entry.mjs',
+          modules: {
+            ...manifest.modules,
+            'e2e-entry.mjs': { type: 'esm' },
+            'article-network.mjs': { type: 'esm' },
           },
-        ],
-        r2_buckets: [
-          { binding: 'CONTENT', bucket_name: 'e2e-content' },
-          { binding: 'MEMORY_HISTORY', bucket_name: 'e2e-memory-history' },
-        ],
-        kv_namespaces: [{ binding: 'OAUTH_KV', id: '00000000000000000000000000000000' }],
-        ratelimits: built.ratelimits,
-        workflows: built.workflows,
-        vars: {
-          APP_URL: url,
-          LOCAL_DEMO_ENABLED: 'true',
-          AI_MODEL: 'e2e-no-ai',
-          // 同一のデモ利用者を使うシナリオ間で日次枠を使い切らないようにする。
-          // 本番の日次枠は Vitest の利用制限テストで検証する。
-          AI_MEMORY_DAILY_LIMIT: '200',
         },
       }),
     );
-    const wrangler = join(repo, 'node_modules/wrangler/bin/wrangler.js');
-    const state = join(scratch, 'state');
     await command(
-      [
-        wrangler,
-        'd1',
-        'migrations',
-        'apply',
-        'stock-db',
-        '--local',
-        '--config',
-        config,
-        '--persist-to',
-        state,
-      ],
+      [join(repo, 'scripts/migrate-d1.ts'), '--persist-to', join(scratch, '.cloudflare/state')],
       env,
     );
     let log = '';
     server = child(
       [
-        wrangler,
-        'dev',
-        '--local',
-        '--ip',
+        vite,
+        'preview',
+        scratch,
+        '--config',
+        join(repo, 'vite.config.ts'),
+        '--mode',
+        'e2e',
+        '--host',
         '127.0.0.1',
         '--port',
         String(port),
-        '--config',
-        config,
-        '--persist-to',
-        state,
-        '--show-interactive-dev-session=false',
+        '--strictPort',
       ],
       env,
       repo,
@@ -250,26 +235,27 @@ export default { ...worker, async fetch(request, env, ctx) {
       checkInterrupted();
       if (server.exitCode !== null || server.signalCode !== null)
         throw new Error(`E2Eサーバーの起動に失敗しました。\n${log}`);
-      if (log.includes('Ready on')) {
-        try {
-          const response = await fetch(`${url}/api/config`, { signal: AbortSignal.timeout(1500) });
-          const config = (await response.json()) as { demo?: boolean; appUrl?: string };
-          if (response.ok && config.demo === true) {
-            ready = true;
-            break;
-          }
-        } catch {
-          /* 起動完了まで待つ。 */
+      try {
+        const response = await fetch(`${url}/api/config`, { signal: AbortSignal.timeout(1500) });
+        const config = (await response.json()) as { demo?: boolean; appUrl?: string };
+        if (response.ok && config.demo === true && config.appUrl === url) {
+          ready = true;
+          break;
         }
+      } catch {
+        /* 起動完了まで待つ。 */
       }
       await delay(100);
     }
     if (!ready) throw new Error(`E2Eサーバーが起動しませんでした。\n${log}`);
     return await run(url, { ...env, PUFU_E2E_URL: url });
   } finally {
-    await Promise.all([...owned].map(stop));
-    process.removeListener('SIGINT', onSignal);
-    process.removeListener('SIGTERM', onSignal);
-    await rm(scratch, { recursive: true, force: true });
+    try {
+      await Promise.all([...owned].map(stop));
+    } finally {
+      process.removeListener('SIGINT', onSignal);
+      process.removeListener('SIGTERM', onSignal);
+      await rm(scratch, { recursive: true, force: true });
+    }
   }
 }

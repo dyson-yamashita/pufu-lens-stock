@@ -1,4 +1,4 @@
-/** Paths that must hit the Worker first so documentSecureHeaders apply. Keep in sync with wrangler.jsonc run_worker_first. */
+/** Paths that must hit the Worker first so documentSecureHeaders apply. Keep in sync with cloudflare.config.ts runWorkerFirst. */
 export const publicDocumentRoutes = [
   '/',
   '/en',

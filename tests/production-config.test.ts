@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
+import { stockWorker } from '../cloudflare.config';
 import {
   productionAppUrl,
   productionResourceIds,
@@ -17,13 +17,25 @@ describe('任意の検索インデックス名', () => {
 });
 
 describe('本番の workers.dev 公開', () => {
-  it('本番の stock Worker で workers.dev と preview URL を無効のままにする', async () => {
-    const source = await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
-    const production = source.match(/"production"\s*:\s*\{([\s\S]*?)\n {4}\}/)?.[1] ?? '';
-    expect(production).toMatch(/"workers_dev"\s*:\s*false\b/);
-    expect(production).toMatch(/"preview_urls"\s*:\s*false\b/);
-    expect(production).not.toMatch(/"workers_dev"\s*:\s*true\b/);
-    expect(production).not.toMatch(/"preview_urls"\s*:\s*true\b/);
+  it('本番の本体は既存のカスタムドメインでのみ公開する', () => {
+    const worker = stockWorker('prod', {
+      APP_URL: 'https://pufu-lens.dev/',
+      D1_DATABASE_ID: '11111111-1111-4111-8111-111111111111',
+      OAUTH_KV_ID: '11111111111111111111111111111111',
+    });
+    expect(worker).toMatchObject({
+      domains: ['pufu-lens.dev'],
+      workersDev: false,
+      previewUrls: false,
+      unsafe: { metadata: { keep_bindings: ['plain_text', 'json', 'secret_text', 'secret_key'] } },
+      env: {
+        APP_URL: { type: 'text', value: 'https://pufu-lens.dev' },
+        LOCAL_DEMO_ENABLED: { type: 'text', value: 'false' },
+        DB: { type: 'd1', id: '11111111-1111-4111-8111-111111111111' },
+        OAUTH_KV: { type: 'kv', id: '11111111111111111111111111111111' },
+      },
+    });
+    expect(Object.values(worker.env)).not.toContainEqual({ type: 'secret' });
   });
 });
 

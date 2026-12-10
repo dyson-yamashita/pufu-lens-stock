@@ -1,6 +1,7 @@
 node_modules/
 .pnpm-store/
 dist/
+.cloudflare/
 .wrangler/
 .dev.vars
 .dev.vars.*

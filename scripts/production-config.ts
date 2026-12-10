@@ -32,10 +32,12 @@ export function productionResourceIds(env: NodeJS.ProcessEnv) {
   if (
     !databaseId ||
     !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(databaseId) ||
-    databaseId === '00000000-0000-0000-0000-000000000000'
+    databaseId === '00000000-0000-0000-0000-000000000000' ||
+    databaseId.toLowerCase() === localDatabaseId
   )
     throw new Error('本番ビルドには環境変数 D1_DATABASE_ID に実際のD1 IDを設定してください。');
   if (!oauthKvId || !/^[\da-f]{32}$/i.test(oauthKvId) || /^0+$/.test(oauthKvId))
     throw new Error('本番ビルドには環境変数 OAUTH_KV_ID に実際のKV IDを設定してください。');
   return { databaseId, oauthKvId };
 }
+export const localDatabaseId = '586803e0-cd34-451e-a415-d236562a3839';
