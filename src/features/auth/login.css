@@ -175,12 +175,15 @@
 }
 .what-you-can-do-heading {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 10px;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
 }
 .what-you-can-do-item h3 {
-  margin: 0;
+  margin: 10px 0 6px;
+  text-wrap: balance;
   font-size: 17px;
   line-height: 1.7;
 }
@@ -429,6 +432,9 @@
   line-height: 1.55;
   text-wrap: balance;
   color: var(--text);
+}
+.journey-scene h3:lang(ja) {
+  word-break: keep-all;
 }
 .journey-scene p {
   margin: 0 auto;
@@ -745,8 +751,7 @@
   border-radius: 14px;
   background: var(--selected);
 }
-.home-integration > svg,
-.home-use-case-icon {
+.home-integration > svg {
   flex-shrink: 0;
   color: var(--primary);
 }
