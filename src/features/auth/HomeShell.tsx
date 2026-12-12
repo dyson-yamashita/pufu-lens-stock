@@ -33,7 +33,7 @@ export default function HomeShell({ language }: { language: Language }) {
           {tr('home.description_body')}
         </p>
         <a href={manualPath(language)}>{tr('home.view_manual')}</a>
-        <HomeSections language={language} />
+        <HomeSections language={language} interactive={false} />
         <section aria-labelledby="public-directory-heading">
           <h2 id="public-directory-heading">{tr('ui.public_projects.public_projects')}</h2>
           <p className="public-lead">

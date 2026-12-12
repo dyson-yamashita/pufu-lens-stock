@@ -110,8 +110,9 @@
   margin: 24px 0 21px;
   color: var(--text);
 }
-.login-copy h1 span {
-  color: var(--accent);
+.login-copy h1:lang(ja) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .login-copy > p {
   font-size: 13px;
@@ -120,6 +121,7 @@
 }
 .login-copy .login-description {
   font-size: 15px;
+  text-wrap: balance;
 }
 .google-button {
   --button: var(--login-button);
@@ -161,7 +163,6 @@
   margin: 0 0 28px;
   font-size: 24px;
 }
-.home-entry-list,
 .use-case-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -169,9 +170,8 @@
 }
 .what-you-can-do-item {
   min-width: 0;
-  padding: 24px;
-  border-radius: 14px;
-  background: var(--card);
+  padding: 20px 0;
+  border-top: 1px solid var(--border);
 }
 .what-you-can-do-heading {
   display: flex;
@@ -349,49 +349,381 @@
   gap: 8px;
   min-height: 44px;
 }
-.home-section-intro,
+.journey {
+  --mint: #28cbb2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background:
+    radial-gradient(
+      ellipse 70% 26% at 50% 24%,
+      color-mix(in srgb, var(--mint) 8%, transparent),
+      transparent
+    ),
+    linear-gradient(var(--page), var(--wash) 18%, var(--page) 46%, var(--wash) 78%, var(--page));
+}
+.journey-intro {
+  position: relative;
+  overflow: clip;
+  margin: 0;
+  padding: 14px 0 96px;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+}
+.journey-intro a,
+.journey .text-link,
+.home-start-guide a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  color: var(--primary);
+}
+.journey-intro a {
+  flex-direction: column;
+}
+.journey-intro a:hover,
+.home-start-guide a:hover,
+.journey .text-link:hover {
+  color: var(--primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.journey-network {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: clamp(820px, 100%, 1750px);
+  height: 100%;
+  color: var(--button);
+  pointer-events: none;
+}
+.home-entry-list {
+  margin: auto;
+  max-width: 976px;
+  padding: 22px 24px 0;
+}
+.journey-scene {
+  text-wrap: balance;
+  line-height: 1.85;
+}
+.journey-label,
+.journey-scene span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.journey-label {
+  scroll-margin-top: 10vh;
+}
+.journey-scene h3,
+.home-start-guide h2 {
+  margin: 16px auto;
+  font-size: clamp(25px, 3vw, 40px);
+  font-weight: 600;
+  line-height: 1.55;
+  text-wrap: balance;
+  color: var(--text);
+}
+.journey-scene p {
+  margin: 0 auto;
+  color: var(--muted);
+  max-width: 44em;
+}
+.home-entry-example {
+  display: flex;
+  align-items: stretch;
+  gap: 36px;
+  margin: 44px auto 0;
+  text-align: left;
+  text-wrap: pretty;
+}
+.journey-sources {
+  justify-content: center;
+  gap: 8%;
+}
+.journey-sources > div {
+  width: 40%;
+  background: var(--card);
+  padding: 24px 30px 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 12px 36px -18px var(--shadow);
+  transform: rotate(-3deg);
+}
+.journey-sources > div + div {
+  transform: rotate(3deg);
+}
+.journey-sources span {
+  justify-content: flex-start;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.journey-join {
+  display: block;
+  margin: 0 auto;
+  width: 48%;
+  height: 80px;
+  color: var(--button);
+}
+.journey-dialogue {
+  max-width: 680px;
+  margin: 0 auto;
+}
+.journey-dialogue span,
+.journey-next span {
+  padding-top: 18px;
+}
+.journey-dialogue p:first-of-type,
+.journey-next p {
+  color: var(--text);
+  font-size: clamp(19px, 2vw, 25px);
+  line-height: 1.7;
+  font-weight: 500;
+  margin-top: 12px;
+}
+.journey-dialogue p:last-child,
+.journey-reflection .journey-result {
+  width: fit-content;
+  margin: 28px auto 0;
+  border-radius: 20px 20px 2px 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 18px 26px;
+}
+.journey-dialogue p:last-child {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.journey-dialogue p svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.journey-choices {
+  min-width: 0;
+  border: 0;
+  max-width: 800px;
+  padding: 0;
+  gap: 18px;
+}
+.journey-choices label {
+  margin: 0;
+  font-size: inherit;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  font-weight: 500;
+  padding: 20px 24px;
+  background: var(--card);
+  border: 1px solid var(--field-border);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.journey-choices label:hover {
+  border-color: var(--primary);
+}
+.journey-choices label:has(:checked) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  background: var(--selected);
+}
+.journey-choices input[type='radio'] {
+  accent-color: var(--primary);
+  flex-shrink: 0;
+  margin: 0;
+  height: 20px;
+  width: 20px;
+  cursor: pointer;
+}
+.journey-plan > div {
+  flex: 1;
+  position: relative;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 20px 24px;
+}
+.journey-plan dt {
+  font-size: 13px;
+  color: var(--primary);
+  font-weight: 600;
+}
+.journey-plan dd {
+  margin: 8px 0 0;
+}
+.journey-plan > div:first-child {
+  background: var(--selected);
+}
+.journey-plan > div:last-child {
+  border-color: var(--mint);
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--mint) 14%, transparent);
+}
+.journey-plan > div + div::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 38px;
+  height: 2px;
+  background: var(--mint);
+}
+.journey-reflection .journey-result {
+  max-width: 34em;
+  margin-bottom: 56px;
+}
+.journey-next {
+  max-width: 630px;
+  margin: auto;
+  padding: 0 12px 24px;
+}
+.journey-next p {
+  color: var(--primary);
+}
+.journey-dialogue::after,
+.journey-pufu::after {
+  content: '';
+  display: block;
+  width: 2px;
+  height: clamp(80px, 14vh, 144px);
+  margin: 28px auto;
+  background: linear-gradient(var(--button), var(--mint));
+  transform-origin: top;
+}
+.journey-branch {
+  width: min(100%, 800px);
+  height: 112px;
+  margin: 0 auto 24px;
+  display: block;
+  color: var(--button);
+}
 .home-start-guide,
 .home-integration p {
   color: var(--muted);
   font-size: 14px;
   line-height: 1.9;
 }
-.what-you-can-do > .home-section-intro {
-  margin: -12px 0 28px;
-}
-.home-entry {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  border: 1px solid var(--border);
-}
-.home-card-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  background: var(--selected);
-  color: var(--primary);
-}
-.home-entry-example {
-  margin-top: auto;
-  padding: 16px;
-  background: var(--wash);
-  border-radius: 10px;
-}
-.home-entry-example > span {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.home-entry-example > p {
-  color: var(--text);
-}
 .home-start-guide {
-  margin: 22px 0;
+  margin: 32px 0 64px;
+  text-align: center;
+}
+.home-start-guide p {
+  margin: 6px auto;
+  text-wrap: balance;
+}
+.home-start-guide a {
+  margin-top: 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .journey-sources > div:first-child {
+      --shift: -4%;
+    }
+    .journey-sources > div:last-child {
+      --shift: 4%;
+    }
+    .journey-sources > div,
+    .journey-plan,
+    .journey-next {
+      animation: journey-connect linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 45%;
+    }
+    .journey-branch,
+    .journey-dialogue::after,
+    .journey-pufu::after {
+      animation: journey-grow linear both;
+      animation-timeline: view();
+      animation-range: cover 8% cover 48%;
+    }
+    .journey-branch {
+      animation-name: journey-trace;
+    }
+  }
+}
+@keyframes journey-trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes journey-connect {
+  from {
+    opacity: 0.35;
+    translate: var(--shift, 0) 48px;
+    scale: 0.93;
+  }
+}
+@keyframes journey-grow {
+  from {
+    scale: 1 0;
+  }
+}
+@media (max-width: 760px) {
+  .journey-intro {
+    padding: 14px 0 54px;
+    font-size: 14px;
+  }
+  .journey-scene {
+    font-size: 15px;
+  }
+  .home-entry-example {
+    flex-direction: column;
+    margin-top: 30px;
+    gap: 14px;
+  }
+  .journey-sources > div {
+    width: 94%;
+    padding: 16px 20px 22px;
+    transform: rotate(-2deg);
+  }
+  .journey-sources > div + div {
+    align-self: flex-end;
+    transform: rotate(2deg);
+  }
+  .journey-branch {
+    display: none;
+  }
+  .journey-question::after,
+  .journey-join {
+    content: '';
+    display: block;
+    width: 2px;
+    height: 52px;
+    margin: 22px auto;
+    background: linear-gradient(var(--button), var(--mint));
+  }
+  .journey-join path {
+    display: none;
+  }
+  .journey-choices label,
+  .journey-plan > div {
+    padding: 16px 18px;
+  }
+  .journey-plan > div + div::before {
+    top: auto;
+    bottom: 100%;
+    left: 50%;
+    width: 2px;
+    height: 16px;
+  }
+  .journey-plan dd {
+    margin-top: 4px;
+  }
+  .home-start-guide {
+    margin: 20px 0 42px;
+  }
 }
 .home-integration {
   display: flex;
@@ -418,27 +750,40 @@
   min-height: 44px;
 }
 @media (max-width: 760px) {
-  .home-entry-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .home-integration {
     flex-wrap: wrap;
   }
   .home-integration > div {
     flex: 1 1 200px;
   }
+  .login-copy .login-description {
+    font-size: 14px;
+    line-height: 1.9;
+  }
   .login-copy h1 {
+    margin: 0 0 16px;
     font-size: clamp(28px, 7.6vw, 38px);
     letter-spacing: -1px;
   }
-}
-
-@media (max-width: 760px) {
   .login-page > header {
     flex-wrap: wrap;
     gap: 12px;
   }
   .login-header-links {
     gap: 8px 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .login-main .login-art {
+    margin-block: -12px -26px;
+    justify-self: center;
+    margin-inline: auto;
+    width: min(100%, 380px);
+  }
+}
+@media (max-width: 360px) {
+  .login-main .login-art {
+    transform: scale(0.64);
   }
 }
