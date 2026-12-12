@@ -467,19 +467,16 @@ export const en: Record<string, string> = {
   'ui.app.step_mcp_title': 'Connect with AI via MCP',
   'ui.app.step_mcp_body':
     'Connect with ChatGPT and other AI apps to use stocks, questions, insights, and Pufu in conversation. Keep exploring any of the three starting points with the AI you already use.',
-  'ui.app.use_cases': 'Ways to use PufuLens',
-  'ui.app.use_case_learning_label': 'School project',
-  'ui.app.use_case_learning_title': 'Why do fewer students visit the library after school?',
+  'ui.app.use_cases': 'Other questions to explore',
+  'ui.app.use_case_learning_title': 'How can I use what I’ve read?',
   'ui.app.use_case_learning_body':
-    'Save an article about another school’s library. A question from AI prompts you to compare how many students visit at lunch and after school, and what they do there.',
-  'ui.app.use_case_photography_label': 'Photography',
-  'ui.app.use_case_photography_title': 'How can I give a familiar street a different mood?',
-  'ui.app.use_case_photography_body':
-    'Start with a question about the direction of light. Save morning and evening photos of the same spot and note how the shadows and colors change.',
-  'ui.app.use_case_work_label': 'At work',
-  'ui.app.use_case_work_title': 'What trips people up when opening the café?',
-  'ui.app.use_case_work_body':
-    'Use a Pufu to plan how to help new staff open the café on their own. Have someone follow the instructions and add photos wherever they get stuck.',
+    'Save articles and learning notes, then reflect with AI. Turn small daily discoveries into knowledge of your own.',
+  'ui.app.use_case_business_title': 'Could this idea become a business?',
+  'ui.app.use_case_business_body':
+    'Turn a challenge into a question and explore ways to make it happen. Move from an idea to concrete action.',
+  'ui.app.use_case_sharing_title': 'What do my teammates see?',
+  'ui.app.use_case_sharing_body':
+    'Share questions and Pufu to explore different perspectives. Find discoveries you would not have reached alone.',
   'ui.app.find_connections_beyond_what_you_read': 'Small insights open up new thoughts.',
   'ui.app.today_s_article': 'A question on your mind,',
   'ui.app.tomorrow_s_idea': 'a new perspective to explore.',

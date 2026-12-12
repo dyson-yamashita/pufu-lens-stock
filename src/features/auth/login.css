@@ -175,15 +175,12 @@
 }
 .what-you-can-do-heading {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--primary);
-  font-size: 14px;
-  font-weight: 600;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 .what-you-can-do-item h3 {
-  margin: 10px 0 6px;
-  text-wrap: balance;
+  margin: 0;
   font-size: 17px;
   line-height: 1.7;
 }
@@ -751,7 +748,8 @@
   border-radius: 14px;
   background: var(--selected);
 }
-.home-integration > svg {
+.home-integration > svg,
+.home-use-case-icon {
   flex-shrink: 0;
   color: var(--primary);
 }

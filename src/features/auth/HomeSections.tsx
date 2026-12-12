@@ -3,9 +3,9 @@ import {
   ArrowUp,
   Bookmark,
   BookOpen,
-  Camera,
   CircleHelp,
   FileText,
+  Lightbulb,
   MessagesSquare,
   Network,
   NotebookPen,
@@ -65,16 +65,15 @@ export default function HomeSections({ language, interactive = true }: HomeProps
           {(
             [
               ['learning', BookOpen],
-              ['photography', Camera],
-              ['work', Users],
+              ['business', Lightbulb],
+              ['sharing', Users],
             ] as const
           ).map(([useCase, Icon]) => (
             <article className="what-you-can-do-item" key={useCase}>
               <div className="what-you-can-do-heading">
-                <Icon size={18} aria-hidden="true" />
-                {tr(`ui.app.use_case_${useCase}_label`)}
+                <Icon className="home-use-case-icon" size={23} aria-hidden="true" />
+                <h3>{tr(`ui.app.use_case_${useCase}_title`)}</h3>
               </div>
-              <h3>{tr(`ui.app.use_case_${useCase}_title`)}</h3>
               <p>{tr(`ui.app.use_case_${useCase}_body`)}</p>
             </article>
           ))}

@@ -458,19 +458,16 @@ export const ja: Record<string, string> = {
   'ui.app.step_mcp_title': 'MCPでAIと繋がる',
   'ui.app.step_mcp_body':
     'ChatGPTなどのAIと連携し、ストック・問い・気づき・プ譜を会話の中で活用。3つの入口から始めた思考を、いつものAIと深められます。',
-  'ui.app.use_cases': 'PufuLensの活用例',
-  'ui.app.use_case_learning_label': '探究学習',
-  'ui.app.use_case_learning_title': '放課後の図書室、なぜ人が少ない？',
+  'ui.app.use_cases': 'こんな問いからも始められます',
+  'ui.app.use_case_learning_title': '読んだ本をどう活かそう？',
   'ui.app.use_case_learning_body':
-    'ほかの学校の図書室を紹介する記事をストック。AIの問いをヒントに、昼休みと放課後で利用する人の数や過ごし方を比べてみる。',
-  'ui.app.use_case_photography_label': '趣味・写真',
-  'ui.app.use_case_photography_title': 'いつもの道を、違う雰囲気で撮るには？',
-  'ui.app.use_case_photography_body':
-    '「光の向きで何が変わる？」と問いを残す。同じ場所で朝と夕方に撮った写真をストックし、影の長さや色の違いをメモする。',
-  'ui.app.use_case_work_label': '仕事・引き継ぎ',
-  'ui.app.use_case_work_title': 'カフェの開店準備、どこで迷う？',
-  'ui.app.use_case_work_body':
-    '「新人が一人で開店準備を終えられる」を目標にプ譜を描く。手順書を見ながら試してもらい、迷った箇所に写真を足す。',
+    '記事や学習記録を残して、AIと振り返る。日々の小さな発見を、自分だけの知識へ。',
+  'ui.app.use_case_business_title': 'このアイデアは事業になる？',
+  'ui.app.use_case_business_body':
+    '気になる課題から問いを立て、実現に向けた施策を考える。アイデアを具体的な行動へ。',
+  'ui.app.use_case_sharing_title': '仲間にはどう見えている？',
+  'ui.app.use_case_sharing_body':
+    '問いやプ譜を共有し、異なる視点から考える。一人では見つからなかった発見へ。',
   'ui.app.find_connections_beyond_what_you_read': '小さな気づきから、考えが広がる。',
   'ui.app.today_s_article': 'この疑問、',
   'ui.app.tomorrow_s_idea': 'どう考えよう？',
