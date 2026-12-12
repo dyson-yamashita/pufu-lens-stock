@@ -138,7 +138,7 @@ function QuestionLoop({ language, interactive }: HomeProps) {
             {tr('answer')}
           </p>
         </div>
-        <div className="journey-label" id="questions">
+        <div className="journey-label" id="journey-questions">
           <CircleHelp aria-hidden="true" size={18} />
           {tr('question_label')}
         </div>
@@ -147,7 +147,7 @@ function QuestionLoop({ language, interactive }: HomeProps) {
         <fieldset
           className="home-entry-example journey-choices"
           aria-labelledby="question-title"
-          aria-describedby="question-hint"
+          aria-describedby={interactive ? 'question-hint' : undefined}
           disabled={!interactive}
         >
           {(['time', 'anonymous'] as const).map((option) => (
@@ -217,7 +217,7 @@ function QuestionLoop({ language, interactive }: HomeProps) {
           </span>
           <p>{tr(`${question}.next`)}</p>
         </div>
-        <a className="text-link" href="#questions">
+        <a className="text-link" href="#journey-questions">
           <RotateCcw aria-hidden="true" size={16} />
           {tr('again')}
         </a>

@@ -529,7 +529,16 @@
   border-radius: 14px;
   cursor: pointer;
 }
-.journey-choices label:hover {
+/* The prerendered page only shows the default example. */
+.public-page .journey #question-hint,
+.public-page .journey-reflection a {
+  display: none;
+}
+.journey-choices:disabled label,
+.journey-choices:disabled input[type='radio'] {
+  cursor: default;
+}
+.journey-choices:enabled label:hover {
   border-color: var(--primary);
 }
 .journey-choices label:has(:checked) {
@@ -682,6 +691,9 @@
     flex-direction: column;
     margin-top: 30px;
     gap: 14px;
+  }
+  .journey-sources {
+    padding-inline: 10px;
   }
   .journey-sources > div {
     width: 94%;
