@@ -61,6 +61,10 @@ test('THEME-001 トップのスイッチでテーマを選び、再読込と言�
         ? '気づきを残し、AIと育て、次の一歩へ。'
         : 'Save insights. Grow them with AI. Take your next step.',
     );
+    await expect(browser.locator('#journey h3')).toHaveCount(4);
+    await expect(browser.locator('#journey h3').last()).toHaveText(
+      language === 'ja' ? '次は、何を確かめよう？' : 'What could we explore next?',
+    );
     await expect(browser.locator('.home-entry-list article')).toHaveCount(3);
     await expect(browser.locator('.home-entry-example')).toHaveCount(3);
     await expect(browser.locator('.home-integration')).toContainText('MCP');
@@ -71,7 +75,12 @@ test('THEME-001 トップのスイッチでテーマを選び、再読込と言�
     ).toBeVisible();
     expect(
       await browser.evaluate(() => {
-        const selectors = ['.login-copy', '.home-entry', '.home-integration', '#use-cases article'];
+        const selectors = [
+          '.login-copy',
+          '.journey-scene',
+          '.home-integration',
+          '#use-cases article',
+        ];
         return selectors.every((selector) =>
           [...document.querySelectorAll(selector)].every((node) => {
             const bounds = node.getBoundingClientRect();
@@ -94,6 +103,28 @@ test('THEME-001 トップのスイッチでテーマを選び、再読込と言�
   await checkLogo('light');
   await checkHome('ja');
   await app.screenshot('home-theme-light');
+  await browser.locator('a[href="#journey"]').click();
+  expect(
+    await browser.evaluate(() => {
+      const first = document.querySelector('#journey h3')!.getBoundingClientRect();
+      return first.top >= 0 && first.bottom <= window.innerHeight;
+    }),
+  ).toBe(true);
+  await app.screenshot('home-journey');
+  const questions = browser.locator('#journey input[type="radio"]');
+  await expect(questions).toHaveCount(2);
+  const plan = browser.locator('.journey-plan');
+  const next = browser.locator('.journey-next');
+  await expect(plan).toContainText('最初の3分');
+  await expect(next).toContainText('書いた意見');
+  await questions.last().click();
+  await expect(plan).toContainText('匿名');
+  await expect(next).toContainText('名前を伏せたまま');
+  await browser.keyboard.press('ArrowLeft');
+  await expect(plan).toContainText('最初の3分');
+  await expect(next).toContainText('書いた意見');
+  await browser.locator('a[href="#top"]').click();
+  expect(await browser.evaluate(() => window.scrollY)).toBe(0);
   await browser.reload();
   await expect(html).toHaveAttribute('data-theme', 'light');
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
