@@ -1,15 +1,17 @@
 import { HTTPException } from 'hono/http-exception';
 import type { PufuRelations, RelatedQuestion, RelatedStock } from '../../../shared/relations';
 import type { Env } from '../../env';
+import { allSources, type ReadSources } from './read-sources';
 
-export const stockRelationsJson = (alias: string) =>
-  `(SELECT json_group_array(json_object('id',s.id,'title',COALESCE(s.title,a.title))) FROM question_stocks qs JOIN stocks s ON s.id=qs.stock_id JOIN articles a ON a.id=s.article_id WHERE qs.question_id=${alias}.id ORDER BY s.id)`;
+export const stockRelationsJson = (alias: string, sources: ReadSources = allSources) =>
+  `(SELECT json_group_array(json_object('id',s.id,'title',COALESCE(s.title,a.title))) FROM question_stocks qs JOIN ${sources.stocks} s ON s.id=qs.stock_id JOIN articles a ON a.id=s.article_id WHERE qs.question_id=${alias}.id ORDER BY s.id)`;
 export const stockRelationsColumn = (alias: string) =>
   `${stockRelationsJson(alias)} AS stocks_json`;
 export const pufuRelationsColumns = (
   alias: string,
-) => `(SELECT json_group_array(json_object('id',q.id,'text',q.text,'source',q.source)) FROM pufu_questions pq JOIN questions q ON q.id=pq.question_id WHERE pq.pufu_id=${alias}.id ORDER BY q.id) AS questions_json,
-(SELECT json_group_array(json_object('id',s.id,'title',COALESCE(s.title,a.title))) FROM pufu_stocks ps JOIN stocks s ON s.id=ps.stock_id JOIN articles a ON a.id=s.article_id WHERE ps.pufu_id=${alias}.id ORDER BY s.id) AS stocks_json`;
+  sources: ReadSources = allSources,
+) => `(SELECT json_group_array(json_object('id',q.id,'text',q.text,'source',q.source)) FROM pufu_questions pq JOIN ${sources.questions} q ON q.id=pq.question_id WHERE pq.pufu_id=${alias}.id ORDER BY q.id) AS questions_json,
+(SELECT json_group_array(json_object('id',s.id,'title',COALESCE(s.title,a.title))) FROM pufu_stocks ps JOIN ${sources.stocks} s ON s.id=ps.stock_id JOIN articles a ON a.id=s.article_id WHERE ps.pufu_id=${alias}.id ORDER BY s.id) AS stocks_json`;
 export function withRelations<T extends object>(row: T) {
   const { questions_json, stocks_json, ...rest } = row as T & {
     questions_json?: string;

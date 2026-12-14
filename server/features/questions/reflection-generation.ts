@@ -1,3 +1,4 @@
+import { mcpSafeMemory } from '../memory/memory';
 import type { WorkflowStep } from 'cloudflare:workers';
 import { z } from 'zod';
 import { memorySchema, questionSchema } from '../../../shared/domain';
@@ -45,7 +46,7 @@ async function generateReflection(env: Env, job: Job) {
       p.name,p.description,p.auto_generate_questions,p.reflection_period,p.memory_revision,
       m.data_json,m.revision AS memory_data_revision
     FROM reflections r JOIN projects p ON p.id=r.project_id
-    LEFT JOIN memories m ON m.project_id=p.id AND m.user_id=p.user_id
+    LEFT JOIN memories m ON m.project_id=p.id AND m.user_id=p.user_id AND ${mcpSafeMemory}
     WHERE r.id=? AND p.user_id=? AND r.generation=? AND r.status='queued'`,
   )
     .bind(job.target_id, job.user_id, job.revision)
@@ -76,12 +77,12 @@ async function generateReflection(env: Env, job: Job) {
 
   const stocks = (
     await env.DB.prepare(
-      `SELECT s.id,p.memory_revision,substr(COALESCE(s.title,a.title),1,160) AS title,
+      `SELECT s.id,s.mcp_version,p.memory_revision,substr(COALESCE(s.title,a.title),1,160) AS title,
         substr(s.note,1,400) AS note,s.created_at,
         substr(COALESCE(
           CASE WHEN a.status='ready' AND json_valid(a.summary_json) THEN json_extract(a.summary_json,'$.overview') END,
           a.input_text,''),1,500) AS excerpt
-      FROM stocks s JOIN articles a ON a.id=s.article_id
+      FROM mcp_safe_stocks s JOIN articles a ON a.id=s.article_id
       JOIN projects p ON p.id=s.project_id AND p.user_id=s.user_id
       WHERE s.project_id=? AND s.user_id=? AND s.created_at>=? AND s.created_at<? AND s.created_at<=?
         AND ${usableReflectionStock}
@@ -100,11 +101,14 @@ async function generateReflection(env: Env, job: Job) {
         note: string;
         created_at: string;
         excerpt: string;
+        mcp_version: string;
         memory_revision: number;
       }>()
   ).results.reverse();
   // ストックと同じ照会で版を読み、待機中に済んだ要約と、読んだ後の更新を区別する。
-  const sourceRevision = stocks[0]?.memory_revision ?? reflection.memory_revision;
+  const sourceRevision = reflection.memory_revision;
+  if (stocks.length && stocks[0].memory_revision !== sourceRevision)
+    return { question: null, sourceRevision };
   if (stocks.length < (job.revision === 1 ? 3 : 1)) return { question: null, sourceRevision };
 
   const [pufuRows, priorRows] = await Promise.all([
@@ -186,6 +190,17 @@ async function generateReflection(env: Env, job: Job) {
   };
   const firstTitle = stocks[0].title;
   const demo = isDemo(env) && !env.AI;
+  // 許可取消などで入力の版が変わった場合は再利用しない。
+  const inputVersions = JSON.stringify(stocks.map(({ id, mcp_version }) => [id, mcp_version]));
+  const current = await env.DB.prepare(
+    `SELECT 1 FROM projects p WHERE id=? AND user_id=? AND memory_revision=?
+       AND NOT EXISTS (SELECT 1 FROM json_each(?) ref LEFT JOIN mcp_safe_stocks s
+         ON s.id=json_extract(ref.value,'$[0]') AND s.mcp_version=json_extract(ref.value,'$[1]')
+         AND s.project_id=p.id AND s.user_id=p.user_id WHERE s.id IS NULL)`,
+  )
+    .bind(reflection.project_id, job.user_id, sourceRevision, inputVersions)
+    .first();
+  if (!current) return { question: null, sourceRevision };
   const result = demo
     ? {
         question: {
@@ -273,6 +288,7 @@ discovery_context に、見えてきた関係・区別など（insight、一文�
   if (memory_ref !== null && !comparison) return { question: null, sourceRevision };
   return {
     sourceRevision,
+    inputVersions,
     question: {
       text: candidate.text,
       stocks: [...new Set(candidate.stocks)].map((ref) => stocks[ref - 1].id),
@@ -284,7 +300,7 @@ discovery_context に、見えてきた関係・区別など（insight、一文�
 
 export async function runReflection(env: Env, job: Job, step: WorkflowStep) {
   try {
-    const { question, cancelled, sourceRevision } = await aiStep(
+    const { question, cancelled, sourceRevision, inputVersions } = await aiStep(
       env,
       job,
       step,
@@ -307,9 +323,10 @@ export async function runReflection(env: Env, job: Job, step: WorkflowStep) {
           `WITH result AS (
             SELECT ?1 AS text,?2 AS stock_ids,?3 AS pufu_ids,?9 AS discovery_context_json
             FROM reflections r WHERE r.id=?4 AND ?1 IS NOT NULL
-              AND NOT EXISTS (
-                SELECT 1 FROM json_each(?2) ref LEFT JOIN stocks s
-                ON s.id=ref.value AND s.project_id=r.project_id AND s.user_id=?6 WHERE s.id IS NULL
+              AND EXISTS (SELECT 1 FROM projects WHERE id=r.project_id AND user_id=?6 AND memory_revision=?8)
+              AND ?10 IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM json_each(?10) ref LEFT JOIN mcp_safe_stocks s
+                ON s.id=json_extract(ref.value,'$[0]') AND s.mcp_version=json_extract(ref.value,'$[1]') AND s.project_id=r.project_id AND s.user_id=?6 WHERE s.id IS NULL
               )
               AND NOT EXISTS (
                 SELECT 1 FROM json_each(?3) ref LEFT JOIN pufu_scores pf
@@ -351,6 +368,7 @@ export async function runReflection(env: Env, job: Job, step: WorkflowStep) {
           sourceRevision ?? null,
           // デプロイ前に生成済みのジョブは、文脈なしの結果を保持していることがある。
           question?.discovery_context ? JSON.stringify(question.discovery_context) : null,
+          inputVersions ?? null,
         ),
         env.DB.prepare(
           "UPDATE processing_jobs SET status='done',error=NULL,updated_at=? WHERE id=? AND status='running'",

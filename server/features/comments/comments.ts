@@ -7,13 +7,15 @@ import type {
   listCommentsSchema,
 } from '../../../shared/comments';
 import type { Env, Principal } from '../../env';
+import { readSources } from '../relations/read-sources';
 import { projectScopeJson } from '../projects/project-access';
 
 // 同じ条件を参照とINSERTに利用し、認可後に対象が削除・移動されても孤立した記録を作らない。
 function targetQuery(principal: Principal, target: CommentTarget) {
+  const { stocks, questions } = readSources(principal);
   const sources = {
-    stock: 'stocks t JOIN projects p ON p.id = t.project_id',
-    question: 'questions t JOIN projects p ON p.id = t.project_id',
+    stock: `${stocks} t JOIN projects p ON p.id = t.project_id`,
+    question: `${questions} t JOIN projects p ON p.id = t.project_id`,
     pufu: 'pufu_scores t JOIN projects p ON p.id = t.project_id',
   };
   return {
@@ -85,9 +87,9 @@ export async function addComment(
     )
     .run();
   const row = await env.DB.prepare(
-    `SELECT ${columns} FROM comments c JOIN users u ON u.id = c.author_id WHERE c.id = ? AND c.author_id = ?`,
+    `SELECT ${columns} FROM comments c JOIN users u ON u.id = c.author_id WHERE c.id = ? AND c.author_id = ? AND EXISTS (${query.sql})`,
   )
-    .bind(id, principal.user.id)
+    .bind(id, principal.user.id, ...query.values)
     .first<CommentRow>();
   if (!row) throw new HTTPException(404, { message: 'コメントの対象が見つかりません。' });
   if (

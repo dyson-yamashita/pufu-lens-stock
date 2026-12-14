@@ -2,6 +2,7 @@ import { HTTPException } from 'hono/http-exception';
 import { type QuestionDetail } from '../../shared/domain';
 import { type PufuSummary } from '../../shared/pufu';
 import type { AppEnv, Env } from '../env';
+import { readSources } from '../features/relations/read-sources';
 import { canAccessProject, projectScopeJson } from '../features/projects/project-access';
 import { withRelations } from '../features/relations/relations';
 import { pufuColumns, questionColumns, questionJoins } from './queries';
@@ -24,13 +25,17 @@ export async function ownedProject(env: Env, userId: string, id: string) {
 
 export async function ownedStock(c: import('hono').Context<AppEnv>) {
   const stock = await c.env.DB.prepare(
-    'SELECT s.id, s.project_id, s.article_id, s.note, a.title AS article_title, a.source_type, a.source_url, a.status, a.generation, a.has_og_image, a.content_key, a.input_text, a.short_retrieved_text, a.skip_summary FROM stocks s JOIN articles a ON a.id = s.article_id WHERE s.id = ? AND s.user_id = ?',
+    `SELECT s.id,s.title,s.mcp_version,s.mcp_status,s.mcp_approved, s.project_id, s.article_id, s.note, a.title AS article_title, a.source_type, a.source_url, a.status, a.generation, a.has_og_image, a.content_key, a.input_text, a.short_retrieved_text, a.skip_summary FROM ${readSources(c.get('principal')).stocks} s JOIN articles a ON a.id = s.article_id WHERE s.id = ? AND s.user_id = ?`,
   )
     .bind(c.req.param('id'), c.get('principal').user.id)
     .first<{
       id: string;
       project_id: string;
       article_id: string;
+      title: string | null;
+      mcp_version: string;
+      mcp_status: string;
+      mcp_approved: number;
       note: string;
       article_title: string;
       source_type: 'url' | 'text';
@@ -49,8 +54,11 @@ export async function ownedStock(c: import('hono').Context<AppEnv>) {
 }
 
 export async function ownedQuestion(c: import('hono').Context<AppEnv>) {
+  const principal = c.get('principal');
+  const sources = readSources(principal);
+  const version = principal.kind === 'session' ? ', q.mcp_version' : '';
   const question = await c.env.DB.prepare(
-    `SELECT ${questionColumns}, q.note FROM ${questionJoins} WHERE q.id = ? AND p.user_id = ?`,
+    `SELECT ${questionColumns(sources)}, q.note${version} FROM ${questionJoins(sources)} WHERE q.id = ? AND p.user_id = ?`,
   )
     .bind(c.req.param('id'), c.get('principal').user.id)
     .first<QuestionDetail>();

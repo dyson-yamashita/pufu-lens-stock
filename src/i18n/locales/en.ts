@@ -343,6 +343,44 @@ export const en: Record<string, string> = {
   'ui.memory_history.historical_note':
     'This is a historical summary. The current situation and available sources may differ.',
 
+  'manual.mcp_safety_heading': 'Review a restricted stock, question, or insight',
+  'manual.mcp_safety_scope':
+    'Items that may contain instructions for AI or are awaiting a check are excluded from MCP and automatic memory and question generation. You can still read the original on the web. Publishing settings stay the same.',
+  'manual.mcp_safety_review':
+    'In the details, check the reason, text, and notes. If in doubt, keep the restriction. Only for content you trust, choose “Review permissions” and then “Allow this content after review”. Permission applies only to this version in this project. Revoke it on the same screen. If the source stock is restricted, review it first.',
+  'mcp_safety.review': 'Use restricted pending your review',
+  'mcp_safety.blocked': 'Use restricted for safety',
+  'mcp_safety.pending': 'Awaiting a safety check',
+  'mcp_safety.approved': 'You allowed this content',
+  'mcp_safety.reason.legacy':
+    'This article predates content checks. Review it before allowing access.',
+  'mcp_safety.reason.override': 'The text appears to ask AI to ignore earlier instructions.',
+  'mcp_safety.reason.disclosure':
+    'The text appears to ask for private information to be revealed or sent elsewhere.',
+  'mcp_safety.reason.concealment':
+    'The text appears to ask AI to hide actions or instructions from you.',
+  'mcp_safety.reason.tool': 'The text appears to request the use of an external tool.',
+  'mcp_safety.reason.memory':
+    'The text appears to ask AI to change its memory or future responses.',
+  'mcp_safety.reason.hidden': 'The text contains hidden or hard-to-see characters or passages.',
+  'mcp_safety.reason.source': 'The source stock is restricted. Review its details first.',
+  'mcp_safety.reason.pending': 'You can only allow content once the check is complete.',
+  'mcp_safety.restricted_scope':
+    'This item is excluded from MCP and automatic memory and question generation. You can still read the original on the web. Publishing settings stay the same.',
+  'mcp_safety.allowed_scope':
+    'MCP and automatic memory and question generation can use this item within your connection permissions and project settings. Publishing settings stay the same.',
+  'mcp_safety.allowed_question':
+    'Authorized apps can read this question or insight through MCP. Publishing settings and what goes into memory stay the same.',
+  'mcp_safety.confirm':
+    'A connected AI app could follow instructions in this content. Review the saved text and notes. Only allow content you trust.',
+  'mcp_safety.check': 'Review permissions',
+  'mcp_safety.keep': 'Keep restriction',
+  'mcp_safety.allow': 'Allow this content after review',
+  'mcp_safety.revoke': 'Revoke permission',
+  'mcp_safety.changed':
+    'This content has changed. Copy any unsaved edits, then reload the page and review the latest content.',
+  'mcp_safety.unavailable':
+    'Could not verify MCP restrictions. Copy any unsaved edits, then reload the page.',
   'manual.mcp_project_memory':
     'To read project memory from ChatGPT or another app, allow “Read project memories” when connecting through MCP, then ask for the memory of a specific project. Reconnect from the client to add this permission to an existing connection. The client can retrieve saved project memories and update status within the authorized scope; account-wide user memory is excluded. You can also list saved memory versions and retrieve their content by revision.',
   'pufu.title_too_long': 'Keep the title within 200 characters.',
@@ -693,7 +731,7 @@ export const en: Record<string, string> = {
   'ui.app.no_retrieved_text_is_available_for_sample_articles_open':
     'No retrieved text is available. For sample articles, open the original article.',
   'ui.app.note_saved_it_will_inform_questions_insights_and_memory':
-    'Note saved. It can inform reflections and memory.',
+    'Note saved. Unless restricted, it can inform reflections and memory.',
   'ui.app.note_and_destination_updated': 'Note and destination updated.',
   'ui.app.why_did_it_catch_your_attention_note': 'Why did it catch your attention? (note)',
   'ui.app.note_2': 'Note',

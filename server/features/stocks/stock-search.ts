@@ -1,10 +1,12 @@
-import type { Env } from '../../env';
+import { visibleImage } from './stock-images';
+import type { Env, Principal } from '../../env';
+import { readSources } from '../relations/read-sources';
 import { embedSearchText, SearchError, searchTimeout } from '../../infrastructure/ai/search-ai';
 import { observeOperation } from '../../infrastructure/diagnostics';
 import { projectListFilter } from '../projects/project-access';
 
 export type StockSearch = {
-  userId: string;
+  principal: Principal;
   projectId: string | null;
   projectIds?: string[] | null;
   q: string;
@@ -19,7 +21,7 @@ export type StockSearch = {
   min_score: number;
 };
 const candidateLimit = 100;
-const joins = 'stocks s JOIN articles a ON a.id=s.article_id JOIN projects p ON p.id=s.project_id';
+
 // D1のLIKEパターン上限（50バイト）を避け、従来と同じ英字の大小を区別しない部分一致にする。
 const match =
   '(instr(lower(COALESCE(s.title,a.title)),lower(?))>0 OR instr(lower(a.summary_json),lower(?))>0 OR instr(lower(s.note),lower(?))>0)';
@@ -27,13 +29,14 @@ const queryParams = (q: string) => [q, q, q];
 function filter(options: StockSearch) {
   const projects = projectListFilter(options.projectId, options.projectIds);
   return {
+    joins: `${readSources(options.principal).stocks} s JOIN articles a ON a.id=s.article_id JOIN projects p ON p.id=s.project_id`,
     where:
       's.user_id=? AND ' +
       projects.sql +
       " AND (?='all' OR (?='processing' AND a.status IN ('queued','extracting','summarizing')) OR a.status=?) AND (?='all' OR a.source_type=?)" +
       (options.favorite === 'true' ? ' AND s.is_favorite=1' : ''),
     params: [
-      options.userId,
+      options.principal.user.id,
       ...projects.params,
       options.status,
       options.status,
@@ -51,7 +54,8 @@ function columns(detail: StockSearch['detail']) {
          (SELECT id,filename FROM stock_images WHERE stock_id=s.id AND status='ready' ORDER BY created_at,id)
        ) AS image_previews_json`;
 }
-function serialize(row: Record<string, unknown>, detail: StockSearch['detail']) {
+function serialize(row: Record<string, unknown>, options: StockSearch) {
+  const { detail } = options;
   const data = { ...row };
   delete data.search_entry_id;
   delete data.search_ready;
@@ -75,11 +79,13 @@ function serialize(row: Record<string, unknown>, detail: StockSearch['detail']) 
   return {
     ...stock,
     summary: stock.status !== 'failed' && summary_json ? JSON.parse(String(summary_json)) : null,
-    image_previews: JSON.parse(String(image_previews_json)),
+    image_previews: (
+      JSON.parse(String(image_previews_json)) as { id: string; filename: string }[]
+    ).map((image) => visibleImage(options.principal, image)),
   };
 }
 async function keyword(env: Env, options: StockSearch) {
-  const { where, params } = filter(options);
+  const { joins, where, params } = filter(options);
   const direction = options.order === 'asc' ? 'ASC' : 'DESC';
   const bound = [...params, ...queryParams(options.q)];
   const [rows, totals] = await observeOperation('d1', 'stocks_keyword', () =>
@@ -106,7 +112,7 @@ async function keyword(env: Env, options: StockSearch) {
   );
   const total = Number(totals.results[0].count);
   return {
-    stocks: rows.results.map((row) => serialize(row, options.detail)),
+    stocks: rows.results.map((row) => serialize(row, options)),
     total,
     page: options.page,
     pageSize: options.limit,
@@ -119,7 +125,7 @@ async function keyword(env: Env, options: StockSearch) {
 type Candidate = { id: string; created_at: string; vector_id?: string };
 async function semantic(env: Env, options: StockSearch) {
   if (!env.AI || !env.SEARCH_INDEX) throw new SearchError('not_configured');
-  const { where, params } = filter(options);
+  const { joins, where, params } = filter(options);
   const coverage = await env.DB.prepare(
     'SELECT COUNT(*) AS total,COALESCE(SUM(e.ready),0) AS indexed FROM ' +
       joins +
@@ -148,7 +154,7 @@ async function semantic(env: Env, options: StockSearch) {
       : [];
   let matches: VectorizeMatch[] = [];
   if (coverage!.indexed) {
-    const values = await embedSearchText(env, options.userId, options.q, 'query');
+    const values = await embedSearchText(env, options.principal.user.id, options.q, 'query');
     try {
       const selected = options.projectId ? [options.projectId] : options.projectIds;
       // Keep each metadata filter bounded, then rank the union across selected projects.
@@ -161,7 +167,7 @@ async function semantic(env: Env, options: StockSearch) {
           groups.map((group) =>
             env.SEARCH_INDEX!.query(values, {
               topK: candidateLimit,
-              namespace: options.userId,
+              namespace: options.principal.user.id,
               returnValues: false,
               returnMetadata: 'none',
               ...(group
@@ -262,7 +268,7 @@ async function semantic(env: Env, options: StockSearch) {
       .map((row) => [String(row.id), row]),
   );
   return {
-    stocks: ids.flatMap((id) => (byId.has(id) ? [serialize(byId.get(id)!, options.detail)] : [])),
+    stocks: ids.flatMap((id) => (byId.has(id) ? [serialize(byId.get(id)!, options)] : [])),
     total: ordered.length,
     page: options.page,
     pageSize: options.limit,
@@ -276,7 +282,7 @@ async function semantic(env: Env, options: StockSearch) {
       candidate_limit: candidateLimit,
       candidates_truncated:
         lexical.length > candidateLimit ||
-        (options.projectIds == null
+        (options.projectIds == null && options.principal.kind !== 'mcp'
           ? matches.length === candidateLimit
           : semanticRank.length === candidateLimit),
       total_scope: 'candidates',

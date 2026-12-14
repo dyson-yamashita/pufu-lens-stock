@@ -5,6 +5,7 @@ import type { Project, Stock } from '../../../shared/domain';
 import { stockTextLimit } from '../../../shared/domain';
 import { isYouTubeUrl, youtubeDisplayTitle } from '../../../shared/youtube';
 import DeleteAction from '../../components/DeleteAction';
+import McpSafetyNotice from '../../components/McpSafetyNotice';
 import { FormError } from '../../components/FormError';
 import LinkedText from '../../components/LinkedText';
 import { Spinner } from '../../components/Spinner';
@@ -97,7 +98,7 @@ export function StockDetail({
   };
   useEffect(() => {
     setContent(undefined);
-  }, [contentUrl, urlStockStatus]);
+  }, [contentUrl, urlStockStatus, stock.mcp_version]);
   useEffect(() => {
     let active = true;
     if (tab === 'content' && content === undefined)
@@ -111,7 +112,7 @@ export function StockDetail({
     return () => {
       active = false;
     };
-  }, [tab, content, contentUrl, urlStockStatus]);
+  }, [tab, content, contentUrl, urlStockStatus, stock.mcp_version]);
   return (
     <div className="stock-detail">
       <div className="detail-domain">
@@ -223,6 +224,14 @@ export function StockDetail({
           }}
         />
       </div>
+      {stock.mcp_version && (
+        <McpSafetyNotice
+          kind="stocks"
+          id={stock.id}
+          version={stock.mcp_version}
+          disabled={busy || editingTitle || editingContent || note !== stock.note}
+        />
+      )}
       <div className="detail-tabs" aria-label={t('ui.app.article_views')}>
         {(youtube
           ? [

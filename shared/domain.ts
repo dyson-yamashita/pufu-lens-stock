@@ -77,6 +77,7 @@ export const userQuestionSchema = questionSchema
     path: ['project_id'],
   });
 export type Question = StockRelations & {
+  mcp_version?: string;
   id: string;
   stock_id: string | null;
   source: 'ai' | 'user';
@@ -178,6 +179,7 @@ export type Project = {
   pufu_count: number;
 };
 export type Stock = {
+  mcp_version?: string;
   has_og_image?: 0 | 1;
   id: string;
   is_favorite: 0 | 1;

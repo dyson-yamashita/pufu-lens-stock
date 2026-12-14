@@ -26,10 +26,14 @@ export function registerQuestionWriteTools(context: McpToolContext) {
     (args) =>
       run('questions:write', async () => {
         project(args.project_id);
-        const saved = (await invoke('questions', 'POST', args)) as { question: { id: string } };
-        const stockIds = [
-          ...new Set(args.stock_ids ?? (args.stock_id ? [args.stock_id] : [])),
-        ].sort();
+        const saved = (await invoke('questions', 'POST', args)) as {
+          question: { id: string; stock_ids?: string[] };
+        };
+        const visibleIds = saved.question.stock_ids;
+        if (!visibleIds) return { question: { id: saved.question.id } };
+        const stockIds = [...new Set(args.stock_ids ?? (args.stock_id ? [args.stock_id] : []))]
+          .filter((id) => visibleIds.includes(id))
+          .sort();
         // 作成許可だけの接続へ、関連先や再送後に本人が編集した情報を返さない。
         return {
           question: {

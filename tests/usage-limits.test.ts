@@ -314,6 +314,9 @@ describe('永続利用量制限', () => {
     await applyMigration(app.env.DB, '0015_incremental_memory.sql');
     await applyMigration(app.env.DB, '0016_independent_questions.sql');
     await applyMigration(app.env.DB, '0033_privacy_onboarding.sql');
+    await applyMigration(app.env.DB, '0053_stock_og_images.sql');
+    await applyMigration(app.env.DB, '0064_short_retrieved_text.sql');
+    await applyMigration(app.env.DB, '0068_mcp_safety.sql');
     await app.request('/api/v1/onboarding', {
       method: 'POST',
       body: {
@@ -329,7 +332,7 @@ describe('永続利用量制限', () => {
         "SELECT stock_id,user_id FROM stock_usage WHERE stock_id='old-stock'",
       ).first(),
     ).toEqual({ stock_id: 'old-stock', user_id: 'alice' });
-    await app.request('/api/v1/stocks/old-stock', { method: 'DELETE' });
+    expect((await app.request('/api/v1/stocks/old-stock', { method: 'DELETE' })).status).toBe(200);
     await app.env.DB.prepare(
       "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<199) INSERT INTO stock_usage (stock_id,user_id) SELECT 'history-'||i,'alice' FROM n",
     ).run();

@@ -190,6 +190,7 @@ describe('ユーザーの問いの追加', () => {
       before.map((question) => ({
         ...question,
         stock_id: null,
+        mcp_version: expect.not.stringMatching(new RegExp('^' + question.mcp_version + '$')),
         ...(question.source === 'ai'
           ? {
               status: 'failed',

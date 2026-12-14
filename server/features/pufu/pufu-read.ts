@@ -2,6 +2,7 @@ import { HTTPException } from 'hono/http-exception';
 import { pufuScoreSchema, type PufuScore } from '../../../shared/pufu';
 import type { Env, Principal } from '../../env';
 import { projectScopeJson } from '../projects/project-access';
+import { readSources } from '../relations/read-sources';
 import { pufuRelationsColumns, withRelations } from '../relations/relations';
 
 // 既存の保存APIと同じ256KiB。切り詰めや、エディターによる補完は行わない。
@@ -15,14 +16,15 @@ async function readQuestionPufuRecord(
 ) {
   const projectId = projectScopeJson(principal) ?? null;
   const selectedId = pufuId ?? null;
+  const sources = readSources(principal);
   if (!questionId && !pufuId)
     throw new HTTPException(400, { message: 'pufu_idまたはquestion_idを指定してください。' });
   // 問い・保存先の権限と選択する局面を同じ読み取りで確定する。
   const query = questionId
     ? env.DB.prepare(
         `SELECT q.id AS question_id,q.project_id,pf.id AS pufu_id,pf.current_phase,
-      pf.score_json,ph.score_json AS phase_score_json,pf.updated_at,pf.revision,pf.status AS pufu_status,${pufuRelationsColumns('pf')}
-    FROM questions q JOIN projects p ON p.id=q.project_id
+      pf.score_json,ph.score_json AS phase_score_json,pf.updated_at,pf.revision,pf.status AS pufu_status,${pufuRelationsColumns('pf', sources)}
+    FROM ${sources.questions} q JOIN projects p ON p.id=q.project_id
     LEFT JOIN pufu_scores pf ON pf.id=(
       SELECT id FROM pufu_scores WHERE EXISTS(SELECT 1 FROM pufu_questions pq WHERE pq.pufu_id=pufu_scores.id AND pq.question_id=q.id) AND user_id=p.user_id
         AND (? IS NOT NULL OR status='ready') AND (? IS NULL OR id=?)
@@ -40,9 +42,10 @@ async function readQuestionPufuRecord(
         projectId,
       )
     : env.DB.prepare(
-        `SELECT pf.question_id,pf.project_id,pf.id AS pufu_id,pf.current_phase,
-      pf.score_json,ph.score_json AS phase_score_json,pf.updated_at,pf.revision,pf.status AS pufu_status,${pufuRelationsColumns('pf')}
+        `SELECT q.id AS question_id,pf.project_id,pf.id AS pufu_id,pf.current_phase,
+      pf.score_json,ph.score_json AS phase_score_json,pf.updated_at,pf.revision,pf.status AS pufu_status,${pufuRelationsColumns('pf', sources)}
       FROM pufu_scores pf JOIN projects p ON p.id=pf.project_id
+      LEFT JOIN ${sources.questions} q ON q.id=pf.question_id
       LEFT JOIN pufu_phases ph ON ph.pufu_id=pf.id AND ph.number=pf.current_phase
       WHERE pf.id=? AND pf.user_id=? AND p.user_id=? AND (? IS NULL OR p.id IN (SELECT value FROM json_each(?)))`,
       ).bind(pufuId, principal.user.id, principal.user.id, projectId, projectId);

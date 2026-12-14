@@ -1,3 +1,4 @@
+import { registerMcpSafety } from './routes/mcp-safety';
 import { Hono } from 'hono';
 import type { AppEnv, Principal } from '../env';
 import { pushApp } from '../features/announcements/push';
@@ -34,6 +35,7 @@ export function createApp(trustedPrincipal?: Principal) {
   app.route('/api/v1/projects', publicationApp());
   app.route('/api/v1/feedback', feedbackApp());
   app.route('/api/v1/stocks/:id/images', stockImagesApp());
+  registerMcpSafety(app);
   registerCommentsRoutes(app);
   registerIntegrationsRoutes(app);
   registerAccountRoutes(app);

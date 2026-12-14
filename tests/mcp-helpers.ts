@@ -1,3 +1,4 @@
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import worker from '../server/index';
 import type { testApp } from './helpers';
 export const allMcpScopes = [
@@ -82,4 +83,40 @@ export async function mcpTokens(
 
 export async function mcpToken(...args: Parameters<typeof mcpTokens>) {
   return (await mcpTokens(...args)).access_token;
+}
+
+export async function callMcpTool(
+  app: Awaited<ReturnType<typeof testApp>>,
+  token: string,
+  name: string,
+  args: unknown = {},
+): Promise<CallToolResult & { structuredContent?: Record<string, unknown> }> {
+  const response = await worker.fetch(
+    new Request(`${app.env.APP_URL}/mcp`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Host: new URL(app.env.APP_URL).host,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      }),
+    }),
+    app.env,
+    app.ctx,
+  );
+  const text = await response.text();
+  if (response.status !== 200) throw new Error(text);
+  const raw = response.headers.get('Content-Type')?.includes('application/json')
+    ? text
+    : text
+        .split('\n')
+        .find((line) => line.startsWith('data: '))!
+        .slice(6);
+  return JSON.parse(raw).result;
 }

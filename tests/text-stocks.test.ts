@@ -557,7 +557,11 @@ describe('URLとテキストのストック', () => {
       (await app.env.DB.prepare('SELECT COUNT(*) AS count FROM articles').first())!.count,
     ).toBe(0);
     expect((await app.env.DB.prepare('SELECT * FROM questions ORDER BY id').all()).results).toEqual(
-      questions.map((question) => ({ ...question, stock_id: null })),
+      questions.map((question) => ({
+        ...question,
+        stock_id: null,
+        mcp_version: expect.not.stringMatching(new RegExp('^' + question.mcp_version + '$')),
+      })),
     );
     expect((await app.env.DB.prepare('SELECT * FROM question_stocks').all()).results).toEqual([]);
     await run('cleanup');
@@ -593,6 +597,7 @@ describe('URLとテキストのストック', () => {
     await applyMigration(app.env.DB, '0016_independent_questions.sql');
     await applyMigration(app.env.DB, '0036_language.sql');
     await applyMigration(app.env.DB, '0053_stock_og_images.sql');
+    await applyMigration(app.env.DB, '0068_mcp_safety.sql');
     expect((await detail('old-stock')).stock).toMatchObject({
       source_type: 'url',
       title: '既存記事',

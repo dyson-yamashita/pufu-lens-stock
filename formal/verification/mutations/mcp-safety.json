@@ -1,0 +1,95 @@
+{
+  "module": "Verification.McpSafety",
+  "mutations": [
+    {
+      "name": "B19-session",
+      "old": "Auth.apiAllowed { r with method := .post, route := .other }",
+      "new": "true",
+      "theorem": "delegated_denied"
+    },
+    {
+      "name": "B19-owner",
+      "old": "(s.owner == user) && (s.target.version == version)",
+      "new": "true && (s.target.version == version)",
+      "theorem": "foreign_denied"
+    },
+    {
+      "name": "B19-version",
+      "old": "(s.target.version == version)",
+      "new": "true",
+      "theorem": "stale_denied"
+    },
+    {
+      "name": "B19-review-source",
+      "old": "s.sources.all released && s.target.present",
+      "new": "true && s.target.present",
+      "theorem": "source_change_denied"
+    },
+    {
+      "name": "B19-pending",
+      "old": "item.status == .legacy || item.status == .safe",
+      "new": "item.status == .legacy || item.status == .safe || item.status == .pending",
+      "theorem": "pending_never_released"
+    },
+    {
+      "name": "B19-approval",
+      "old": "decide (item.approved = some item.version)",
+      "new": "item.approved.isSome",
+      "theorem": "restricted_requires_current_approval"
+    },
+    {
+      "name": "B19-edit",
+      "old": "status := status, approved := none",
+      "new": "status := status, approved := item.approved",
+      "theorem": "edit_requires_fresh_approval"
+    },
+    {
+      "name": "B19-completion",
+      "old": "item.present && (generation == job)",
+      "new": "item.present",
+      "theorem": "stale_completion_unchanged"
+    },
+    {
+      "name": "B19-source-read",
+      "old": "released item && sources.all released",
+      "new": "released item && true",
+      "theorem": "readable_conditions"
+    },
+    {
+      "name": "B19-question-save",
+      "old": "released source && (source.version == version)",
+      "new": "released source",
+      "theorem": "changed_source_preserves_question"
+    },
+    {
+      "name": "B19-question-body",
+      "old": "if released item && (same || safe) then saved.response else none",
+      "new": "saved.response",
+      "theorem": "hidden_question_omits_body"
+    },
+    {
+      "name": "B19-memory-revision",
+      "old": "if Jobs.mayCommitMemory owner revision then some (candidates items) else none",
+      "new": "some (candidates items)",
+      "theorem": "stale_memory_not_sent"
+    },
+    {
+      "name": "B19-memory-approval",
+      "old": "item.approved.isSome && (item.version == version)",
+      "new": "item.approved.isSome",
+      "theorem": "old_approval_denied"
+    },
+    {
+      "name": "B19-link",
+      "old": "related && released question && sources.all released",
+      "new": "related && sources.all released",
+      "theorem": "hidden_question_disables_link"
+    },
+    {
+      "name": "B19-candidates",
+      "old": "items.filter released",
+      "new": "items.filter (fun _ => true)",
+      "theorem": "denied_item_ignored"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import {
   reflectionQuestionIdPrefix,
   visibleReflection,
 } from '../features/questions/reflection-repository';
+import { allSources, type ReadSources } from '../features/relations/read-sources';
 import { stockRelationsJson } from '../features/relations/relations';
 
 const questionRecordFields = [
@@ -17,16 +18,20 @@ const questionRecordFields = [
   'updated_at',
   'project_id',
 ];
-const questionFields = `${questionRecordFields.map((field) => `q.${field}`).join(', ')},
+const questionFields = `${questionRecordFields.map((field) => (field === 'stock_id' ? 's.id AS stock_id' : `q.${field}`)).join(', ')},
   p.name AS project_name, COALESCE(s.title,a.title) AS article_title, a.status AS article_status, a.domain`;
 const hasRelatedPufu = `EXISTS (SELECT 1 FROM pufu_scores pf WHERE EXISTS
   (SELECT 1 FROM pufu_questions pq WHERE pq.pufu_id=pf.id AND pq.question_id=q.id)
   AND pf.user_id=p.user_id AND pf.status='ready')`;
-export const questionColumns = `${questionFields},${hasRelatedPufu} AS has_pufu,${stockRelationsJson('q')} AS stocks_json`;
+export const questionColumns = (sources: ReadSources = allSources) =>
+  `${questionFields},${hasRelatedPufu} AS has_pufu,${stockRelationsJson('q', sources)} AS stocks_json`;
 
-const questionJoinsTail = `JOIN projects p ON p.id=q.project_id
-  LEFT JOIN stocks s ON s.id=q.stock_id LEFT JOIN articles a ON a.id=s.article_id`;
-export const questionJoins = `questions q ${questionJoinsTail}`;
+const questionJoinsTail = (
+  sources: ReadSources = allSources,
+) => `JOIN projects p ON p.id=q.project_id
+  LEFT JOIN ${sources.stocks} s ON s.id=q.stock_id LEFT JOIN articles a ON a.id=s.article_id`;
+export const questionJoins = (sources: ReadSources = allSources) =>
+  `${sources.questions} q ${questionJoinsTail(sources)}`;
 
 // 振り返りの本文は個人用テーブルに置き、本人のWeb一覧と詳細でだけ問いの形にする。
 const reflectionQuestionRecords = (
@@ -38,13 +43,13 @@ const reflectionQuestionRecords = (
   CASE WHEN r.status='queued' THEN r.generation-1 ELSE r.generation END AS reflection_generation
   ${detail ? ',r.discovery_context_json' : ''}
   FROM reflections r WHERE ${visibleReflection('r')}`;
-export const reflectionQuestionJoins = `(${reflectionQuestionRecords(true)}) q ${questionJoinsTail}`;
+export const reflectionQuestionJoins = `(${reflectionQuestionRecords(true)}) q ${questionJoinsTail()}`;
 export const questionCardJoins = `(
   SELECT ${questionRecordFields.join(', ')},note,NULL AS reflection_id,
     NULL AS reference_stock_ids,NULL AS reference_pufu_ids,NULL AS reflection_generation FROM questions
   WHERE project_id IN (SELECT id FROM question_card_projects)
   UNION ALL ${reflectionQuestionRecords()} AND r.project_id IN (SELECT id FROM question_card_projects)
-) q ${questionJoinsTail}`;
+) q ${questionJoinsTail()}`;
 
 export const reflectionCardStocks = `FROM json_each(q.reference_stock_ids) ref
   JOIN stocks rs ON rs.id=ref.value AND rs.project_id=p.id AND rs.user_id=p.user_id

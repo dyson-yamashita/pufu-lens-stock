@@ -1,15 +1,28 @@
+import { classifyContent } from '../mcp-safety/classify';
 import { imageType } from './image-type';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { stockImageLimit, stockImageMaxBytes, type StockImage } from '../../../shared/stock-images';
-import type { AppEnv, Env } from '../../env';
+import { readSources } from '../relations/read-sources';
+import type { AppEnv, Env, Principal } from '../../env';
 import { limitedBytes } from '../../infrastructure/limited-bytes';
 import { canAccessProject, projectScopeJson } from '../projects/project-access';
 
+export function visibleImage<T extends Pick<StockImage, 'filename'>>(
+  principal: Principal,
+  image: T,
+) {
+  return principal.kind === 'mcp' && classifyContent(image.filename).status !== 'safe'
+    ? {
+        ...image,
+        filename: 'image' + (/\.(?:png|gif|jpe?g|webp)$/i.exec(image.filename)?.[0] ?? ''),
+      }
+    : image;
+}
 const columns = 'id, filename, content_type, size, created_at';
-const scopeWhere =
-  'EXISTS (SELECT 1 FROM stocks s WHERE s.id=stock_images.stock_id AND s.user_id=? AND (? IS NULL OR s.project_id IN (SELECT value FROM json_each(?))))';
+const scopeWhere = (principal: Principal) =>
+  `EXISTS (SELECT 1 FROM ${readSources(principal).stocks} s WHERE s.id=stock_images.stock_id AND s.user_id=? AND (? IS NULL OR s.project_id IN (SELECT value FROM json_each(?))))`;
 export async function stockImageResponse(
   env: Env,
   image: Pick<StockImage, 'content_type' | 'size'> & { content_key: string },
@@ -68,7 +81,7 @@ export function stockImagesApp() {
     const principal = c.get('principal');
     if (principal.kind === 'token') throw new HTTPException(403);
     const stock = await c.env.DB.prepare(
-      'SELECT id, project_id FROM stocks WHERE id=? AND user_id=?',
+      `SELECT id, project_id FROM ${readSources(principal).stocks} WHERE id=? AND user_id=?`,
     )
       .bind(c.req.param('id'), principal.user.id)
       .first<{ id: string; project_id: string }>();
@@ -79,11 +92,11 @@ export function stockImagesApp() {
   app.get('/', async (c) => {
     const scope = projectScopeJson(c.get('principal'));
     const images = await c.env.DB.prepare(
-      `SELECT ${columns} FROM stock_images WHERE stock_id=? AND status='ready' AND ${scopeWhere} ORDER BY created_at, id`,
+      `SELECT ${columns} FROM stock_images WHERE stock_id=? AND status='ready' AND ${scopeWhere(c.get('principal'))} ORDER BY created_at, id`,
     )
       .bind(c.req.param('id'), c.get('principal').user.id, scope, scope)
       .all<StockImage>();
-    return c.json({ images: images.results });
+    return c.json({ images: images.results.map((row) => visibleImage(c.get('principal'), row)) });
   });
   app.post('/', async (c) => {
     const scope = projectScopeJson(c.get('principal'));
@@ -122,7 +135,7 @@ export function stockImagesApp() {
     ).join('');
     const replay = async () => {
       const existing = await c.env.DB.prepare(
-        `SELECT ${columns}, status, content_hash FROM stock_images WHERE id=? AND stock_id=? AND ${scopeWhere}`,
+        `SELECT ${columns}, status, content_hash FROM stock_images WHERE id=? AND stock_id=? AND ${scopeWhere(c.get('principal'))}`,
       )
         .bind(id, c.req.param('id'), c.get('principal').user.id, scope, scope)
         .first<StockImage & { status: string; content_hash: string }>();
@@ -143,7 +156,7 @@ export function stockImagesApp() {
         size: existing.size,
         created_at: existing.created_at,
       };
-      return c.json({ image }, 200);
+      return c.json({ image: visibleImage(c.get('principal'), image) }, 200);
     };
     const previous = await replay();
     if (previous) return previous;
@@ -152,9 +165,9 @@ export function stockImagesApp() {
     // Count pending writes too; the atomic insert prevents concurrent limit bypasses.
     const inserted = await c.env.DB.prepare(
       `INSERT OR IGNORE INTO stock_images(id, stock_id, content_key, filename, content_type, size, content_hash, status)
-       SELECT ?,id,?,?,?,?,?, 'pending' FROM stocks WHERE id=? AND user_id=?
+       SELECT ?,id,?,?,?,?,?, 'pending' FROM ${readSources(c.get('principal')).stocks} s WHERE id=? AND user_id=?
        AND (? IS NULL OR project_id IN (SELECT value FROM json_each(?)))
-       AND (SELECT COUNT(*) FROM stock_images WHERE stock_id=stocks.id) < ? RETURNING id`,
+       AND (SELECT COUNT(*) FROM stock_images WHERE stock_id=s.id) < ? RETURNING id`,
     )
       .bind(
         id,
@@ -181,7 +194,7 @@ export function stockImagesApp() {
       await c.env.CONTENT.put(key, bytes, { httpMetadata: { contentType } });
       const [updated] = await c.env.DB.batch<StockImage>([
         c.env.DB.prepare(
-          `UPDATE stock_images SET status='ready' WHERE id=? AND content_key=? AND ${scopeWhere} RETURNING ${columns}`,
+          `UPDATE stock_images SET status='ready' WHERE id=? AND content_key=? AND ${scopeWhere(c.get('principal'))} RETURNING ${columns}`,
         ).bind(id, key, c.get('principal').user.id, scope, scope),
         c.env.DB.prepare(
           "INSERT INTO stock_image_cleanup(content_key) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM stock_images WHERE id=? AND content_key=? AND status='ready') ON CONFLICT(content_key) DO UPDATE SET generation=lower(hex(randomblob(16)))",
@@ -190,7 +203,7 @@ export function stockImagesApp() {
       ]);
       const image = updated.results[0];
       if (!image) throw new HTTPException(409, { message: '記事が見つかりません。' });
-      return c.json({ image }, 201);
+      return c.json({ image: visibleImage(c.get('principal'), image) }, 201);
     } catch (error) {
       // Also enqueue after a concurrent parent deletion completed before the R2 write.
       await c.env.DB.batch([

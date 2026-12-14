@@ -258,6 +258,11 @@ const sections = (tr: typeof t) => [
             <p>{tr('ui.user_manual.edit_mcp_connection')}</p>
           </details>
           <details>
+            <summary>{tr('manual.mcp_safety_heading')}</summary>
+            <p>{tr('manual.mcp_safety_scope')}</p>
+            <p>{tr('manual.mcp_safety_review')}</p>
+          </details>
+          <details>
             <summary>{tr('manual.integration_project_heading')}</summary>
             <p>{tr('ui.user_manual.if_an_integration_needs_a_project_id_open_that')}</p>
           </details>
