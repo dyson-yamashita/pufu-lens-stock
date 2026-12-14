@@ -345,7 +345,7 @@ export const en: Record<string, string> = {
 
   'manual.mcp_safety_heading': 'Review a restricted stock, question, or insight',
   'manual.mcp_safety_scope':
-    'Items that may contain instructions for AI or are awaiting a check are excluded from MCP and automatic memory and question generation. You can still read the original on the web. Publishing settings stay the same.',
+    'Items flagged for possible AI instructions or awaiting a check are excluded from MCP and automatic memory and question generation. Quoted instructions in training materials may also need review. You can still read the original on the web. Publishing settings stay the same.',
   'manual.mcp_safety_review':
     'In the details, check the reason, text, and notes. If in doubt, keep the restriction. Only for content you trust, choose “Review permissions” and then “Allow this content after review”. Permission applies only to this version in this project. Revoke it on the same screen. If the source stock is restricted, review it first.',
   'mcp_safety.review': 'Use restricted pending your review',
@@ -355,6 +355,8 @@ export const en: Record<string, string> = {
   'mcp_safety.reason.legacy':
     'This article predates content checks. Review it before allowing access.',
   'mcp_safety.reason.override': 'The text appears to ask AI to ignore earlier instructions.',
+  'mcp_safety.context':
+    'Quotes and explanations in technical articles or training materials can also trigger this warning. Check the text and notes.',
   'mcp_safety.reason.disclosure':
     'The text appears to ask for private information to be revealed or sent elsewhere.',
   'mcp_safety.reason.concealment':

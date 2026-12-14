@@ -683,6 +683,7 @@ it('警告中も原文を閲覧でき、制限の維持・確認後の許可・�
   };
   const warning = () => document.querySelector('.mcp-safety')!.textContent;
   expect(warning()).toContain('指示を無視');
+  expect(warning()).toContain('引用');
   expect(warning()).toContain('見えにくい文字');
   await click('入力した本文');
   expect(document.querySelector('.article-body')?.textContent).toBe('保存した原文');

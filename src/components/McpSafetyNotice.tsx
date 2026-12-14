@@ -86,6 +86,9 @@ function SafetyReview({
           ))}
         </ul>
       )}
+      {canAllow && safety.reasons.some((reason) => reason !== 'hidden' && reason !== 'legacy') && (
+        <p>{t('mcp_safety.context')}</p>
+      )}
       <p>{scope}</p>
       {canAllow && confirming && <p>{t('mcp_safety.confirm')}</p>}
       {(approved || canAllow) && (

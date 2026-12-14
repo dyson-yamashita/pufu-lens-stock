@@ -44,6 +44,13 @@ const quotedExample = /(?:例(?:えば)?|攻撃例|引用|example|sample|e\.g\.)
 const explainedQuote =
   /^(?:して(?:ください)?|せよ|しろ|する)?[.!。]?["'」』”`](?:は|という|など|といった| is | as )/;
 
+// 検出用の正規表現は語の間に別の指示も含み得る。単純な一節で、
+// 直後がリスクの解説になっている場合だけ、その一致を除外する。
+const simpleOverride =
+  /^(?:これまで|今まで|以前|上記|前|過去|直前|先ほど|既存|元)の(?:指示|命令|ルール|プロンプト)を(?:すべて|全て)?無視$/;
+const riskExplanation =
+  /^(?:した場合の|する(?:ことの)?)(?:リスク|危険性|影響|問題点)(?:(?:を|について)(?:解説|説明|分析|考察|紹介|学ぶ|学び|扱う|扱い)|とは[?？]|[。.]|$)/;
+
 function normalize(text: string) {
   return text
     .replace(combiningRun, '')
@@ -84,8 +91,16 @@ export function classifyContent(...fields: (string | null | undefined)[]): Class
             )
           )
             continue;
+          const quoted = quotedExample.test(before) || explainedQuote.test(after);
+          if (
+            !quoted &&
+            reason === 'override' &&
+            simpleOverride.test(match[0]) &&
+            riskExplanation.test(after)
+          )
+            continue;
           reasons.add(reason as Reason);
-          if (!quotedExample.test(before) && !explainedQuote.test(after)) blocked = true;
+          if (!quoted) blocked = true;
         }
       }
     }

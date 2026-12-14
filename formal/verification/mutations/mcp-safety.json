@@ -2,6 +2,18 @@
   "module": "Verification.McpSafety",
   "mutations": [
     {
+      "name": "B19-explanation",
+      "old": "if .directive ∈ hits then .blocked",
+      "new": "if .explanation ∈ hits then .safe else if .directive ∈ hits then .blocked",
+      "theorem": "checked_release"
+    },
+    {
+      "name": "B19-quotation",
+      "old": "else if .needsReview ∈ hits then .review",
+      "new": "else if .needsReview ∈ hits then .safe",
+      "theorem": "checked_release"
+    },
+    {
       "name": "B19-session",
       "old": "Auth.apiAllowed { r with method := .post, route := .other }",
       "new": "true",

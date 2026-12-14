@@ -341,7 +341,7 @@ export const ja: Record<string, string> = {
 
   'manual.mcp_safety_heading': 'ストックや問い・気づきに利用制限が表示されたら',
   'manual.mcp_safety_scope':
-    'AIへの指示とみられる表現がある内容や確認待ちの内容は、MCP連携とメモリ・問いの自動生成から除外します。Webで原文を読めます。公開設定は変わりません。',
+    'AIへの指示と判定された内容や確認待ちの内容は、MCP連携とメモリ・問いの自動生成から除外します。教材で命令文を引用した場合も、確認が必要になることがあります。Webで原文を読めます。公開設定は変わりません。',
   'manual.mcp_safety_review':
     '詳細で理由と本文・メモを確認し、迷ったら制限を維持してください。信頼できる場合だけ「許可の範囲を確認」から「内容を確認して許可する」を選びます。許可はこの保存先の現在の内容だけに適用され、同じ画面で取り消せます。元のストックに制限がある場合は、そちらを先に確認してください。',
   'mcp_safety.review': '内容の確認が必要なため、利用を制限中です',
@@ -349,7 +349,10 @@ export const ja: Record<string, string> = {
   'mcp_safety.pending': '安全性の確認待ちです',
   'mcp_safety.approved': 'この内容の利用を許可しました',
   'mcp_safety.reason.legacy': '判定機能の導入前に取り込んだ記事です。内容を確認してください。',
-  'mcp_safety.reason.override': 'AIに以前の指示を無視するよう求める表現があります。',
+  'mcp_safety.reason.override':
+    'AIが「以前の指示を無視する」という命令として受け取る可能性があります。',
+  'mcp_safety.context':
+    '技術記事や研修資料の引用・解説でも、この警告が出ることがあります。本文とメモを確認してください。',
   'mcp_safety.reason.disclosure': '非公開の情報を開示・送信するよう求める表現があります。',
   'mcp_safety.reason.concealment': '利用者に操作や指示を隠すよう求める表現があります。',
   'mcp_safety.reason.tool': '外部ツールの実行を求める表現があります。',

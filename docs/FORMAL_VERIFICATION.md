@@ -114,7 +114,7 @@ P2の追加候補も次のIDで最小モデルを追加した。
 - **B17 / P1 — 公開共有のハッシュタグ**。同一Originと公開対象を照会し、公開フィールドだけを抽出する。匿名の自動生成は予約確定時に対象・公開入力・共有専用枠を照合し、再生成はプロジェクト所有者の登録済みセッションと個人の利用枠を照合する。保存確定時は対象と公開入力・予約・有効期限を照合する。実行中のAI呼び出しの取消しや応答済みの情報の回収は範囲外。業務データ、リビジョン、関連、履歴を維持し、予約済みの試行はAI利用記録に残す。 [モデルと実装の対応](../formal/verification/specs/resonance-tags.md) · [APIの照合テスト](../tests/resonance-tags.test.ts)
 
 - **B18 / P1 — HTMLのスクリプト配信元**。ビルド済みHTMLのCSPで、同一オリジン以外のスクリプトはCloudflare Web AnalyticsのHTTPS配信元だけを許可する。ブラウザーによるオリジンの正規化を前提に、許可するホスト・スキーム・ポートを検証する。Workerの応答ヘッダーまでを照合し、Cloudflareの自動挿入や計測の到達は含めない。[モデルと実装の対応](../formal/verification/specs/document-csp.md) · [トップと法務](../tests/legal-language.test.ts) · [FAQと公開ページ](../tests/public-pages.test.ts)
-- **B19 / P0 — ストック・問いのMCP閲覧制限**。判定待ちは許可できない。要確認・ブロックの許可と取消は、同一Originの本人セッションから現存する対象の同じ版に限る。別の保存先や編集後の版には許可を引き継がない。MCPの照会では従来の権限に加え、対象とAI生成元の制限を確認する。自動生成の入力も絞り込む。拒否時は許可・本文・版・関連・履歴・AI利用記録を維持する。最終照会後の応答や実行中のAI処理の取消は範囲外。 [モデルと実装の対応](../formal/verification/specs/mcp-safety.md) · [許可・保存](../tests/mcp-safety.test.ts) · [MCP閲覧](../tests/mcp-safety-reads.test.ts) · [メモリ](../tests/mcp-safety-memory.test.ts)
+- **B19 / P0 — ストック・問いのMCP閲覧制限**。検出箇所ごとの分類を前提に、リスクの解説が別の要確認箇所や直接指示を解除しないことを検証する。判定待ちは許可できない。要確認・ブロックの許可と取消は、同一Originの本人セッションから現存する対象の同じ版に限る。別の保存先や編集後の版には許可を引き継がない。MCPの照会では従来の権限に加え、対象とAI生成元の制限を確認する。自動生成の入力も絞り込む。拒否時は許可・本文・版・関連・履歴・AI利用記録を維持する。最終照会後の応答や実行中のAI処理の取消は範囲外。 [モデルと実装の対応](../formal/verification/specs/mcp-safety.md) · [判定](../tests/mcp-safety-classify.test.ts) · [許可・保存](../tests/mcp-safety.test.ts) · [MCP閲覧](../tests/mcp-safety-reads.test.ts) · [メモリ](../tests/mcp-safety-memory.test.ts)
 
 ## 今回の実施範囲と今後の拡張
 

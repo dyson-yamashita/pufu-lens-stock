@@ -129,6 +129,32 @@ theorem other_copy_unchanged (r : Auth.Request) (user version : Nat) (allow : Bo
 def replaceContent (item : Item) (version : Nat) (status : Status) : Item :=
   { item with version := version, status := status, approved := none }
 
+-- 正規化・照合後の各箇所の分類を入力とする。解説はその箇所にだけ適用する。
+inductive Finding where
+  | explanation | needsReview | directive
+  deriving DecidableEq
+
+def classify (hits : List Finding) : Status :=
+  if .directive ∈ hits then .blocked
+  else if .needsReview ∈ hits then .review
+  else .safe
+
+theorem explanation_neutral (left right : List Finding) :
+    classify (left ++ .explanation :: right) = classify (left ++ right) := by
+  simp [classify]
+
+theorem checked_release (item : Item) (version : Nat) (hits : List Finding) :
+    released (replaceContent item version (classify hits)) = true ↔
+      item.present = true ∧ .directive ∉ hits ∧ .needsReview ∉ hits := by
+  by_cases direct : Finding.directive ∈ hits <;>
+    by_cases review : Finding.needsReview ∈ hits <;>
+      simp [classify, direct, review, replaceContent, released, reviewable]
+
+theorem classification_reachable :
+    classify [.explanation] = .safe ∧
+    classify [.needsReview, .explanation] = .review ∧
+    classify [.explanation, .directive, .needsReview] = .blocked := by decide
+
 theorem edit_requires_fresh_approval (item : Item) (version : Nat) (status : Status)
     (risk : status = .review ∨ status = .blocked) :
     (replaceContent item version status).approved = none ∧
