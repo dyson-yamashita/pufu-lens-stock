@@ -1,3 +1,4 @@
+import { assessment } from '../../features/mcp-safety/assessment';
 import { runFootprint } from '../../features/memory/footprint-generation';
 import { footprintJobPrefix } from '../../features/memory/footprint-repository';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
@@ -73,18 +74,36 @@ async function runQuestion(env: Env, job: Job, step: WorkflowStep) {
   try {
     const source = await step.do('load-question-source', async () => {
       const row = await env.DB.prepare(
-        "SELECT q.status, a.title, a.summary_json, s.note, p.name AS project_name, p.description FROM questions q JOIN stocks s ON s.id = q.stock_id JOIN projects p ON p.id = s.project_id JOIN articles a ON a.id = s.article_id WHERE q.stock_id = ? AND s.user_id = ? AND q.source = 'ai' AND q.generation = ? AND a.status = 'ready'",
+        "SELECT q.status,s.mcp_version,q.note AS question_note, a.title, a.summary_json, s.note, p.name AS project_name, p.description FROM questions q JOIN mcp_safe_stocks s ON s.id = q.stock_id JOIN projects p ON p.id = s.project_id JOIN articles a ON a.id = s.article_id WHERE q.stock_id = ? AND s.user_id = ? AND q.source = 'ai' AND q.generation = ? AND a.status = 'ready'",
       )
         .bind(job.target_id, job.user_id, job.revision)
         .first<{
           status: string;
+          mcp_version: string;
+          question_note: string;
           title: string;
           summary_json: string;
           note: string;
           project_name: string;
           description: string;
         }>();
-      if (!row || row.status === 'ready') {
+      if (!row) {
+        // 制限中に起動したジョブのIDが、再許可後の待機中の問いを塞がないようにする。
+        await env.DB.batch([
+          env.DB.prepare(
+            `UPDATE questions SET generation=generation+1,updated_at=?
+            WHERE stock_id=? AND generation=? AND source='ai' AND status='queued'
+              AND EXISTS (SELECT 1 FROM stocks s WHERE s.id=questions.stock_id AND s.user_id=?)`,
+          ).bind(now(), job.target_id, job.revision, job.user_id),
+          env.DB.prepare(
+            "UPDATE processing_jobs SET status='done',error=NULL,updated_at=? WHERE id=?",
+          ).bind(now(), job.id),
+          // 読み込みと世代更新の間に本人が許可していた場合にも再予約する。
+          queueQuestionJobStatement(env, job.target_id),
+        ]);
+        return null;
+      }
+      if (row.status === 'ready') {
         await done(env, job.id);
         return null;
       }
@@ -97,6 +116,8 @@ async function runQuestion(env: Env, job: Job, step: WorkflowStep) {
         ).bind(now(), job.id),
       ]);
       return {
+        version: row.mcp_version,
+        questionNote: row.question_note,
         title: row.title,
         summary: JSON.parse(row.summary_json) as ArticleSummary,
         note: row.note,
@@ -104,21 +125,38 @@ async function runQuestion(env: Env, job: Job, step: WorkflowStep) {
       };
     });
     if (!source) return;
-    const question = await generationStep(env, job, step, 'generate-question', () =>
-      generateQuestion(env, source, resolveLanguage(job.language)),
-    );
+    const question = await generationStep(env, job, step, 'generate-question', async () => {
+      const current = await env.DB.prepare(
+        'SELECT 1 FROM mcp_safe_stocks WHERE id=? AND user_id=? AND mcp_version=?',
+      )
+        .bind(job.target_id, job.user_id, source.version)
+        .first();
+      if (!current) throw new Error('ストックが更新されました。');
+      const { title, summary, note, project } = source;
+      return generateQuestion(
+        env,
+        { title, summary, note, project },
+        resolveLanguage(job.language),
+      );
+    });
     await step.do('save-question', async () => {
       await env.DB.batch([
         env.DB.prepare(
-          "UPDATE questions SET text = ?, status = 'ready', error = NULL, model = ?, updated_at = ? WHERE stock_id = ? AND source = 'ai' AND generation = ? AND status != 'ready' AND EXISTS (SELECT 1 FROM stocks WHERE id = questions.stock_id AND user_id = ?)",
+          "UPDATE questions SET text = ?,mcp_status=?,mcp_reasons=?, status = 'ready', error = NULL, model = ?, updated_at = ? WHERE stock_id = ? AND source = 'ai' AND generation = ? AND status != 'ready' AND EXISTS (SELECT 1 FROM mcp_safe_stocks WHERE id = questions.stock_id AND user_id = ? AND mcp_version=?) AND note=?",
         ).bind(
           question.text,
+          ...assessment(question.text, source.questionNote),
           isDemo(env) && !env.AI ? 'local-question-template' : env.AI_MODEL,
           now(),
           job.target_id,
           job.revision,
           job.user_id,
+          source.version,
+          source.questionNote,
         ),
+        env.DB.prepare(
+          "UPDATE questions SET status='failed',error=?,updated_at=? WHERE stock_id=? AND source='ai' AND generation=? AND status='generating'",
+        ).bind('ストックが更新されました。', now(), job.target_id, job.revision),
         env.DB.prepare(
           "UPDATE processing_jobs SET status = 'done', updated_at = ? WHERE id = ?",
         ).bind(now(), job.id),
@@ -173,7 +211,7 @@ export class ArticleWorkflow extends WorkflowEntrypoint<Env, { jobId: string }> 
         }
         await this.env.DB.batch([
           this.env.DB.prepare(
-            "UPDATE articles SET status = 'extracting', updated_at = ? WHERE id = ? AND generation = ?",
+            "UPDATE articles SET status = 'extracting', mcp_status=CASE WHEN source_type='url' THEN 'pending' ELSE mcp_status END, updated_at = ? WHERE id = ? AND generation = ?",
           ).bind(now(), row.id, job.revision),
           this.env.DB.prepare(
             "UPDATE processing_jobs SET status = 'running', updated_at = ? WHERE id = ?",
@@ -208,7 +246,7 @@ export class ArticleWorkflow extends WorkflowEntrypoint<Env, { jobId: string }> 
           ? { title: article.title, text: article.input_text }
           : await fetchArticle(this.env, article.source_url, job.user_id, async (text) => {
               await this.env.DB.prepare(
-                `UPDATE articles SET short_retrieved_text = ?
+                `UPDATE articles SET mcp_status='pending', short_retrieved_text = ?
                  WHERE id = ? AND user_id = ? AND generation = ? AND status = 'extracting'
                    AND source_type = 'url' AND input_text IS NULL
                    AND EXISTS (SELECT 1 FROM processing_jobs WHERE id = ? AND status = 'running')`,
@@ -239,7 +277,7 @@ export class ArticleWorkflow extends WorkflowEntrypoint<Env, { jobId: string }> 
         );
         const statements = [
           this.env.DB.prepare(
-            "UPDATE articles SET title = ?, content_key = ?, short_retrieved_text = NULL, has_og_image = ?, status = 'summarizing', updated_at = ? WHERE id = ? AND generation = ?",
+            "UPDATE articles SET title = ?, content_key = ?, short_retrieved_text = NULL, has_og_image = ?, status = 'summarizing', mcp_status=CASE WHEN source_type='url' THEN 'pending' ELSE mcp_status END, updated_at = ? WHERE id = ? AND generation = ?",
           ).bind(content.title, key, Number(hasOgImage), now(), article.id, job.revision),
         ];
         if (current.content_key && current.content_key !== key) {
@@ -290,9 +328,17 @@ export class ArticleWorkflow extends WorkflowEntrypoint<Env, { jobId: string }> 
             language,
           ),
           this.env.DB.prepare(
-            "UPDATE articles SET summary_json = ?, model = ?, status = 'ready', error = NULL, updated_at = ? WHERE id = ? AND user_id = ? AND generation = ? AND status != 'ready'",
+            "UPDATE articles SET summary_json = ?,mcp_checked=1,mcp_status=?,mcp_reasons=?, model = ?, status = 'ready', error = NULL, updated_at = ? WHERE id = ? AND user_id = ? AND generation = ? AND status != 'ready'",
           ).bind(
             JSON.stringify(summary),
+            ...assessment(
+              article.source_url,
+              title,
+              text,
+              summary.overview,
+              ...summary.keyPoints,
+              ...summary.topics,
+            ),
             summary.verbatim
               ? 'source-verbatim'
               : summary.shortSource
@@ -322,6 +368,8 @@ export class ArticleWorkflow extends WorkflowEntrypoint<Env, { jobId: string }> 
     }
   }
 }
+class StaleMemoryRevision extends Error {}
+
 export class MemoryWorkflow extends WorkflowEntrypoint<Env, { jobId: string }> {
   async run(event: WorkflowEvent<{ jobId: string }>, step: WorkflowStep) {
     const job = await step.do('load-job', () => claimJob(this.env, event.payload.jobId));
@@ -329,18 +377,21 @@ export class MemoryWorkflow extends WorkflowEntrypoint<Env, { jobId: string }> {
     if (!isDemo(this.env)) await step.sleep('coalesce-saves', '30 seconds');
     try {
       const project = job.kind === 'project_memory';
-      // 古いWorkflowのステップが再開されても、移行前の本人情報を再利用しない。
-      if (!project) {
-        const current = await this.env.DB.prepare(
-          'SELECT memory_revision FROM users WHERE id=? AND onboarding_completed_at IS NOT NULL',
-        )
-          .bind(job.user_id)
-          .first<{ memory_revision: number }>();
-        if (!current || current.memory_revision !== job.revision) {
-          await done(this.env, job.id);
-          return;
-        }
-      }
+      // 再開時は永続ステップに残る旧入力を信用しない。ブロック・承認変更も版を進める。
+      const guard = project
+        ? {
+            sql: 'SELECT 1 FROM projects WHERE id=? AND user_id=? AND memory_revision=?',
+            params: [job.target_id, job.user_id, job.revision],
+          }
+        : {
+            sql: 'SELECT 1 FROM users WHERE id=? AND memory_revision=? AND onboarding_completed_at IS NOT NULL',
+            params: [job.user_id, job.revision],
+          };
+      const current = () =>
+        this.env.DB.prepare(guard.sql)
+          .bind(...guard.params)
+          .first();
+      if (!(await current())) throw new StaleMemoryRevision();
       const owner = await step.do('load-current-revision', async () => {
         const row = project
           ? await this.env.DB.prepare(
@@ -393,8 +444,19 @@ export class MemoryWorkflow extends WorkflowEntrypoint<Env, { jobId: string }> {
         await step.do('finish-unchanged-memory', () => done(this.env, job.id));
         return;
       }
-      const call: AiCall<MemoryData> = (name, operation) =>
-        generationStep(this.env, job, step, name, operation);
+      const call: AiCall<MemoryData> = async (name, operation) => {
+        // 入力の読み込み後や分割生成の途中でも対象は変わる。再試行も送信直前に照合する。
+        const result = await aiStep<MemoryData | { stale: true }>(
+          this.env,
+          job,
+          step,
+          `${name}:${modelName(this.env)}`,
+          async () => ((await current()) ? operation() : { stale: true }),
+          () => guard,
+        );
+        if (!result || 'stale' in result) throw new StaleMemoryRevision();
+        return result;
+      };
       // ステップに永続化するのはIDだけ。要約をまとめた戻り値の1MiB超過を防ぐ。
       const addedIds = new Set(state.addedIds);
       const memory = full
@@ -438,6 +500,7 @@ export class MemoryWorkflow extends WorkflowEntrypoint<Env, { jobId: string }> {
         await done(this.env, job.id);
       });
     } catch (error) {
+      if (error instanceof StaleMemoryRevision) return done(this.env, job.id);
       if (await deferLimitedJob(this.env, job, error)) return;
       await step.do('record-failure', () =>
         fail(this.env, job, 'メモリを更新できませんでした。「再生成」から再試行できます。'),

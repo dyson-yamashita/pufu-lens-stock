@@ -107,7 +107,10 @@
       "shared/domain.ts",
       "src/features/stocks/detail.css",
       "src/features/stocks/forms.css",
-      "src/features/stocks/list.css"
+      "src/features/stocks/list.css",
+      "src/components/McpSafetyNotice.tsx",
+      "src/styles/alerts.css",
+      "shared/mcp-safety.ts"
     ],
     "aspects": [
       "画面から本文を保存",
@@ -123,7 +126,8 @@
       "詳細の入力した本文を編集し、キャンセル時は元の本文、保存失敗時は入力内容を保持。再試行で保存し、要約を更新。再読込後も同じストックに編集した本文・保存先が残る",
       "同じ記事の明示的な次ページを制限付きで取得（取得処理はVitestで検証）",
       "Canvas要素を含む記事でも本文と次ページを取得（本番用ビルド後の取得処理はVitestで検証）",
-      "要約・問い・メモリの既定モデルをGemma 4へ移行。JSON Schema・最終回答の検証はVitest、画面の保存・再表示はAIなしのデモで検証"
+      "要約・問い・メモリの既定モデルをGemma 4へ移行。JSON Schema・最終回答の検証はVitest、画面の保存・再表示はAIなしのデモで検証",
+      "MCP連携の利用制限中も詳細で原文を読めること、理由の表示、制限維持、確認後の許可、新しい版での取り消しはVitestの画面テストで検証"
     ]
   },
   {
@@ -434,7 +438,10 @@
       "server/mcp/tools/stocks.ts",
       "src/features/integrations/integrations.css",
       "src/features/manual/manual.css",
-      "src/features/manual/target.css"
+      "src/features/manual/target.css",
+      "server/features/mcp-safety/classify.ts",
+      "server/features/mcp-safety/assessment.ts",
+      "server/api/routes/mcp-safety.ts"
     ],
     "aspects": [
       "外部連携メニューにショートカット・MCP・SNSの3タブを表示し、クリック・矢印/Home/End操作・履歴の戻る/進む・再読込で選択内容を保持。ショートカットの発行と失効、SNSのX認証情報の設定欄と状態表示、各タブで他の設定を非表示にし、両幅のlight/darkで横はみ出しがないことを確認",
@@ -448,7 +455,8 @@
       "許可画面のロゴ画像の読込・OSテーマに応じたワードマーク・横はみ出しなしを両画面幅のlight/darkで確認し撮影",
       "選択したプロジェクトが未選択の場合は承認不可、選択後に承認可能",
       "承認・拒否後に別loopbackオリジンのコールバックへ遷移しcodeまたはaccess_deniedとstateを返す（応答は使い捨てのローカルHTTPサーバー）",
-      "編集時の全件/複数選択の切替と保存"
+      "編集時の全件/複数選択の切替と保存",
+      "利用制限中のデータのMCP提供と自動生成への利用を防ぎ、Webの本人だけが確認した版を許可・取り消しできることはVitestで検証"
     ]
   },
   {
@@ -560,11 +568,15 @@
       "server/api/routes/question-collection.ts",
       "server/api/routes/question-details.ts",
       "src/features/questions/details.css",
-      "src/features/questions/questions.css"
+      "src/features/questions/questions.css",
+      "src/components/McpSafetyNotice.tsx",
+      "src/styles/alerts.css",
+      "shared/mcp-safety.ts"
     ],
     "aspects": [
       "問いの詳細画面で改行付きメモと関連ストックの追加・解除・選び直しを保存し、再読込後も保持",
-      "本文と保存先は変更されず、通常APIでメモと関連ストックIDを照合。問いの本文編集機能は存在しないため対象外"
+      "本文と保存先は変更されず、通常APIでメモと関連ストックIDを照合。問いの本文編集機能は存在しないため対象外",
+      "問いの詳細では安全確認待ち・元のストックの制限・版の不一致や競合時の許可を防ぎ、振り返りの問いには安全確認を行わないことをVitestの画面テストで検証"
     ]
   },
   {

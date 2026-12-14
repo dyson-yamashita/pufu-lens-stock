@@ -315,6 +315,7 @@ export async function upgradeRelationsSchema(DB: D1Database) {
     await applyMigration(DB, '0040_pufu_titles.sql');
   if (!(await columns('users')).includes('language')) await applyMigration(DB, '0036_language.sql');
   const articleColumns = await columns('articles');
+  if (!articleColumns.includes('mcp_status')) await applyMigration(DB, '0068_mcp_safety.sql');
   if (!articleColumns.includes('has_og_image'))
     await applyMigration(DB, '0053_stock_og_images.sql');
   if (!articleColumns.includes('short_retrieved_text'))

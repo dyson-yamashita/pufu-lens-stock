@@ -6,9 +6,29 @@ import { summaryForAi, type Source } from '../../infrastructure/ai/ai';
 import { hash } from '../../infrastructure/security';
 
 export type MemoryContext = { name: string; description: string; scope: string };
-export type MemoryInput = { source: Source; hash: string };
+type Approval = { id: string; version: string };
+export type MemoryInput = { source: Source; hash: string; approvals?: Approval[] };
 export const memoryId = (userId: string, projectId: string | null) =>
   projectId ? `project-${projectId}` : `user-${userId}`;
+
+// 承認に依存した版は、出典の削除・移動・編集後に再び読めるようにしない。
+export const mcpApprovalsCurrent = `NOT EXISTS (
+  SELECT 1 FROM json_each(v.mcp_approvals) ref
+  WHERE NOT EXISTS (SELECT 1 FROM mcp_safe_stocks ok
+    WHERE ok.id=json_extract(ref.value,'$.id') AND ok.mcp_version=json_extract(ref.value,'$.version')
+      AND ok.user_id=v.user_id AND ok.project_id=v.project_id AND ok.mcp_approved=1)
+)`;
+
+// 関心・問いにも出典が混ざるため、同じプロジェクトで取り込んだ記事のうち
+// 現在ブロック中のものがあればその版全体を除外する。追跡開始前の版は変更しない。
+export const mcpSafeMemory = `NOT EXISTS (
+  SELECT 1 FROM memory_sources src JOIN stocks s ON s.article_id=src.article_id
+  WHERE src.memory_id=m.id AND s.project_id=m.project_id AND s.user_id=m.user_id
+    AND NOT EXISTS (SELECT 1 FROM mcp_safe_stocks ok WHERE ok.id=s.id)
+) AND NOT EXISTS (
+  SELECT 1 FROM memory_versions v WHERE v.memory_id=m.id AND v.revision=m.revision
+    AND NOT (${mcpApprovalsCurrent})
+)`;
 
 export async function loadMemoryInputPage(
   env: Env,
@@ -18,8 +38,9 @@ export async function loadMemoryInputPage(
 ): Promise<{ inputs: MemoryInput[]; waitingCount: number; hasMore: boolean }> {
   const rows = await env.DB.prepare(
     `SELECT a.id, a.title, a.summary_json, a.source_type, a.source_url, a.status,
-      json_group_array(json_object('projectId',p.id,'name',p.name,'note',s.note,'savedAt',s.created_at)) AS memberships
-    FROM articles a JOIN stocks s ON s.article_id=a.id JOIN projects p ON p.id=s.project_id
+      json_group_array(json_object('projectId',p.id,'name',p.name,'note',s.note,'savedAt',s.created_at,
+        'id',s.id,'approvedVersion',CASE WHEN s.mcp_approved=1 THEN s.mcp_version END)) AS memberships
+    FROM articles a JOIN mcp_safe_stocks s ON s.article_id=a.id JOIN projects p ON p.id=s.project_id
     WHERE a.user_id=? AND ((? IS NULL AND p.include_in_user_memory=1) OR s.project_id=?)
     GROUP BY a.id ORDER BY a.id ${page === undefined ? '' : 'LIMIT 25 OFFSET ?'}`,
   )
@@ -37,8 +58,11 @@ export async function loadMemoryInputPage(
   const inputs = await Promise.all(
     rows.results.map(async (row) => {
       const youtube = row.source_type === 'url' && isYouTubeUrl(row.source_url);
+      const approvals: Approval[] = [];
       const memberships = (
         JSON.parse(row.memberships) as {
+          id: string;
+          approvedVersion: string | null;
           projectId: string;
           name: string;
           note: string;
@@ -46,7 +70,11 @@ export async function loadMemoryInputPage(
         }[]
       )
         .filter((item) => !youtube || item.note.trim())
-        .sort((a, b) => a.projectId.localeCompare(b.projectId));
+        .sort((a, b) => a.projectId.localeCompare(b.projectId))
+        .map(({ id, approvedVersion, ...entry }) => {
+          if (approvedVersion !== null) approvals.push({ id, version: approvedVersion });
+          return entry;
+        });
       if (!memberships.length) return null;
       if (!youtube && row.status !== 'ready') {
         waitingCount++;
@@ -66,10 +94,12 @@ export async function loadMemoryInputPage(
       };
       return {
         source,
+        approvals,
         hash: await hash(
           JSON.stringify({
             source,
             memberships,
+            ...(approvals.length ? { approvals } : {}),
             ...(source.summary.verbatim ? { body: row.summary_json } : {}),
           }),
         ),
@@ -97,22 +127,22 @@ export async function memoryUpdateState(
   language: Language = defaultLanguage,
 ) {
   const id = memoryId(userId, projectId);
-  const [memory, tracked] = await Promise.all([
+  // 別の更新が確定しても旧本文と新しい反映履歴を組み合わせない。
+  const [stored, tracked] = await env.DB.batch([
     env.DB.prepare(
       'SELECT data_json,article_count,context_hash,force_full,language FROM memories WHERE id=? AND user_id=?',
-    )
-      .bind(id, userId)
-      .first<{
+    ).bind(id, userId),
+    env.DB.prepare('SELECT article_id,source_hash FROM memory_sources WHERE memory_id=?').bind(id),
+  ]);
+  const memory = stored.results[0] as
+    | {
         data_json: string;
         article_count: number;
         context_hash: string;
         force_full: number;
         language: string;
-      }>(),
-    env.DB.prepare('SELECT article_id,source_hash FROM memory_sources WHERE memory_id=?')
-      .bind(id)
-      .all<{ article_id: string; source_hash: string }>(),
-  ]);
+      }
+    | undefined;
   // 名前のみのプロフィール変更は、従来どおり背景の意味の変更とみなさない。
   const contextHash = await hash(
     JSON.stringify({
@@ -121,7 +151,8 @@ export async function memoryUpdateState(
       ...(context.scope === 'project' ? { name: context.name } : {}),
     }),
   );
-  const previous = new Map(tracked.results.map((row) => [row.article_id, row.source_hash]));
+  const sources = tracked.results as { article_id: string; source_hash: string }[];
+  const previous = new Map(sources.map((row) => [row.article_id, row.source_hash]));
   const current = new Map(inputs.map((input) => [input.source.articleId, input.hash]));
   let fullReason: string | null = null;
   if (memory) {
@@ -143,7 +174,7 @@ export async function memoryUpdateState(
     contextHash,
     fullReason,
     addedIds,
-    current: memory ? (JSON.parse(memory.data_json) as MemoryData) : null,
+    current: memory && !fullReason ? (JSON.parse(memory.data_json) as MemoryData) : null,
     reflectedCount: fullReason ? 0 : inputs.length - addedIds.length,
   };
 }
@@ -154,16 +185,28 @@ export async function memoryCoverage(
   projectId: string | null,
   context: MemoryContext,
   language: Language = defaultLanguage,
+  includePending = true,
 ): Promise<MemoryCoverage> {
   // HTTPの読み取りは一括取得し、記事数に比例するDB往復を避ける。
   // Workflowからはpageを指定し、永続化するページのサイズを制限する。
   const { inputs, waitingCount } = await loadMemoryInputPage(env, userId, projectId);
+  // Web では本文の判定が終わるまで従来どおり処理待ちに数える。入力や MCP には含めない。
+  const pending = includePending
+    ? await env.DB.prepare(
+        `SELECT COUNT(DISTINCT a.id) AS n FROM articles a JOIN stocks s ON s.article_id=a.id
+         JOIN projects p ON p.id=s.project_id WHERE a.user_id=? AND a.mcp_status='pending'
+          AND a.status IN ('queued','extracting','summarizing') AND s.mcp_status='safe'
+          AND ((? IS NULL AND p.include_in_user_memory=1) OR p.id=?)`,
+      )
+        .bind(userId, projectId, projectId)
+        .first<number>('n')
+    : 0;
   const state = await memoryUpdateState(env, userId, projectId, context, inputs, language);
   return {
     ready_count: inputs.length,
     reflected_count: state.reflectedCount,
     pending_count: inputs.length - state.reflectedCount,
-    waiting_count: waitingCount,
+    waiting_count: waitingCount + (pending ?? 0),
     full_rebuild_reason: state.fullReason,
   };
 }

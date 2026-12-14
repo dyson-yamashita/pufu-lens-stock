@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { readdir } from 'node:fs/promises';
-import { testApp, applyMigration } from './helpers';
+import { testApp, applyMigration, upgradeRelationsSchema } from './helpers';
 import score from './fixtures/pufu-sparse.json';
 
 let app: Awaited<ReturnType<typeof testApp>>;
@@ -119,10 +119,12 @@ it('既存のプ譜・局面・コメント・画像リンクを移行で保全�
     expect(await app.env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first()).toEqual({
       n: 1,
     });
-  await app.request('/api/v1/questions/old-question', {
+  await upgradeRelationsSchema(app.env.DB);
+  const moved = await app.request('/api/v1/questions/old-question', {
     method: 'PATCH',
     body: { project_id: 'alice-second' },
   });
+  expect(moved.status).toBe(200);
   expect(
     await app.env.DB.prepare("SELECT project_id FROM pufu_scores WHERE id='old-pufu'").first(),
   ).toEqual({ project_id: 'alice-second' });

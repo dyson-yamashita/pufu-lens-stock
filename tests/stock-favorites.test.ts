@@ -74,6 +74,7 @@ describe('ストックのお気に入り', () => {
         expect(response.status).toBe(200);
         expect(((await response.json()) as { stock: Stock }).stock).toEqual({
           ...detailStock,
+          mcp_version: expect.any(String),
           is_favorite: 1,
         });
       }

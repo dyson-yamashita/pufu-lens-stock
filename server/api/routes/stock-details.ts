@@ -1,9 +1,11 @@
+import { assessment } from '../../features/mcp-safety/assessment';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { stockTextSchema, type Question, type Stock } from '../../../shared/domain';
 import { isYouTubeUrl, youtubeUnavailableMessage } from '../../../shared/youtube';
 import type { AppEnv } from '../../env';
+import { readSources } from '../../features/relations/read-sources';
 import { canAccessProject } from '../../features/projects/project-access';
 import { withRelations } from '../../features/relations/relations';
 import { ogImageResponse } from '../../features/stocks/og-image';
@@ -29,8 +31,10 @@ const contentVersion = (id: string, generation: number) => `${id}:${generation}`
 
 export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
   app.get('/api/v1/stocks/:id', async (c) => {
+    const principal = c.get('principal');
+    const version = principal.kind === 'session' ? ', s.mcp_version' : '';
     const row = await c.env.DB.prepare(
-      'SELECT s.id, s.is_favorite, s.article_id, s.project_id, p.name AS project_name, s.note, s.created_at, COALESCE(s.title, a.title) AS title, a.source_type, a.source_url, a.domain, a.has_og_image, a.status, a.summary_json, a.error, a.model FROM stocks s JOIN articles a ON a.id = s.article_id JOIN projects p ON p.id = s.project_id WHERE s.id = ? AND s.user_id = ?',
+      `SELECT s.id${version}, s.is_favorite, s.article_id, s.project_id, p.name AS project_name, s.note, s.created_at, COALESCE(s.title, a.title) AS title, a.source_type, a.source_url, a.domain, a.has_og_image, a.status, a.summary_json, a.error, a.model FROM ${readSources(principal).stocks} s JOIN articles a ON a.id = s.article_id JOIN projects p ON p.id = s.project_id WHERE s.id = ? AND s.user_id = ?`,
     )
       .bind(c.req.param('id'), c.get('principal').user.id)
       .first<Record<string, unknown>>();
@@ -59,19 +63,30 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
 
   app.patch('/api/v1/stocks/:id/title', async (c) => {
     const data = await body(c, z.strictObject({ title: z.string().trim().min(1).max(200) }));
-    const stock = await c.env.DB.prepare(
-      'UPDATE stocks SET title = ? WHERE id = ? AND user_id = ? RETURNING id, title',
-    )
-      .bind(data.title, c.req.param('id'), c.get('principal').user.id)
-      .first<Pick<Stock, 'id' | 'title'>>();
-    if (!stock) throw new HTTPException(404, { message: '記事が見つかりません。' });
-    return c.json(stock);
+    const stock = await ownedStock(c);
+    const { user } = c.get('principal');
+    if (stock.title === data.title) return c.json({ id: stock.id, title: data.title });
+    const next = crypto.randomUUID();
+    const check = assessment(data.title, stock.note);
+    const invalidate = stock.mcp_approved || stock.mcp_status !== check[0];
+    const [updated] = await c.env.DB.batch([
+      c.env.DB.prepare(
+        'UPDATE stocks SET title = ?,mcp_version=?,mcp_approved=0,mcp_status=?,mcp_reasons=? WHERE id = ? AND user_id = ? AND mcp_version=? RETURNING id,title',
+      ).bind(data.title, next, ...check, stock.id, user.id, stock.mcp_version),
+      ...(invalidate
+        ? dirtyMemoryStatements(c.env, user.id, [stock.project_id], stock.id, next)
+        : []),
+    ]);
+    if (!updated.meta.changes) throw new HTTPException(409);
+    if (invalidate) c.executionCtx.waitUntil(dispatchJobs(c.env));
+    return c.json(updated.results[0]);
   });
 
   app.get('/api/v1/stocks/:id/question', async (c) => {
     await ownedStock(c);
+    const sources = readSources(c.get('principal'));
     const rows = await c.env.DB.prepare(
-      `SELECT ${questionColumns} FROM ${questionJoins} WHERE EXISTS (SELECT 1 FROM question_stocks qs WHERE qs.question_id=q.id AND qs.stock_id=?) AND p.user_id = ? ORDER BY q.created_at DESC, q.id DESC`,
+      `SELECT ${questionColumns(sources)} FROM ${questionJoins(sources)} WHERE EXISTS (SELECT 1 FROM question_stocks qs WHERE qs.question_id=q.id AND qs.stock_id=?) AND p.user_id = ? ORDER BY q.created_at DESC, q.id DESC`,
     )
       .bind(c.req.param('id'), c.get('principal').user.id)
       .all<Question>();
@@ -101,6 +116,10 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
       throw new HTTPException(409, { message: '生成に失敗した問い・気づきだけ再試行できます。' });
     if (stock.status !== 'ready')
       throw new HTTPException(409, { message: '先に記事の取得・要約を完了してください。' });
+    if (
+      !(await c.env.DB.prepare('SELECT 1 FROM mcp_safe_stocks WHERE id=?').bind(stock.id).first())
+    )
+      throw new HTTPException(409, { message: '先にストックの安全性を確認してください。' });
     const jobId = `q-${stock.id}-${question.generation + 1}`;
     await c.env.DB.batch([
       reserveOperation(c.env, { id: jobId, user_id: c.get('principal').user.id, kind: 'question' }),
@@ -161,6 +180,7 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
       (await updateTextStockContent(c.env, {
         stockId: stock.id,
         articleId: stock.article_id,
+        title: stock.article_title,
         generation: stock.generation,
         userId: c.get('principal').user.id,
         text,
@@ -198,7 +218,10 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
       .first();
     if (duplicate)
       throw new HTTPException(409, { message: '移動先には同じ記事が保存されています。' });
-    await c.env.DB.batch([
+    if (stock.note === data.note && stock.project_id === data.project_id)
+      return c.json({ ok: true });
+    const next = crypto.randomUUID();
+    const [, updated] = await c.env.DB.batch([
       // 同じbatch内で変更前のメモと照合し、重複保存と古い生成結果の上書きを防ぐ。
       c.env.DB.prepare(
         `UPDATE questions SET status = 'queued', error = NULL, generation = generation + 1, updated_at = ?
@@ -206,20 +229,35 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
         AND EXISTS (SELECT 1 FROM projects WHERE id = ? AND auto_generate_questions = 1)
         AND EXISTS (
           SELECT 1 FROM stocks s JOIN articles a ON a.id = s.article_id
-          WHERE s.id = questions.stock_id AND s.user_id = ? AND s.note != ?
+          WHERE s.id = questions.stock_id AND s.user_id = ? AND s.note != ? AND s.mcp_version=?
           AND a.status = 'ready' AND json_extract(a.summary_json, '$.shortSource') = 1
         )`,
-      ).bind(now(), stock.id, data.project_id, user.id, data.note),
+      ).bind(now(), stock.id, data.project_id, user.id, data.note, stock.mcp_version),
       c.env.DB.prepare(
-        'UPDATE stocks SET note = ?, project_id = ? WHERE id = ? AND user_id = ?',
-      ).bind(data.note, data.project_id, stock.id, user.id),
-      queueQuestionJobStatement(c.env, stock.id),
+        'UPDATE stocks SET note = ?, project_id = ?,mcp_version=?,mcp_approved=0,mcp_status=?,mcp_reasons=? WHERE id = ? AND user_id = ? AND mcp_version=?',
+      ).bind(
+        data.note,
+        data.project_id,
+        next,
+        ...assessment(stock.title, data.note),
+        stock.id,
+        user.id,
+        stock.mcp_version,
+      ),
+      queueQuestionJobStatement(c.env, stock.id, null, undefined, undefined, next),
       ...(!(stock.source_type === 'url' && isYouTubeUrl(stock.source_url)) ||
       stock.note.trim() ||
       data.note.trim()
-        ? dirtyMemoryStatements(c.env, user.id, [...new Set([stock.project_id, data.project_id])])
+        ? dirtyMemoryStatements(
+            c.env,
+            user.id,
+            [...new Set([stock.project_id, data.project_id])],
+            stock.id,
+            next,
+          )
         : []),
     ]);
+    if (!updated.meta.changes) throw new HTTPException(409);
     c.executionCtx.waitUntil(
       observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
     );
@@ -278,7 +316,7 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
       reserveOperation(c.env, { id: jobId, user_id: c.get('principal').user.id, kind: 'article' }),
       assertOperation(c.env, jobId),
       c.env.DB.prepare(
-        "UPDATE articles SET status = 'queued', error = NULL, input_text = COALESCE(?, input_text), generation = generation + 1, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'failed' AND generation = ?",
+        "UPDATE articles SET status = 'queued',mcp_status='pending',mcp_reasons='[]', error = NULL, input_text = COALESCE(?, input_text), generation = generation + 1, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'failed' AND generation = ?",
       ).bind(
         supplemental ?? null,
         now(),

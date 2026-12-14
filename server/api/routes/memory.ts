@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { resolveLanguage } from '../../../shared/locale';
 import type { AppEnv } from '../../env';
-import { memoryCoverage, memoryId } from '../../features/memory/memory';
+import { mcpSafeMemory, memoryCoverage, memoryId } from '../../features/memory/memory';
 import { listMemoryVersions, readMemoryVersion } from '../../features/memory/memory-history';
 import { resolveProjectId } from '../../features/projects/project-access';
 import { assertOperation, reserveOperation } from '../../features/usage/usage';
@@ -29,6 +29,7 @@ export function registerMemoryRoutes(app: Hono<AppEnv>) {
         principal.user.id,
         projectId,
         c.req.query('before') === undefined ? undefined : parsed.data,
+        principal.kind === 'mcp',
       ),
     );
   });
@@ -43,7 +44,13 @@ export function registerMemoryRoutes(app: Hono<AppEnv>) {
     const parsed = z.coerce.number().int().min(0).safeParse(c.req.param('revision'));
     if (!parsed.success)
       throw new HTTPException(400, { message: '履歴の版番号を正しく指定してください。' });
-    const version = await readMemoryVersion(c.env, principal.user.id, projectId, parsed.data);
+    const version = await readMemoryVersion(
+      c.env,
+      principal.user.id,
+      projectId,
+      parsed.data,
+      principal.kind === 'mcp',
+    );
     if (!version) throw new HTTPException(404, { message: 'メモリ履歴が見つかりません。' });
     return c.json({ version });
   });
@@ -75,11 +82,8 @@ export function registerMemoryRoutes(app: Hono<AppEnv>) {
         scope: projectId ? 'project' : 'user',
       },
       resolveLanguage(user.language),
+      principal.kind !== 'mcp',
     );
-    const memoryId = projectId ? `project-${projectId}` : `user-${user.id}`;
-    const row = await c.env.DB.prepare('SELECT * FROM memories WHERE id = ? AND user_id = ?')
-      .bind(memoryId, user.id)
-      .first();
     const job = await c.env.DB.prepare(
       "SELECT status, error FROM processing_jobs WHERE user_id = ? AND kind = ? AND target_id = ? AND revision = ? ORDER BY status IN ('pending','dispatched','running') DESC, created_at DESC LIMIT 1",
     )
@@ -90,6 +94,12 @@ export function registerMemoryRoutes(app: Hono<AppEnv>) {
         owner!.memory_revision,
       )
       .first<{ status: string; error: string | null }>();
+    const row = await c.env.DB.prepare(
+      `SELECT m.* FROM memories m WHERE m.id=? AND m.user_id=?
+       ${principal.kind === 'mcp' ? `AND ${mcpSafeMemory}` : ''}`,
+    )
+      .bind(memoryId(user.id, projectId), user.id)
+      .first();
     const pending = Boolean(job && ['pending', 'dispatched', 'running'].includes(job.status));
     if (!row) return c.json({ memory: null, pending, error: job?.error ?? null, coverage });
     const { data_json, ...memory } = row;

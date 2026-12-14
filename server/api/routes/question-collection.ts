@@ -1,3 +1,4 @@
+import { assessment } from '../../features/mcp-safety/assessment';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
@@ -8,6 +9,7 @@ import {
   type QuestionDetail,
 } from '../../../shared/domain';
 import type { AppEnv } from '../../env';
+import { readSources } from '../../features/relations/read-sources';
 import {
   allowedProjectIds,
   canAccessProject,
@@ -58,8 +60,9 @@ export function registerQuestionCollectionRoutes(app: Hono<AppEnv>) {
       principal,
       c.req.query('include_reflections'),
     );
-    const columns = includeReflections ? questionCardColumns : questionColumns;
-    const joins = includeReflections ? questionCardJoins : questionJoins;
+    const sources = readSources(principal);
+    const columns = includeReflections ? questionCardColumns : questionColumns(sources);
+    const joins = includeReflections ? questionCardJoins : questionJoins(sources);
     const projectScope = `p.user_id=? AND ${projects.sql}`;
     const cardProjects = includeReflections
       ? `WITH question_card_projects AS (SELECT p.id FROM projects p WHERE ${projectScope})`
@@ -128,12 +131,18 @@ export function registerQuestionCollectionRoutes(app: Hono<AppEnv>) {
         text: data.text,
         note: data.note,
       });
+    // 再送判定には元のレコードを使う。MCP へ渡す関連先だけは現時点の可視範囲に絞る。
+    const sources = readSources(principal);
+    const visibility =
+      principal.kind === 'mcp'
+        ? `, EXISTS (SELECT 1 FROM ${sources.questions} v WHERE v.id=q.id) AS mcp_visible`
+        : '';
     const load = () =>
       c.env.DB.prepare(
-        `SELECT ${questionColumns},q.note,q.request_json FROM ${questionJoins} WHERE q.id=? AND p.user_id=?`,
+        `SELECT ${questionColumns(sources)},q.note,q.request_json${visibility} FROM ${questionJoins()} WHERE q.id=? AND p.user_id=?`,
       )
         .bind(id, user.id)
-        .first<QuestionDetail & { request_json: string | null }>();
+        .first<QuestionDetail & { request_json: string | null; mcp_visible?: number }>();
     const respond = (
       row: NonNullable<Awaited<ReturnType<typeof load>>>,
       projectId: string,
@@ -144,6 +153,17 @@ export function registerQuestionCollectionRoutes(app: Hono<AppEnv>) {
         throw new HTTPException(409, {
           message: '同じリクエストIDで異なる問い・気づきが送信されました。',
         });
+      if (principal.kind === 'mcp') {
+        // 編集後の再送では、現在の許可を古いメモに適用しない。
+        const canEcho =
+          row.mcp_visible &&
+          ((row.text === data.text && row.note === data.note) ||
+            assessment(data.text, data.note)[0] === 'safe');
+        const question = canEcho
+          ? { id: row.id, stock_ids: withRelations(row).stock_ids }
+          : { id: row.id };
+        return c.json({ question }, created ? 201 : 200);
+      }
       const { request_json, ...question } = row;
       void request_json;
       return c.json({ question: withRelations(question) }, created ? 201 : 200);
@@ -174,9 +194,18 @@ export function registerQuestionCollectionRoutes(app: Hono<AppEnv>) {
     await ownedProject(c.env, user.id, projectId);
     await validateRelations(c.env, projectId, [], stockIds);
     const result = await c.env.DB.prepare(
-      "INSERT OR IGNORE INTO questions(id,project_id,stock_id,text,note,source,status,request_json) SELECT ?,id,?,?,?,'user','ready',? FROM projects WHERE id=? AND user_id=?",
+      "INSERT OR IGNORE INTO questions(id,project_id,stock_id,text,note,source,status,request_json,mcp_status,mcp_reasons) SELECT ?,id,?,?,?,'user','ready',?,?,? FROM projects WHERE id=? AND user_id=?",
     )
-      .bind(id, stockId, data.text, data.note, requestJson(projectId), projectId, user.id)
+      .bind(
+        id,
+        stockId,
+        data.text,
+        data.note,
+        requestJson(projectId),
+        ...assessment(data.text, data.note),
+        projectId,
+        user.id,
+      )
       .run();
     const row = await load();
     if (!row) throw new HTTPException(404, { message: '紐づけるストックが見つかりません。' });

@@ -3,7 +3,7 @@ import { memorySchema } from '../../../shared/domain';
 import { resolveLanguage, type Language } from '../../../shared/locale';
 import type { Env } from '../../env';
 import { memorySaveStatement, now } from '../../infrastructure/db';
-import { memoryId, memorySourceStatements, type MemoryInput } from './memory';
+import { mcpApprovalsCurrent, memoryId, memorySourceStatements, type MemoryInput } from './memory';
 
 export type MemorySaveInput = {
   userId: string;
@@ -69,18 +69,19 @@ function versionStatement(
   input: MemorySaveInput,
   key: string,
   savedAt: string,
-  sources: string[] | null = null,
+  sources: MemoryInput[] | null = null,
 ) {
   return env.DB.prepare(
     `INSERT OR IGNORE INTO memory_versions
-      (memory_id,revision,user_id,project_id,content_key,article_count,model,language,saved_at,footprint_live,footprint_source_ids)
-     SELECT id,revision,user_id,project_id,?,article_count,model,language,?,?,?
+      (memory_id,revision,user_id,project_id,content_key,article_count,model,language,saved_at,footprint_live,footprint_source_ids,mcp_approvals)
+     SELECT id,revision,user_id,project_id,?,article_count,model,language,?,?,?,?
      FROM memories WHERE id=? AND user_id=? AND revision=?`,
   ).bind(
     key,
     savedAt,
     Number(sources !== null),
-    sources === null ? null : JSON.stringify(sources),
+    sources === null ? null : JSON.stringify(sources.map(({ source }) => source.articleId)),
+    JSON.stringify(sources?.flatMap(({ approvals }) => approvals ?? []) ?? []),
     memoryId(input.userId, input.projectId),
     input.userId,
     input.revision,
@@ -193,13 +194,7 @@ export async function saveMemoryWithHistory(
     const write = await putVersion(env, input, savedAt);
     const result = await env.DB.batch([
       memorySaveStatement(env, { ...input, onlyIfUnversioned: true }),
-      versionStatement(
-        env,
-        input,
-        write.key,
-        savedAt,
-        input.projectId ? inputs.map(({ source }) => source.articleId) : null,
-      ),
+      versionStatement(env, input, write.key, savedAt, input.projectId ? inputs : null),
       ...memorySourceStatements(env, id, input.revision, inputs, write.key),
       completeWriteStatement(env, write),
     ]);
@@ -215,15 +210,24 @@ export async function saveMemoryWithHistory(
     await queueHistoryCleanup(env, historyPrefix(input.userId, input.projectId)).run();
 }
 
+// 履歴ごとに当時の全出典を照合する。現在の memory_sources だけでは過去版を判定できない。
+const mcpSafeVersion = `AND ${mcpApprovalsCurrent} AND NOT EXISTS (
+  SELECT 1 FROM json_each(v.footprint_source_ids) src
+  CROSS JOIN stocks s ON s.article_id=src.value AND s.project_id=v.project_id AND s.user_id=v.user_id
+  WHERE NOT EXISTS (SELECT 1 FROM mcp_safe_stocks ok WHERE ok.id=s.id)
+)`;
+
 export async function listMemoryVersions(
   env: Env,
   userId: string,
   projectId: string | null,
   before?: number,
+  mcp = false,
 ) {
   const rows = await env.DB.prepare(
-    `SELECT revision,article_count,model,language,saved_at FROM memory_versions
+    `SELECT revision,article_count,model,language,saved_at FROM memory_versions v
      WHERE memory_id=? AND user_id=? ${before === undefined ? '' : 'AND revision<?'}
+     ${mcp ? mcpSafeVersion : ''}
      ORDER BY revision DESC LIMIT 25`,
   )
     .bind(memoryId(userId, projectId), userId, ...(before === undefined ? [] : [before]))
@@ -241,22 +245,19 @@ export async function readMemoryVersion(
   userId: string,
   projectId: string | null,
   revision: number,
+  mcp = false,
 ) {
-  const row = await env.DB.prepare(
-    'SELECT content_key FROM memory_versions WHERE memory_id=? AND user_id=? AND revision=?',
-  )
-    .bind(memoryId(userId, projectId), userId, revision)
-    .first<{ content_key: string }>();
+  const lookup = env.DB.prepare(
+    `SELECT content_key FROM memory_versions v WHERE memory_id=? AND user_id=? AND revision=?
+     ${mcp ? mcpSafeVersion : ''}`,
+  ).bind(memoryId(userId, projectId), userId, revision);
+  const row = await lookup.first<{ content_key: string }>();
   if (!row) return null;
   const object = await env.MEMORY_HISTORY.get(row.content_key);
   if (!object)
     throw new Error('メモリ履歴を読み込めませんでした。時間をおいて再試行してください。');
   const version = await object.json<MemoryVersion>();
-  // Recheck authorization after the external read in case the project was deleted.
-  const present = await env.DB.prepare(
-    'SELECT revision FROM memory_versions WHERE memory_id=? AND user_id=? AND revision=?',
-  )
-    .bind(memoryId(userId, projectId), userId, revision)
-    .first();
-  return present ? version : null;
+  // R2 読み込み中の削除・ブロックも反映する。
+  const present = await lookup.first<{ content_key: string }>();
+  return present?.content_key === row.content_key ? version : null;
 }

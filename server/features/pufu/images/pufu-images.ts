@@ -44,6 +44,7 @@ export async function generateQuestionPufuImage(
   const latest = await readQuestionPufuSnapshot(env, principal, questionId, pufuId);
   if (
     latest.pufuId !== snapshot.pufuId ||
+    latest.pufu.question_id !== snapshot.pufu.question_id ||
     latest.phase !== snapshot.phase ||
     latest.revision !== snapshot.revision ||
     latest.pufu.project_id !== snapshot.pufu.project_id

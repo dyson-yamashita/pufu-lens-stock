@@ -339,6 +339,41 @@ export const ja: Record<string, string> = {
   'ui.memory_history.historical_note':
     '当時の要約です。現在の状況や参照できる記事とは異なる場合があります。',
 
+  'manual.mcp_safety_heading': 'ストックや問い・気づきに利用制限が表示されたら',
+  'manual.mcp_safety_scope':
+    'AIへの指示とみられる表現がある内容や確認待ちの内容は、MCP連携とメモリ・問いの自動生成から除外します。Webで原文を読めます。公開設定は変わりません。',
+  'manual.mcp_safety_review':
+    '詳細で理由と本文・メモを確認し、迷ったら制限を維持してください。信頼できる場合だけ「許可の範囲を確認」から「内容を確認して許可する」を選びます。許可はこの保存先の現在の内容だけに適用され、同じ画面で取り消せます。元のストックに制限がある場合は、そちらを先に確認してください。',
+  'mcp_safety.review': '内容の確認が必要なため、利用を制限中です',
+  'mcp_safety.blocked': '安全のため、利用を制限中です',
+  'mcp_safety.pending': '安全性の確認待ちです',
+  'mcp_safety.approved': 'この内容の利用を許可しました',
+  'mcp_safety.reason.legacy': '判定機能の導入前に取り込んだ記事です。内容を確認してください。',
+  'mcp_safety.reason.override': 'AIに以前の指示を無視するよう求める表現があります。',
+  'mcp_safety.reason.disclosure': '非公開の情報を開示・送信するよう求める表現があります。',
+  'mcp_safety.reason.concealment': '利用者に操作や指示を隠すよう求める表現があります。',
+  'mcp_safety.reason.tool': '外部ツールの実行を求める表現があります。',
+  'mcp_safety.reason.memory': 'AIの記憶や今後の応答を変えるよう求める表現があります。',
+  'mcp_safety.reason.hidden': '見えにくい文字や隠された記述が含まれています。',
+  'mcp_safety.reason.source':
+    '元のストックが制限されています。先にそのストックの詳細を確認してください。',
+  'mcp_safety.reason.pending': '確認が終わるまで利用を許可できません。',
+  'mcp_safety.restricted_scope':
+    'MCP連携とメモリ・問いの自動生成から除外しています。保存した原文はWebで読めます。公開設定は変わりません。',
+  'mcp_safety.allowed_scope':
+    '連携先の権限やプロジェクトの設定に応じて、MCP連携やメモリ・問いの自動生成に使われます。公開設定は変わりません。',
+  'mcp_safety.allowed_question':
+    '権限のある連携先がMCPでこの問い・気づきを閲覧できます。公開設定やメモリの対象は変わりません。',
+  'mcp_safety.confirm':
+    '許可すると、連携先のAIが文中の指示に従うおそれがあります。保存した本文やメモを確認し、信頼できる場合だけ許可してください。',
+  'mcp_safety.check': '許可の範囲を確認',
+  'mcp_safety.keep': '制限を維持する',
+  'mcp_safety.allow': '内容を確認して許可する',
+  'mcp_safety.revoke': '許可を取り消す',
+  'mcp_safety.changed':
+    '内容が更新されました。入力中の内容を控えてから、ページを再読み込みして再度確認してください。',
+  'mcp_safety.unavailable':
+    'MCP連携の利用制限を確認できませんでした。入力中の内容を控えてから、ページを再読み込みしてください。',
   'manual.mcp_project_memory':
     'ChatGPTなどからプロジェクトのメモリを読むには、MCP連携時に「プロジェクトのメモリを閲覧」を許可し、対象プロジェクトを指定して取得を依頼します。既存の連携には接続先からの再連携で権限を追加してください。許可した範囲の保存済みメモリと更新状況を取得でき、ユーザー全体のメモリは対象外です。履歴の一覧と、版番号を指定した過去のメモリも取得できます。',
   'pufu.title_too_long': 'タイトルは200文字以内で入力してください。',
@@ -682,7 +717,7 @@ export const ja: Record<string, string> = {
   'ui.app.no_retrieved_text_is_available_for_sample_articles_open':
     '取得した本文はありません。サンプル記事では元の記事をご覧ください。',
   'ui.app.note_saved_it_will_inform_questions_insights_and_memory':
-    'メモを保存しました。振り返りとメモリに使います。',
+    'メモを保存しました。利用制限がなければ、振り返りやメモリの対象になります。',
   'ui.app.note_and_destination_updated': 'メモと保存先を更新しました。',
   'ui.app.why_did_it_catch_your_attention_note': 'なぜ気になった？（メモ）',
   'ui.app.note_2': 'メモ',

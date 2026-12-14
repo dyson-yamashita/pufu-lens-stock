@@ -1,3 +1,4 @@
+import { assessment } from '../../features/mcp-safety/assessment';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import {
@@ -55,7 +56,7 @@ export function registerStockCollectionRoutes(app: Hono<AppEnv>) {
       return c.json(
         await listStocks(c.env, {
           ...options.data,
-          userId: user.id,
+          principal,
           projectIds: allowedProjectIds(principal),
           projectId,
           q: (c.req.query('q') ?? '').slice(0, 200),
@@ -152,9 +153,16 @@ export function registerStockCollectionRoutes(app: Hono<AppEnv>) {
     if (!projects.length)
       throw new HTTPException(400, { message: '保存先のプロジェクトを作成してください。' });
     const articleId = crypto.randomUUID();
+    const contentSafety =
+      data.type === 'text'
+        ? assessment(title, data.text)
+        : youtube
+          ? assessment(title, source?.href)
+          : ['pending', '[]'];
+    const stockSafety = assessment(data.note);
     const statements = [
       c.env.DB.prepare(
-        'INSERT OR IGNORE INTO articles (id, user_id, canonical_url, source_url, title, domain, source_type, input_text, status, error, skip_summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT OR IGNORE INTO articles (id, user_id, canonical_url, source_url, title, domain, source_type, input_text, status, error, skip_summary,mcp_status,mcp_reasons,mcp_checked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,1)',
       ).bind(
         articleId,
         user.id,
@@ -167,6 +175,7 @@ export function registerStockCollectionRoutes(app: Hono<AppEnv>) {
         youtube ? 'failed' : 'queued',
         youtube ? youtubeUnavailableMessage : null,
         data.skip_summary ? 1 : 0,
+        ...contentSafety,
       ),
       ...(youtube ? [unavailableArticle()] : []),
     ];
@@ -176,14 +185,15 @@ export function registerStockCollectionRoutes(app: Hono<AppEnv>) {
       stockInsertIndexes.push(statements.length);
       statements.push(
         c.env.DB.prepare(
-          `INSERT OR IGNORE INTO stocks (id, user_id, project_id, article_id, note)
-          SELECT ?, ?, ?, a.id, ? FROM articles a WHERE a.user_id = ? AND a.canonical_url = ?
+          `INSERT OR IGNORE INTO stocks (id, user_id, project_id, article_id, note,mcp_status,mcp_reasons,mcp_legacy)
+          SELECT ?, ?, ?, a.id, ?,?,?,1-a.mcp_checked FROM articles a WHERE a.user_id = ? AND a.canonical_url = ?
           AND NOT EXISTS (SELECT 1 ${matchingStock})`,
         ).bind(
           stockId,
           user.id,
           project.id,
           data.note,
+          ...stockSafety,
           user.id,
           canonical,
           user.id,
@@ -239,7 +249,7 @@ export function registerStockCollectionRoutes(app: Hono<AppEnv>) {
 
   app.get('/api/v1/articles/:id', async (c) => {
     const row = await c.env.DB.prepare(
-      'SELECT s.id, s.is_favorite, s.article_id, s.project_id, p.name AS project_name, s.note, s.created_at, COALESCE(s.title, a.title) AS title, a.source_type, a.source_url, a.domain, a.has_og_image, a.status, a.summary_json, a.error, a.model FROM articles a JOIN stocks s ON s.article_id = a.id JOIN projects p ON p.id = s.project_id WHERE a.id = ? AND a.user_id = ? ORDER BY s.created_at LIMIT 1',
+      `SELECT s.id${c.get('principal').kind === 'session' ? ',s.mcp_version' : ''}, s.is_favorite, s.article_id, s.project_id, p.name AS project_name, s.note, s.created_at, COALESCE(s.title, a.title) AS title, a.source_type, a.source_url, a.domain, a.has_og_image, a.status, a.summary_json, a.error, a.model FROM articles a JOIN stocks s ON s.article_id = a.id JOIN projects p ON p.id = s.project_id WHERE a.id = ? AND a.user_id = ? ORDER BY s.created_at LIMIT 1`,
     )
       .bind(c.req.param('id'), c.get('principal').user.id)
       .first<Record<string, unknown>>();

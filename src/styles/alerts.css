@@ -20,3 +20,30 @@
   color: var(--error-text);
   justify-content: space-between;
 }
+.mcp-safety {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border-inline-start: 4px solid var(--pending-text);
+  border-radius: 8px;
+  background: var(--pending-bg);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.mcp-safety[data-status='approved'] {
+  background: var(--wash);
+  border-color: var(--primary);
+}
+.mcp-safety ul {
+  padding-inline-start: 20px;
+  margin: 4px 0;
+}
+.mcp-safety-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.mcp-safety-actions .button {
+  white-space: normal;
+}

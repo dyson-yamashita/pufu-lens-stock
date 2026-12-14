@@ -9,10 +9,19 @@ export function queueQuestionJobStatement(
   articleId: string | null = null,
   language?: Language,
   articleGeneration?: number,
+  expectedVersion?: string,
 ): D1PreparedStatement {
   return env.DB.prepare(
-    "INSERT OR IGNORE INTO processing_jobs (id, user_id, kind, target_id, revision, language) SELECT 'q-' || s.id || '-' || q.generation, s.user_id, 'question', s.id, q.generation, ? FROM questions q JOIN stocks s ON s.id = q.stock_id JOIN articles a ON a.id = s.article_id JOIN projects p ON p.id = s.project_id WHERE p.auto_generate_questions = 1 AND q.source = 'ai' AND q.status = 'queued' AND a.status = 'ready' AND (? IS NULL OR s.id = ?) AND (? IS NULL OR s.article_id = ?) AND a.generation = COALESCE(?, a.generation)",
-  ).bind(language ?? '', stockId, stockId, articleId, articleId, articleGeneration ?? null);
+    "INSERT OR IGNORE INTO processing_jobs (id, user_id, kind, target_id, revision, language) SELECT 'q-' || s.id || '-' || q.generation, s.user_id, 'question', s.id, q.generation, ? FROM questions q JOIN mcp_safe_stocks s ON s.id = q.stock_id JOIN articles a ON a.id = s.article_id JOIN projects p ON p.id = s.project_id WHERE p.auto_generate_questions = 1 AND q.source = 'ai' AND q.status = 'queued' AND a.status = 'ready' AND (? IS NULL OR s.id = ?) AND (? IS NULL OR s.article_id = ?) AND a.generation = COALESCE(?, a.generation) AND s.mcp_version=COALESCE(?,s.mcp_version)",
+  ).bind(
+    language ?? '',
+    stockId,
+    stockId,
+    articleId,
+    articleId,
+    articleGeneration ?? null,
+    expectedVersion ?? null,
+  );
 }
 export function jobFailureStatements(
   env: Env,
@@ -93,10 +102,16 @@ export function dirtyMemoryStatements(
   userId: string,
   projectIds: string[],
   createdStockId?: string,
+  expectedVersion?: string,
 ): D1PreparedStatement[] {
   const statements: D1PreparedStatement[] = [];
-  const guard = createdStockId ? ' AND EXISTS (SELECT 1 FROM stocks WHERE id = ?)' : '';
-  const guardParams = createdStockId ? [createdStockId] : [];
+  const versionGuard = expectedVersion ? ' AND s.mcp_version=?' : '';
+  const guard = createdStockId
+    ? ` AND EXISTS (SELECT 1 FROM stocks s WHERE s.id = ?${versionGuard})`
+    : '';
+  const guardParams = createdStockId
+    ? [createdStockId, ...(expectedVersion ? [expectedVersion] : [])]
+    : [];
   if (projectIds.length) {
     const placeholders = projectIds.map(() => '?').join(',');
     statements.push(
@@ -110,9 +125,17 @@ export function dirtyMemoryStatements(
   }
   // 保存と同じbatchで現在の設定を読み、重複保存やオフの保存先では更新しない。
   const userGuard = createdStockId
-    ? ' AND EXISTS (SELECT 1 FROM stocks s JOIN projects p ON p.id=s.project_id WHERE s.id=? AND p.include_in_user_memory=1)'
+    ? guard +
+      ' AND EXISTS (SELECT 1 FROM projects p WHERE p.id IN (SELECT value FROM json_each(?)) AND p.include_in_user_memory=1)'
     : '';
-  statements.push(...userMemoryStatements(env, userId, userGuard, guardParams));
+  statements.push(
+    ...userMemoryStatements(
+      env,
+      userId,
+      userGuard,
+      createdStockId ? [...guardParams, JSON.stringify(projectIds)] : [],
+    ),
+  );
   return statements;
 }
 export function articleMemoryStatements(

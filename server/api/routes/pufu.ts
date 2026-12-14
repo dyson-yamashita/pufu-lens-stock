@@ -14,6 +14,7 @@ import {
   type PufuSummary,
 } from '../../../shared/pufu';
 import type { AppEnv } from '../../env';
+import { readSources } from '../../features/relations/read-sources';
 import {
   allowedProjectIds,
   projectListFilter,
@@ -136,8 +137,8 @@ export function registerPufuRoutes(app: Hono<AppEnv>) {
     const projectId = resolveProjectId(principal, requested);
     if (projectId) await ownedProject(c.env, user.id, projectId);
     const page = Math.max(1, Math.min(5000, Math.trunc(Number(c.req.query('page')) || 1)));
-    const joins =
-      'pufu_scores pf JOIN projects p ON p.id=pf.project_id LEFT JOIN questions q ON q.id=pf.question_id';
+    const sources = readSources(principal);
+    const joins = `pufu_scores pf JOIN projects p ON p.id=pf.project_id LEFT JOIN ${sources.questions} q ON q.id=pf.question_id`;
     const projects = projectListFilter(projectId, allowedProjectIds(principal));
     const where =
       'pf.user_id=? AND p.user_id=? AND ' +
@@ -148,9 +149,9 @@ export function registerPufuRoutes(app: Hono<AppEnv>) {
       c.env.DB.prepare(
         `SELECT ${pufuColumns
           .split(',')
-          .map((column) => `pf.${column}`)
+          .map((column) => (column === 'question_id' ? 'q.id AS question_id' : `pf.${column}`))
           .join(',')},
-          ${firstPhaseTaskColumn('pf')},p.name AS project_name,q.text AS question_text,${pufuRelationsColumns('pf')}
+          ${firstPhaseTaskColumn('pf')},p.name AS project_name,q.text AS question_text,${pufuRelationsColumns('pf', sources)}
           FROM ${joins} WHERE ${where} ORDER BY pf.created_at DESC,pf.id DESC LIMIT 24 OFFSET ?`,
       ).bind(...params, (page - 1) * 24),
       c.env.DB.prepare(`SELECT COUNT(*) AS count FROM ${joins} WHERE ${where}`).bind(...params),

@@ -3,7 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import QuestionPage from '../src/features/questions/QuestionPage';
-import { api, send } from '../src/lib/api';
+import { api, ApiError, send } from '../src/lib/api';
 import type { QuestionDetail } from '../shared/domain';
 
 vi.mock('../src/lib/api', async (original) => ({
@@ -287,4 +287,56 @@ it('問いから補足を送信し、失敗後の同内容は同じID、補足�
     first.request_id,
   );
   expect(props.onPufu).toHaveBeenCalledWith('created-pufu');
+});
+
+const safetyPath = '/api/v1/questions/question/mcp-safety';
+function mockSafety(status: string, reasons: string[], version = 'v1', reflection = false) {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation((path, options) => {
+    if (path === safetyPath) return Promise.resolve({ status, reasons, version });
+    if (path === '/api/v1/questions/question')
+      return Promise.resolve({
+        question: { ...question, mcp_version: 'v1', is_reflection: Number(reflection) },
+        pufus: [],
+      });
+    return original(path, options);
+  });
+}
+
+it.each([
+  ['pending', ['pending'], 'v1', '確認待ち'],
+  ['blocked', ['source'], 'v1', '元のストック'],
+  ['review', ['memory'], 'v2', '再読み込み'],
+] as const)(
+  '問いの安全確認が%sで許可できない場合も本文を表示する',
+  async (status, reasons, version, message) => {
+    mockSafety(status, [...reasons], version);
+    await render();
+    expect(panel().textContent).toContain(question.text);
+    expect(document.querySelector('.mcp-safety')?.textContent).toContain(message);
+    expect(document.querySelector('.mcp-safety button')).toBeNull();
+  },
+);
+
+it('許可の競合時は古い版での再送を防ぎ、内容の再確認を案内する', async () => {
+  mockSafety('review', ['memory']);
+  vi.mocked(send).mockRejectedValueOnce(new ApiError('conflict', 409));
+  await render();
+  const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('.mcp-safety button')];
+  await act(async () => buttons()[0].click());
+  await act(async () =>
+    buttons()
+      .find((button) => button.textContent === '内容を確認して許可する')!
+      .click(),
+  );
+  expect(send).toHaveBeenCalledWith(safetyPath, { version: 'v1', allow: true });
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('再読み込み');
+  expect(buttons()).toHaveLength(0);
+});
+
+it('振り返りの問いでは安全確認 API を呼び出さない', async () => {
+  mockSafety('blocked', ['hidden'], 'v1', true);
+  await render();
+  expect(document.querySelector('.mcp-safety')).toBeNull();
+  expect(vi.mocked(api).mock.calls.map(([url]) => url)).not.toContain(safetyPath);
 });

@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { Project, Question, QuestionDetail } from '../../../shared/domain';
 import { pufuDisplayTitle, type PufuSummary } from '../../../shared/pufu';
 import DeleteAction from '../../components/DeleteAction';
+import McpSafetyNotice from '../../components/McpSafetyNotice';
 import { applicationError, intlLocale, t, useLanguage } from '../../i18n/i18n';
 import { api, ApiError, send } from '../../lib/api';
 import Comments from '../comments/Comments';
@@ -166,6 +167,14 @@ export default function QuestionPage({
         )
       ) : (
         <>
+          {!isReflection && question.mcp_version !== undefined && (
+            <McpSafetyNotice
+              kind="questions"
+              id={question.id}
+              version={question.mcp_version}
+              disabled={deleting || saving || favoriteBusy}
+            />
+          )}
           {!resolving && (
             <div
               className="detail-tabs question-detail-tabs"

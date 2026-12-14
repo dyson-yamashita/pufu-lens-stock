@@ -1,3 +1,4 @@
+import { assessment } from '../../features/mcp-safety/assessment';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
@@ -5,6 +6,7 @@ import { questionSettingsSchema, type QuestionDetail } from '../../../shared/dom
 import { type PufuSummary } from '../../../shared/pufu';
 import { reflectionDiscoverySchema } from '../../../shared/reflections';
 import type { AppEnv, Env } from '../../env';
+import { readSources } from '../../features/relations/read-sources';
 import { generateQuestionPufuImage } from '../../features/pufu/images/pufu-images';
 import { readQuestionPufu } from '../../features/pufu/pufu-read';
 import { firstPhaseTaskColumn } from '../../features/pufu/pufu-title';
@@ -65,8 +67,20 @@ export function registerQuestionDetailsRoutes(app: Hono<AppEnv>) {
       ? `status='ready' AND id IN (SELECT value FROM json_each(?))
         AND EXISTS (SELECT 1 FROM reflections r WHERE r.id=? AND r.dismissed_at IS NULL)`
       : 'EXISTS (SELECT 1 FROM pufu_questions pq WHERE pq.pufu_id=pufu_scores.id AND pq.question_id=?)';
+    // 複数の問いを持つプ譜では、代表の問いが閲覧中の問いと異なることがある。
+    const columns =
+      principal.kind === 'mcp'
+        ? pufuColumns
+            .split(',')
+            .map((column) =>
+              column === 'question_id'
+                ? `(SELECT id FROM ${readSources(principal).questions} WHERE id=pufu_scores.question_id) AS question_id`
+                : column,
+            )
+            .join(',')
+        : pufuColumns;
     const pufus = await c.env.DB.prepare(
-      `SELECT ${pufuColumns},${firstPhaseTaskColumn('pufu_scores')} FROM pufu_scores
+      `SELECT ${columns},${firstPhaseTaskColumn('pufu_scores')} FROM pufu_scores
       WHERE ${relatedPufus} AND user_id=? AND project_id=? ORDER BY created_at DESC,id DESC`,
     )
       .bind(
@@ -123,7 +137,7 @@ export function registerQuestionDetailsRoutes(app: Hono<AppEnv>) {
         message: '保存先を変更する前に、ストックの関連を解除してください。',
       });
     const condition =
-      'SELECT 1 FROM questions q JOIN projects p ON p.id=q.project_id WHERE q.id=? AND q.project_id=? AND p.user_id=? AND q.stock_id IS ?';
+      'SELECT 1 FROM questions q JOIN projects p ON p.id=q.project_id WHERE q.id=? AND q.project_id=? AND p.user_id=? AND q.stock_id IS ? AND q.mcp_version=?';
     const results = await c.env.DB.batch([
       ...replaceRelations(
         c.env,
@@ -131,11 +145,11 @@ export function registerQuestionDetailsRoutes(app: Hono<AppEnv>) {
         question.id,
         { stock_ids: data.stock_ids },
         condition,
-        [question.id, question.project_id, user.id, question.stock_id],
+        [question.id, question.project_id, user.id, question.stock_id, question.mcp_version!],
       ),
       c.env.DB.prepare(
-        `UPDATE questions SET stock_id=CASE WHEN source='user' AND ?=1 THEN ? ELSE stock_id END, note = COALESCE(?, note), project_id = ?, updated_at = ?
-       WHERE id = ? AND project_id = ? AND stock_id IS ?
+        `UPDATE questions SET stock_id=CASE WHEN source='user' AND ?=1 THEN ? ELSE stock_id END, note = COALESCE(?, note), project_id = ?, updated_at = ?,mcp_status=?,mcp_reasons=?
+       WHERE id = ? AND project_id = ? AND stock_id IS ? AND mcp_version=?
        AND EXISTS (SELECT 1 FROM projects WHERE id = questions.project_id AND user_id = ?)
        AND EXISTS (SELECT 1 FROM projects WHERE id = ? AND user_id = ?) RETURNING id`,
       ).bind(
@@ -144,9 +158,11 @@ export function registerQuestionDetailsRoutes(app: Hono<AppEnv>) {
         data.note ?? null,
         projectId,
         now(),
+        ...assessment(question.text, data.note ?? question.note),
         question.id,
         question.project_id,
         question.stock_id,
+        question.mcp_version!,
         user.id,
         projectId,
         user.id,

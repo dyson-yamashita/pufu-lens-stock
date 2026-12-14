@@ -78,7 +78,9 @@ describe('ユーザーの問いの追加', () => {
     const id = await save();
     await add(id, '第一の問い？');
     await add(id, '第二の問い？');
-    await app.env.DB.prepare("UPDATE articles SET status='ready', title='設計', summary_json=?")
+    await app.env.DB.prepare(
+      "UPDATE articles SET status='ready', mcp_checked=1, mcp_status='safe', title='設計', summary_json=?",
+    )
       .bind(
         JSON.stringify({
           overview: '設計の概要',
@@ -190,6 +192,7 @@ describe('ユーザーの問いの追加', () => {
       before.map((question) => ({
         ...question,
         stock_id: null,
+        mcp_version: expect.not.stringMatching(new RegExp('^' + question.mcp_version + '$')),
         ...(question.source === 'ai'
           ? {
               status: 'failed',

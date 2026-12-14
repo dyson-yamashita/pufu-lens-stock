@@ -658,3 +658,41 @@ it.each([
     else expect(scroll).not.toHaveBeenCalled();
   },
 );
+
+it('警告中も原文を閲覧でき、制限の維持・確認後の許可・取り消しを選べる', async () => {
+  const path = '/api/v1/stocks/youtube-stock/mcp-safety';
+  const restricted = { status: 'blocked', reasons: ['override', 'hidden'], version: 'v1' };
+  stock.mcp_version = restricted.version;
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation((url, options) => {
+    if (url === path) return Promise.resolve(restricted);
+    if (url === '/api/v1/stocks/youtube-stock/content')
+      return Promise.resolve({ content: '保存した原文' });
+    return original(url, options);
+  });
+  vi.mocked(send)
+    .mockResolvedValueOnce({ ...restricted, status: 'approved', version: 'v2' })
+    .mockResolvedValueOnce({ ...restricted, version: 'v3' });
+  await openStock();
+  const click = async (label: string) => {
+    const button = [...document.querySelectorAll<HTMLButtonElement>('.stock-detail button')].find(
+      (item) => item.textContent === label,
+    );
+    expect(button, label).toBeDefined();
+    await act(async () => button!.click());
+  };
+  const warning = () => document.querySelector('.mcp-safety')!.textContent;
+  expect(warning()).toContain('指示を無視');
+  expect(warning()).toContain('見えにくい文字');
+  await click('入力した本文');
+  expect(document.querySelector('.article-body')?.textContent).toBe('保存した原文');
+  await click('許可の範囲を確認');
+  await click('制限を維持する');
+  expect(send).not.toHaveBeenCalled();
+  await click('許可の範囲を確認');
+  await click('内容を確認して許可する');
+  expect(send).toHaveBeenCalledWith(path, { version: 'v1', allow: true });
+  await click('許可を取り消す');
+  expect(send).toHaveBeenLastCalledWith(path, { version: 'v2', allow: false });
+  expect(warning()).toContain('制限中');
+});

@@ -9,7 +9,7 @@ import { projectListFilter } from '../projects/project-access';
 import { firstPhaseTaskColumn } from '../pufu/pufu-title';
 
 // 要約前のテキストや、メモだけがあるURLも振り返りの資料にできる。
-export const usableReflectionStock = `a.user_id=s.user_id AND (
+export const usableReflectionStock = `EXISTS(SELECT 1 FROM mcp_safe_stocks eligible WHERE eligible.id=s.id) AND a.user_id=s.user_id AND (
   TRIM(s.note,char(9,10,13,32,160,12288))<>'' OR (a.status='ready' AND json_valid(a.summary_json))
   OR TRIM(a.input_text,char(9,10,13,32,160,12288))<>''
 )`;

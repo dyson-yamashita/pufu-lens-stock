@@ -4,6 +4,7 @@ import { createSavedPufuSchema, pufuEditorVersion, type PufuContext } from '../.
 import type { Env, Principal } from '../../env';
 import { now } from '../../infrastructure/db';
 import { projectScopeJson } from '../projects/project-access';
+import { readSources } from '../relations/read-sources';
 import { normalizedQuestionIds, validateRelations } from '../relations/relations';
 
 export async function createSavedPufu(
@@ -36,9 +37,11 @@ export async function createSavedPufu(
   });
   const load = () =>
     env.DB.prepare(
-      'SELECT id,title,project_id,question_id,task,status,revision,current_phase,request_json FROM pufu_scores WHERE id=? AND user_id=?',
+      `SELECT id,title,project_id,task,status,revision,current_phase,request_json,
+        (SELECT id FROM ${readSources(principal).questions} WHERE id=? AND project_id=pufu_scores.project_id) AS question_id
+       FROM pufu_scores WHERE id=? AND user_id=?`,
     )
-      .bind(id, principal.user.id)
+      .bind(questionId, id, principal.user.id)
       .first<{
         id: string;
         project_id: string;
@@ -58,7 +61,7 @@ export async function createSavedPufu(
         ...pufu,
         title: data.title || null,
         task: data.score.gainingGoal.text,
-        question_id: questionId,
+        question_id: principal.kind === 'mcp' ? row.question_id : questionId,
       },
       created,
     };

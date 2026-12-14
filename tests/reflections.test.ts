@@ -93,6 +93,45 @@ describe('プロジェクトの自動振り返り', () => {
     return (await response.json()) as { question: QuestionDetail; pufus: { id: string }[] };
   }
 
+  it('MCP 制限中のストックを振り返りの成立件数にも生成入力にも含めない', async () => {
+    const end = reflectionPeriodEnd(Date.now(), 'weekly');
+    for (const id of ['記録A', '記録B', 'SECRET']) await saveStock(id, end - day);
+    await app.env.DB.prepare("UPDATE stocks SET mcp_status='review' WHERE id='SECRET'").run();
+    await queueDueReflections(app.env, end + 1);
+    expect(await app.env.DB.prepare('SELECT id FROM reflections').first()).toBeNull();
+    await saveStock('記録C', end - day);
+    await queueDueReflections(app.env, end + 1);
+    const run = model({ question: null });
+    await runQueued();
+    expect(run).toHaveBeenCalled();
+    expect(JSON.stringify(run.mock.calls)).not.toContain('SECRET');
+  });
+
+  it('生成中に根拠として選ばれなかった入力だけ再取得を始めても古い振り返りを保存しない', async () => {
+    const end = reflectionPeriodEnd(Date.now(), 'weekly');
+    await saveStock('old', end - 3 * day);
+    await saveStock('second', end - 2 * day);
+    await saveStock('recent', end - day);
+    await queueDueReflections(app.env, end + 1);
+    const db = app.env.DB;
+    const run = model(null);
+    run.mockImplementationOnce(async () => {
+      // 再取得開始直後はプロジェクトのメモリ版が同じでも、入力の版は変わる。
+      await db
+        .prepare(
+          "UPDATE articles SET generation=generation+1,mcp_status='pending',status='queued' WHERE id='old'",
+        )
+        .run();
+      return { response: proposal('最新の記録を振り返ると？', [3]) };
+    });
+    await runQueued();
+    expect(run).toHaveBeenCalledOnce();
+    expect(await db.prepare('SELECT text,status FROM reflections').first()).toEqual({
+      text: null,
+      status: 'empty',
+    });
+  });
+
   it('週をまたいだ3件から自動追加し、前の問いが未回答でも次の期間に1件だけ追加する', async () => {
     const week = reflectionPeriodEnd(Date.now(), 'weekly') - 7 * day;
     const db = app.env.DB;
