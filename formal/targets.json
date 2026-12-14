@@ -21,7 +21,8 @@
         "B14",
         "B15",
         "B16",
-        "B17"
+        "B17",
+        "B18"
       ],
       "directory": "verification",
       "modules": [
@@ -43,7 +44,8 @@
         "Verification.Intake",
         "Verification.TextStock",
         "Verification.Reflections",
-        "Verification.ResonanceTags"
+        "Verification.ResonanceTags",
+        "Verification.DocumentCsp"
       ],
       "build": ["lake", "build"],
       "mutations": ["python3", "check.py"],
@@ -92,6 +94,7 @@
         "tests/pufu-images.test.ts",
         "tests/api.test.ts",
         "tests/public-pages.test.ts",
+        "tests/legal-language.test.ts",
         "tests/mcp-pufu-viewer.test.ts",
         "tests/ai-neurons-runtime.test.ts",
         "tests/reflections.test.ts",

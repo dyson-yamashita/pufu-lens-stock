@@ -14,9 +14,10 @@ export function documentSecureHeaders() {
     const appPage =
       c.res.ok && (c.req.path === '/' || c.req.path === '/en' || c.req.path === '/en/');
     const wasmSource = appPage ? " 'wasm-unsafe-eval'" : '';
+    // Cloudflare injects the Web Analytics script at the edge.
     c.header(
       'Content-Security-Policy',
-      `script-src 'self'${wasmSource}; object-src 'none'; base-uri 'none'; frame-ancestors 'self'`,
+      `script-src 'self' https://static.cloudflareinsights.com${wasmSource}; object-src 'none'; base-uri 'none'; frame-ancestors 'self'`,
     );
   });
 }

@@ -3,7 +3,8 @@ import worker from '../server/index';
 import type { Env } from '../server/env';
 
 const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
-const documentCsp = "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'";
+const documentCsp =
+  "script-src 'self' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'none'; frame-ancestors 'self'";
 const env = {
   APP_URL: 'https://pufu.example',
   ASSETS: {
@@ -73,13 +74,16 @@ describe('法務ページは言語URL固定でAccept-Language転送しない', (
   });
 });
 
-it.each(['/', '/en', '/en/'])('%s allows WebAssembly for the app’s PNG export', async (path) => {
-  const response = await read(path);
-  expect(response.status).toBe(200);
-  expect(response.headers.get('Content-Security-Policy')).toBe(
-    "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
-  );
-});
+it.each(['/', '/en', '/en/'])(
+  '%s allows the Cloudflare Web Analytics script and WebAssembly for PNG export',
+  async (path) => {
+    const response = await read(path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Security-Policy')).toBe(
+      "script-src 'self' https://static.cloudflareinsights.com 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+    );
+  },
+);
 
 it('allows Vite’s development scripts', async () => {
   vi.stubEnv('PUFU_VITE_DEV_SERVER', 'true');

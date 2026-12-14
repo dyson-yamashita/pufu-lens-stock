@@ -11,6 +11,8 @@ import { socialImagePath } from '../scripts/social-image';
 import type { Publication } from '../shared/public-project';
 let app: Awaited<ReturnType<typeof testApp>>;
 let key: string;
+const documentCsp =
+  "script-src 'self' https://static.cloudflareinsights.com; object-src 'none'; base-uri 'none'; frame-ancestors 'self'";
 const read = (path: string, method = 'GET') =>
   worker.fetch(new Request(`https://untrusted.example${path}`, { method }), app.env, app.ctx);
 beforeEach(async () => {
@@ -20,7 +22,7 @@ beforeEach(async () => {
     fetch: async (request: Request) =>
       new URL(request.url).pathname === '/index.html'
         ? Response.redirect(`${app.env.APP_URL}/`, 307)
-        : new Response(template),
+        : new Response(template, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
   } as unknown as Fetcher;
   const published = await app.request('/api/v1/projects/alice-project/publication', {
     method: 'PATCH',
@@ -61,8 +63,6 @@ async function allow(value = true) {
   });
 }
 it('公開本文と個別リンクを初期HTMLで返し、検索掲載は初期OFF、HEADも同じ制御になる', async () => {
-  const documentCsp =
-    "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'";
   const res = await read(`/p/${key}`);
   expect(res.status).toBe(200);
   expect(res.headers.get('Content-Type')).toContain('text/html');
@@ -277,6 +277,7 @@ it('問い・プ譜・ストックHTMLにArticle JSON-LDを埋め込み、llms.t
   for (const path of ['/faq', '/faq/', '/en/faq', '/en/faq/']) {
     const faq = await read(path);
     expect(faq.status).toBe(200);
+    expect(faq.headers.get('Content-Security-Policy')).toBe(documentCsp);
     expect(faq.headers.get('Strict-Transport-Security')).toContain('max-age=');
     expect(faq.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
     expect((await read(path, 'HEAD')).status).toBe(200);
@@ -294,9 +295,7 @@ it('問い・プ譜・ストックHTMLにArticle JSON-LDを埋め込み、llms.t
   expect(missing.status).toBe(404);
   expect(missing.headers.get('Strict-Transport-Security')).toContain('max-age=');
   expect(missing.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
-  expect(missing.headers.get('Content-Security-Policy')).toBe(
-    "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
-  );
+  expect(missing.headers.get('Content-Security-Policy')).toBe(documentCsp);
 });
 
 it('本文採用モードの原文全体を公開HTMLへ安全に表示する', async () => {
