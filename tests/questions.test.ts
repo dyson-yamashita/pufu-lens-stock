@@ -47,7 +47,7 @@ describe('問い・ストック・プロジェクトの関連', () => {
     };
   async function ready(stockId: string) {
     await app.env.DB.prepare(
-      "UPDATE articles SET status = 'ready', title = '非同期処理の設計', summary_json = ? WHERE id = (SELECT article_id FROM stocks WHERE id = ?)",
+      "UPDATE articles SET status = 'ready', mcp_checked=1, mcp_status='safe', title = '非同期処理の設計', summary_json = ? WHERE id = (SELECT article_id FROM stocks WHERE id = ?)",
     )
       .bind(JSON.stringify(summary), stockId)
       .run();
