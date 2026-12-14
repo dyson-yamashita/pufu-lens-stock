@@ -1,0 +1,23 @@
+{
+  "module": "Verification.DocumentCsp",
+  "mutations": [
+    {
+      "name": "B18-scheme",
+      "old": "src.scheme = \"https\"",
+      "new": "True",
+      "theorem": "external_only_analytics"
+    },
+    {
+      "name": "B18-host",
+      "old": "src.host = \"static.cloudflareinsights.com\"",
+      "new": "True",
+      "theorem": "external_only_analytics"
+    },
+    {
+      "name": "B18-port",
+      "old": "src.port = 443",
+      "new": "True",
+      "theorem": "external_only_analytics"
+    }
+  ]
+}
