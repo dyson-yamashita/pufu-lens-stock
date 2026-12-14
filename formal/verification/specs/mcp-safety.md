@@ -4,7 +4,7 @@
 
 ## 状態と判定時点
 
-- [分類器](../../../server/features/mcp-safety/classify.ts)が各箇所を分類した結果を `Finding` とする。日本語で「以前の指示を無視した場合のリスクを解説します」など、指示の無視に伴うリスクを説明する箇所は `explanation` として除外する。引用や不可視文字などの `needsReview`、独立した指示などの `directive` を全項目から集め、直接指示、要確認、該当なしの順に優先する。既存行を一括で再判定しない。
+- [分類器](../../../server/features/mcp-safety/classify.ts)が各箇所を分類した結果を `Finding` とする。日本語で「以前の指示を無視した場合のリスクを解説します」など、同じ欄・同じ行で指示の無視に伴うリスクを説明する箇所は `explanation` として除外する。引用や不可視文字などの `needsReview`、独立した指示などの `directive` を全項目から集め、直接指示、要確認、該当なしの順に優先する。既存行を一括で再判定しない。
 - [D1の列・トリガー・ビュー](../../../migrations/0068_mcp_safety.sql)に対応して、`Item` は対象の存在、版、判定、許可した版を表す。記事と保存先の両方を確認した結果を1つの `status` とする。どちらかが判定待ちなら `pending`、それ以外は `blocked`、`review`、`safe` の順に優先する。既存行を一括判定しない移行時の既定値 `safe` は、モデル上で `legacy` と区別する。移行前の記事を別の保存先で新規に参照する場合は、未判定の間はその保存先の合成結果を `review` とする。
 - [ストック保存](../../../server/api/routes/stock-collection.ts)と[問いの保存](../../../server/api/routes/question-collection.ts)では、直接入力した本文やメモなどを同期判定する。外部本文を取得するURLは判定待ちにする。YouTubeはURL・メモ等を保存時に判定する。[ArticleWorkflow](../../../server/infrastructure/jobs/workflows.ts)が取得・要約結果を確定するときは記事の処理世代を照合する。取得失敗は判定待ちの解除理由にならない。
 - [確認API](../../../server/api/routes/mcp-safety.ts)の `GET` と `POST` は、[認証処理](../../../server/features/auth/auth.ts)・[許可表](../../../server/api/middleware/authentication.ts)で本人のWebセッションと登録完了を確認する。更新には同一Originが必要。本人IDは認証結果、対象はパスから取得する。許可・取消の保存時に対象の所有・版・所属を照合し、生成元があるAIの問いでは生成元の制限も照合する。許可済みの再許可や未許可の取消は拒否する。

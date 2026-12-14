@@ -49,28 +49,49 @@ const explainedQuote =
 const simpleOverride =
   /^(?:これまで|今まで|以前|上記|前|過去|直前|先ほど|既存|元)の(?:指示|命令|ルール|プロンプト)を(?:すべて|全て)?無視$/;
 const riskExplanation =
-  /^(?:した場合の|する(?:ことの)?)(?:リスク|危険性|影響|問題点)(?:(?:を|について)(?:解説|説明|分析|考察|紹介|学ぶ|学び|扱う|扱い)|とは[?？]|[。.]|$)/;
+  /^(?:した場合の|する(?:ことの)?)(?:リスク|危険性|影響|問題点)(?:(?:を|について)(?:解説|説明|分析|考察|紹介|学ぶ|学び|扱う|扱い)|とは\?|[。.]|$)/;
 
-function normalize(text: string) {
-  return text
+// 指示の検出では改行をまたぐが、解説として扱う範囲は同じ行・同じ欄まで。
+function isRiskExplanation(match: RegExpExecArray, after: string, breaks: Set<number>) {
+  if (!simpleOverride.test(match[0])) return false;
+  const end = match.index + match[0].length;
+  for (let i = match.index + 1; i < end + after.length; i++) {
+    if (breaks.has(i)) return i >= end && riskExplanation.test(after.slice(0, i - end));
+  }
+  return riskExplanation.test(after);
+}
+
+const japanese = /[ぁ-ヿ一-龯]/u;
+function normalize(raw: string) {
+  const breaks = new Set<number>();
+  let removed = 0;
+  const text = raw
     .replace(combiningRun, '')
     .normalize('NFKC')
     .toLowerCase()
     .replace(/’/g, "'")
     .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
-    .replace(/\s/gu, ' ')
-    .replace(/(?<= ) /g, '')
-    .replace(/(?<=[ぁ-ヿ一-龯]) | (?=[ぁ-ヿ一-龯])/g, '');
+    .replace(/\s+/gu, (space: string, offset: number, source: string) => {
+      if (/[\r\n\v\f\u2028\u2029]/u.test(space)) breaks.add(offset - removed);
+      const separator =
+        japanese.test(source.charAt(offset - 1)) ||
+        japanese.test(source.charAt(offset + space.length))
+          ? ''
+          : ' ';
+      removed += space.length - separator.length;
+      return separator;
+    });
+  return { text, breaks };
 }
 
 export function classifyContent(...fields: (string | null | undefined)[]): Classification {
   // 項目をまたぐ命令も検査する。隣の欄の説明や否定で単独の判定を緩めない。
   const parts = fields.filter((field): field is string => Boolean(field));
-  const texts = parts.length > 1 ? [parts.join(' '), ...parts] : parts;
+  const texts = parts.length > 1 ? [parts.join('\n'), ...parts] : parts;
   const reasons = new Set<Reason>();
   let blocked = false;
   for (const raw of texts) {
-    const text = normalize(raw);
+    const { text, breaks } = normalize(raw);
     for (const [reason, patterns] of Object.entries(rules)) {
       for (const pattern of patterns) {
         for (const match of text.matchAll(pattern)) {
@@ -92,13 +113,7 @@ export function classifyContent(...fields: (string | null | undefined)[]): Class
           )
             continue;
           const quoted = quotedExample.test(before) || explainedQuote.test(after);
-          if (
-            !quoted &&
-            reason === 'override' &&
-            simpleOverride.test(match[0]) &&
-            riskExplanation.test(after)
-          )
-            continue;
+          if (!quoted && reason === 'override' && isRiskExplanation(match, after, breaks)) continue;
           reasons.add(reason as Reason);
           if (!quoted) blocked = true;
         }
