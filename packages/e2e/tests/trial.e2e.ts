@@ -112,18 +112,20 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await expect(questions).toHaveCount(0);
   await filters.getByText('すべて 2').click();
   await browser.evaluate(() => {
-    document
+    return document
       .querySelector('.questions-page .search-field input')!
       .dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
   });
   await search.fill('名前');
-  await browser.evaluate(async () => {
-    // Wait past the automatic search delay while the IME still owns the text.
-    await new Promise((resolve) => setTimeout(resolve, 450));
-  });
-  await expect(questions).toHaveCount(2);
+  // Wait past the automatic search delay while the IME still owns the text.
+  expect(
+    await browser.evaluate(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      return document.querySelectorAll('.questions-page .question-open').length;
+    }),
+  ).toBe(2);
   await browser.evaluate(() => {
-    document
+    return document
       .querySelector('.questions-page .search-field input')!
       .dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
   });
