@@ -1575,8 +1575,10 @@ export const en: Record<string, string> = {
   'ui.pufu-download.could_not_load_the_image_font_please_try_again':
     'Could not load the image font. Please try again.',
   'manual.language_heading': 'Display language',
+  'manual.guest_sample':
+    'Before signing in, try the meeting example on the home page and edit the question and next action. Your edits are not saved.',
   'manual.language.start':
-    'Before signing in, try the meeting example on the home page and edit the question and next action. Your edits are not saved. Choose Sign in with Google on the home page and select your Google account. On your first visit, choose a nickname and language. Review the ',
+    'Choose Sign in with Google on the home page and select your Google account. On your first visit, choose a nickname and language. Review the ',
   'manual.language.profile':
     'Add a project from the side menu. Select your avatar or name at the bottom of the sidebar to open Profile. Change your nickname and language, then choose Save.',
   'manual.language.future':
