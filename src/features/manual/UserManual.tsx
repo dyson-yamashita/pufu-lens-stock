@@ -468,6 +468,7 @@ const startContent = (
       <li>{tr('ui.user_manual.save_interesting_article_urls_or_your_own_text_as')}</li>
       <li>{tr('ui.user_manual.choose_a_question_and_explore_solutions_with_pufu')}</li>
     </ol>
+    <p>{tr('sample.manual')}</p>
     <div className="manual-topics">
       <details>
         <summary>{tr('manual.language_heading')}</summary>

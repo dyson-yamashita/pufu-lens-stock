@@ -93,18 +93,7 @@ export function AppPageHeader({
               />
             )}
             <span className="section-heading-text">
-              {projectHeading ? (
-                <>
-                  <span>{selected.name}</span>
-                  <span className="section-heading-suffix">
-                    {t('ui.app.project_heading_suffix', {
-                      value0: headerLabels()[route.view],
-                    })}
-                  </span>
-                </>
-              ) : (
-                heading
-              )}
+              {projectHeading ? <ProjectHeading name={selected.name} view={route.view} /> : heading}
             </span>
           </h1>
           {route.view !== 'profile' && route.view !== 'public-views' && (
@@ -178,6 +167,17 @@ export function AppPageHeader({
           )}
         </div>
       </header>
+    </>
+  );
+}
+
+export function ProjectHeading({ name, view }: { name: string; view: Route['view'] }) {
+  return (
+    <>
+      <span>{name}</span>
+      <span className="section-heading-suffix">
+        {t('ui.app.project_heading_suffix', { value0: headerLabels()[view] })}
+      </span>
     </>
   );
 }

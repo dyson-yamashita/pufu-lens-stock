@@ -34,30 +34,10 @@ export function AppLibraryTabs({ route, footprintsPending, navigate }: Props) {
         className={`detail-tabs library-tabs${route.projectId ? ' project-tabs' : ''}`}
         aria-label={route.projectId ? t('ui.app.project_views') : t('ui.app.library_views')}
       >
-        <button
-          className={route.view === 'stocks' ? 'active' : ''}
-          aria-pressed={route.view === 'stocks'}
-          onClick={() => navigate('stocks', route.projectId)}
-        >
-          <Layers size={16} aria-hidden="true" />
-          {t('ui.app.stocks')}
-        </button>
-        <button
-          className={route.view === 'questions' ? 'active' : ''}
-          aria-pressed={route.view === 'questions'}
-          onClick={() => navigate('questions', route.projectId)}
-        >
-          <CircleHelp size={16} aria-hidden="true" />
-          {t('ui.app.questions_insights')}
-        </button>
-        <button
-          className={route.view === 'pufus' ? 'active' : ''}
-          aria-pressed={route.view === 'pufus'}
-          onClick={() => navigate('pufus', route.projectId)}
-        >
-          <Network className="pufu-icon" size={16} aria-hidden="true" />
-          {t('ui.app.pufu')}
-        </button>
+        <ProjectContentTabs
+          view={route.view}
+          navigate={(view) => navigate(view, route.projectId)}
+        />
         <button
           className={route.view === 'memory' ? 'active' : ''}
           aria-pressed={route.view === 'memory'}
@@ -86,6 +66,45 @@ export function AppLibraryTabs({ route, footprintsPending, navigate }: Props) {
           </button>
         )}
       </div>
+    </>
+  );
+}
+
+export type ContentView = 'stocks' | 'questions' | 'pufus';
+
+export function ProjectContentTabs({
+  view,
+  navigate,
+}: {
+  view: Route['view'];
+  navigate: (view: ContentView) => void;
+}) {
+  return (
+    <>
+      <button
+        className={view === 'stocks' ? 'active' : ''}
+        aria-pressed={view === 'stocks'}
+        onClick={() => navigate('stocks')}
+      >
+        <Layers size={16} aria-hidden="true" />
+        {t('ui.app.stocks')}
+      </button>
+      <button
+        className={view === 'questions' ? 'active' : ''}
+        aria-pressed={view === 'questions'}
+        onClick={() => navigate('questions')}
+      >
+        <CircleHelp size={16} aria-hidden="true" />
+        {t('ui.app.questions_insights')}
+      </button>
+      <button
+        className={view === 'pufus' ? 'active' : ''}
+        aria-pressed={view === 'pufus'}
+        onClick={() => navigate('pufus')}
+      >
+        <Network className="pufu-icon" size={16} aria-hidden="true" />
+        {t('ui.app.pufu')}
+      </button>
     </>
   );
 }

@@ -1,0 +1,74 @@
+.sample-project .page-body {
+  max-width: 1120px;
+}
+.sample-project .topbar,
+.sample-project .demo-banner {
+  justify-content: space-between;
+  gap: 12px;
+}
+.sample-project .demo-banner {
+  margin: 0 0 26px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-block: 6px;
+}
+.sample-project .text-link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.sample-project .text-link svg {
+  flex-shrink: 0;
+}
+.sample-project .question-grid,
+.sample-project .article-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sample-project .question-card-footer {
+  margin-top: auto;
+}
+.sample-project .question-card-footer button {
+  color: var(--primary);
+  font-size: 14px;
+}
+.sample-project .pufu-context-task p,
+.sample-project .pufu-list span {
+  overflow-wrap: anywhere;
+}
+.sample-project .pufu-image-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sample-project .pufu-image-actions {
+  order: -1;
+  margin: 0 0 12px;
+}
+.sample-project .sample-login {
+  margin-top: 28px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+.sample-project .sample-login svg {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .sample-project .question-grid,
+  .sample-project .article-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sample-project .demo-banner {
+    gap: 0;
+  }
+  .sample-project .question-card-footer {
+    flex-wrap: wrap;
+  }
+  .sample-project .pufu-editor-shell {
+    padding: 4px;
+  }
+}

@@ -1,5 +1,28 @@
 [
   {
+    "id": "SAMPLE-001",
+    "estimatedSeconds": 6,
+    "title": "未ログインでサンプルプロジェクトの問いとプ譜を編集",
+    "sources": [
+      "src/features/auth/HomeShell.tsx",
+      "src/features/auth/Login.tsx",
+      "src/app/AppLibraryTabs.tsx",
+      "src/app/AppPageHeader.tsx",
+      "src/features/questions/Questions.tsx",
+      "src/features/questions/QuestionForm.tsx",
+      "src/features/sample/project.ts",
+      "src/features/sample/SampleProject.tsx",
+      "src/features/sample/SampleScoreEditor.tsx",
+      "src/features/sample/sample.css",
+      "src/features/pufu/ResponsivePufuScore.tsx",
+      "src/features/pufu/PufuImagePreview.tsx"
+    ],
+    "aspects": [
+      "日英トップから実際の問い入力欄とプ譜エディターを操作。キーボード、項目名、スマホ幅、反映、破棄、リセット、再読込、既存のGoogleログイン先を確認",
+      "保存・生成APIへの通信や外部送信がなく、入力本文がリクエスト・URL・Web Storage・履歴の状態に残らないことを確認"
+    ]
+  },
+  {
     "id": "FAQ-001",
     "estimatedSeconds": 8,
     "title": "未ログインのFAQ導線とキーワード検索",

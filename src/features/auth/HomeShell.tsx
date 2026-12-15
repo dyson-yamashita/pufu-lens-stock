@@ -32,6 +32,7 @@ export default function HomeShell({ language }: { language: Language }) {
           <br />
           {tr('home.description_body')}
         </p>
+        <a href="#sample">{tr('sample.try')}</a>{' '}
         <a href={manualPath(language)}>{tr('home.view_manual')}</a>
         <HomeSections language={language} interactive={false} />
         <section aria-labelledby="public-directory-heading">

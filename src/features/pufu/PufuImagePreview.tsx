@@ -6,6 +6,21 @@ import { pufuImageLabels } from '../../../shared/pufu-image-labels';
 import { t, useLanguage } from '../../i18n/i18n';
 import { useTheme } from '../settings/theme';
 import PufuImageModal from './PufuImageModal';
+
+export function PufuCredit() {
+  return (
+    <p className="pufu-credit">
+      <a href="https://github.com/goto-lab/pufu-editor" target="_blank" rel="noreferrer">
+        {t('ui.public_pufu_score.pufu_editor')}
+      </a>{' '}
+      © 2024 Gotolab ·{' '}
+      <a href="/licenses/pufu-editor.txt" target="_blank" rel="noreferrer">
+        BSD-3-Clause
+      </a>
+    </p>
+  );
+}
+
 export default function PufuImagePreview({
   score,
   phase,

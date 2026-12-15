@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, Bookmark, BookOpen, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
+import PageLoadError from '../../components/PageLoadError';
 import type { Config } from '../../../shared/domain';
 import type { Language } from '../../../shared/locale';
 import { Brand } from '../../components/Brand';
@@ -21,8 +22,21 @@ import ThemeToggle from '../settings/ThemeToggle';
 import HomeSections from './HomeSections';
 import pufiCardImage from './pufi-card.webp';
 
+const SampleProject = lazy(() =>
+  import('../sample/SampleProject').catch(() => ({ default: PageLoadError })),
+);
+
+function subscribeToHash(listener: () => void) {
+  window.addEventListener('hashchange', listener);
+  return () => window.removeEventListener('hashchange', listener);
+}
+
 export function Login({ config, onLogin }: { config: Config; onLogin: () => Promise<void> }) {
-  useLanguage();
+  const sample = useSyncExternalStore(
+    subscribeToHash,
+    () => window.location.hash === '#sample',
+    () => false,
+  );
   const { language } = useLanguage();
   const withdrawn = new URLSearchParams(window.location.search).get('withdrawn');
   const [busy, setBusy] = useState(false);
@@ -31,6 +45,20 @@ export function Login({ config, onLogin }: { config: Config; onLogin: () => Prom
       ? t('ui.app.google_sign_in_could_not_be_completed_please_try')
       : '',
   );
+  if (sample) {
+    return (
+      <Suspense
+        fallback={
+          <div className="boot">
+            <Brand />
+            <Spinner />
+          </div>
+        }
+      >
+        <SampleProject googleConfigured={config.googleConfigured} />
+      </Suspense>
+    );
+  }
   const onLanguageChange = (next: Language) => {
     persistLanguage(next);
     const target = homeHref(next);
@@ -66,6 +94,10 @@ export function Login({ config, onLogin }: { config: Config; onLogin: () => Prom
             {t('home.description_body')}
           </p>
           <div className="login-actions">
+            <a className="button secondary" href="#sample">
+              {t('sample.try')}
+              <ArrowRight size={18} aria-hidden="true" />
+            </a>
             <a
               className={`button primary google-button ${!config.googleConfigured ? 'disabled' : ''}`}
               href={config.googleConfigured ? '/api/auth/google' : undefined}

@@ -11,7 +11,7 @@ import { useTheme } from '../settings/theme';
 import Comments from '../comments/Comments';
 import { ShareLink } from '../public-projects/ShareLink';
 import { createPufuPng } from './pufu-download';
-import PufuImagePreview from './PufuImagePreview';
+import PufuImagePreview, { PufuCredit } from './PufuImagePreview';
 import PufuJsonImport from './PufuJsonImport';
 import PufuModal from './PufuModal';
 import ResponsivePufuScore from './ResponsivePufuScore';
@@ -405,15 +405,7 @@ export default function PufuEditor({
             : t('ui.pufu_editor.not_created')}
         </p>
       )}
-      <p className="pufu-credit">
-        <a href="https://github.com/goto-lab/pufu-editor" target="_blank" rel="noreferrer">
-          {t('ui.public_pufu_score.pufu_editor')}
-        </a>{' '}
-        © 2024 Gotolab ·{' '}
-        <a href="/licenses/pufu-editor.txt" target="_blank" rel="noreferrer">
-          BSD-3-Clause
-        </a>
-      </p>
+      <PufuCredit />
     </div>
   );
 }

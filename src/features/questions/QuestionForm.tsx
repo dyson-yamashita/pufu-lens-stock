@@ -92,26 +92,15 @@ export default function QuestionForm({
           key.current = createRequestId();
         }}
       />
-      <label htmlFor="question-text">{t('ui.app.questions_insights')}</label>
-      <textarea
-        id="question-text"
-        value={text}
-        disabled={busy}
-        required
-        rows={4}
-        maxLength={500}
-        placeholder={t('ui.question_form.something_to_explore_verify_or_reflect_on')}
-        aria-describedby="question-text-hint"
-        onInput={(event) => {
-          setText(event.currentTarget.value);
+      <QuestionTextField
+        text={text}
+        busy={busy}
+        onChange={(value) => {
+          setText(value);
           setError('');
           key.current = createRequestId();
         }}
       />
-      <p id="question-text-hint" className="profile-hint profile-bio-hint">
-        <span>{t('ui.question_form.up_to_500_characters')}</span>
-        <span>{text.length} / 500</span>
-      </p>
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -128,5 +117,36 @@ export default function QuestionForm({
         </button>
       </div>
     </form>
+  );
+}
+
+export function QuestionTextField({
+  text,
+  busy = false,
+  onChange,
+}: {
+  text: string;
+  busy?: boolean;
+  onChange: (text: string) => void;
+}) {
+  return (
+    <>
+      <label htmlFor="question-text">{t('ui.app.questions_insights')}</label>
+      <textarea
+        id="question-text"
+        value={text}
+        disabled={busy}
+        required
+        rows={4}
+        maxLength={500}
+        placeholder={t('ui.question_form.something_to_explore_verify_or_reflect_on')}
+        aria-describedby="question-text-hint"
+        onInput={(event) => onChange(event.currentTarget.value)}
+      />
+      <p id="question-text-hint" className="profile-hint profile-bio-hint">
+        <span>{t('ui.question_form.up_to_500_characters')}</span>
+        <span>{text.length} / 500</span>
+      </p>
+    </>
   );
 }

@@ -20,7 +20,8 @@ import QuestionLabels from './QuestionLabels';
 const isPending = (question: Question) =>
   question.status === 'queued' || question.status === 'generating';
 
-function QuestionBody({ question, onOpen }: { question: Question; onOpen?: () => void }) {
+type QuestionContent = Pick<Question, 'text' | 'status' | 'error' | 'article_status'>;
+function QuestionBody({ question, onOpen }: { question: QuestionContent; onOpen?: () => void }) {
   useLanguage();
   return (
     <>
@@ -311,14 +312,11 @@ export default function Questions({
         <div className="question-grid">
           {questions.map((question) => (
             <article className="question-card question-detail-card" key={question.id}>
-              <div className="question-detail-meta">
-                <QuestionLabels question={question} />
-                <button className="question-project" onClick={() => onScope(question.project_id)}>
-                  <Folder size={15} aria-hidden="true" />
-                  <span>{question.project_name}</span>
-                </button>
-              </div>
-              <QuestionBody question={question} onOpen={() => onQuestion(question.id)} />
+              <QuestionCardContent
+                question={question}
+                onProject={() => onScope(question.project_id)}
+                onOpen={() => onQuestion(question.id)}
+              />
               {(
                 question.stocks ??
                 (question.stock_id
@@ -436,5 +434,28 @@ export default function Questions({
         </div>
       )}
     </section>
+  );
+}
+
+export function QuestionCardContent({
+  question,
+  onProject,
+  onOpen,
+}: {
+  question: QuestionContent & Pick<Question, 'project_name' | 'source' | 'has_pufu'>;
+  onProject: () => void;
+  onOpen: () => void;
+}) {
+  return (
+    <>
+      <div className="question-detail-meta">
+        <QuestionLabels question={question} />
+        <button className="question-project" onClick={onProject}>
+          <Folder size={15} aria-hidden="true" />
+          <span>{question.project_name}</span>
+        </button>
+      </div>
+      <QuestionBody question={question} onOpen={onOpen} />
+    </>
   );
 }
