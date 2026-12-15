@@ -454,6 +454,14 @@ export const en: Record<string, string> = {
   'home.description_body': 'PufuLens is a place where you and AI keep thinking together.',
   'home.start_with_google': 'Get started with Google',
   'home.view_manual': 'See how it works',
+  'home.try': 'Try it in 30 seconds without signing in',
+  'home.start_own': 'Start with your own question (Google sign-in)',
+  'home.edit': 'What would you try?',
+  'home.unsaved': 'Your edits are not saved.',
+  'home.edit_question': 'Your question',
+  'home.edit_action': 'Your next action',
+  'home.preview': 'Show my plan',
+  'home.reset': 'Reset sample',
   'home.journey': 'See how a question grows',
   'home.stock_label': 'Stocks',
   'home.stock_title': 'The ideas come after the discussion.',
@@ -1568,7 +1576,7 @@ export const en: Record<string, string> = {
     'Could not load the image font. Please try again.',
   'manual.language_heading': 'Display language',
   'manual.language.start':
-    'Choose Sign in with Google on the home page and select your Google account. On your first visit, choose a nickname and language. Review the ',
+    'Before signing in, try the meeting example on the home page and edit the question and next action. Your edits are not saved. Choose Sign in with Google on the home page and select your Google account. On your first visit, choose a nickname and language. Review the ',
   'manual.language.profile':
     'Add a project from the side menu. Select your avatar or name at the bottom of the sidebar to open Profile. Change your nickname and language, then choose Save.',
   'manual.language.future':

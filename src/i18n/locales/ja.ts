@@ -445,6 +445,14 @@ export const ja: Record<string, string> = {
   'home.description_body': 'PufuLensは、あなたとAIが一緒に考え続ける場所です。',
   'home.start_with_google': 'Googleで始める',
   'home.view_manual': '使い方を見る',
+  'home.try': 'ログインなしで30秒試す',
+  'home.start_own': '自分の問いで始める（Googleログイン）',
+  'home.edit': '自分ならどうする？',
+  'home.unsaved': '編集内容は保存されません。',
+  'home.edit_question': '自分の問い',
+  'home.edit_action': '次の行動',
+  'home.preview': '結果を確認',
+  'home.reset': 'サンプルに戻す',
   'home.journey': 'ひとつの問いが育つまで',
   'home.stock_label': 'ストック',
   'home.stock_title': '話し合いが終わると、意見が出る。',
@@ -1542,7 +1550,7 @@ export const ja: Record<string, string> = {
     '画像用フォントを取得できませんでした。再度お試しください。',
   'manual.language_heading': '表示言語',
   'manual.language.start':
-    'トップページの「Googleでログイン」を押し、Googleアカウントを選びます。初回はニックネーム（表示名）と表示言語を選びます。',
+    'ログイン前に「ログインなしで30秒試す」から会議の例を選び、問いと次の行動を編集できます。編集内容は保存されません。トップページの「Googleでログイン」を押し、Googleアカウントを選びます。初回はニックネーム（表示名）と表示言語を選びます。',
   'manual.language.profile':
     'サイドメニューからプロジェクトを追加します。メニュー下部のユーザーアイコンか名前を押すと「プロフィール」が開きます。ニックネームと表示言語を変更し、「保存する」で確定できます。',
   'manual.language.future':

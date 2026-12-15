@@ -9,7 +9,14 @@ test('THEME-001 トップのスイッチでテーマを選び、再読込と言�
   const address = new URL(app.baseUrl ?? 'about:blank');
   if (address.protocol !== 'http:' || address.hostname !== '127.0.0.1' || !address.port)
     throw new Error('ローカル専用です。');
+  const draftPrefix = 'guest-private-';
+  const leakedRequests: string[] = [];
   await browser.route('**/*', async (route) => {
+    if ((route.request.url + (route.request.postData ?? '')).includes(draftPrefix)) {
+      leakedRequests.push(route.request.url);
+      await route.abort();
+      return;
+    }
     if (new URL(route.request.url).origin === address.origin) await route.continue();
     else await route.abort();
   });
@@ -103,7 +110,7 @@ test('THEME-001 トップのスイッチでテーマを選び、再読込と言�
   await checkLogo('light');
   await checkHome('ja');
   await app.screenshot('home-theme-light');
-  await browser.locator('a[href="#journey"]').click();
+  await screen.getByRole('link', 'ログインなしで30秒試す').click();
   expect(
     await browser.evaluate(() => {
       const first = document.querySelector('#journey h3')!.getBoundingClientRect();
@@ -120,6 +127,32 @@ test('THEME-001 トップのスイッチでテーマを選び、再読込と言�
   await questions.last().click();
   await expect(plan).toContainText('匿名');
   await expect(next).toContainText('名前を伏せたまま');
+  const question = screen.getByRole('textbox', '自分の問い', { exact: true });
+  const action = screen.getByRole('textbox', '次の行動', { exact: true });
+  await question.fill(draftPrefix + 'question');
+  await action.fill(draftPrefix + 'action');
+  await browser.keyboard.press('Tab');
+  await browser.keyboard.press('Enter');
+  const preview = browser.locator('.journey-editor [role="status"]');
+  await expect(preview).toContainText(draftPrefix + 'question');
+  await expect(preview).toContainText(draftPrefix + 'action');
+  expect(
+    await browser.evaluate(
+      (prefix) =>
+        [localStorage, sessionStorage].every(
+          (storage) => !JSON.stringify(storage).includes(prefix),
+        ),
+      draftPrefix,
+    ),
+  ).toBe(true);
+  await screen.getByRole('button', 'サンプルに戻す').click();
+  await expect(preview).toHaveText('');
+  await expect(question).toHaveValue('名前を出さずに書けたら、案を出しやすい？');
+  await action.fill(draftPrefix + 'again');
+  await browser.reload();
+  await expect(action).toHaveValue('最初の3分は、各自で付箋にアイデアを書く');
+  expect(leakedRequests).toEqual([]);
+  await questions.last().click();
   await browser.keyboard.press('ArrowLeft');
   await expect(plan).toContainText('最初の3分');
   await expect(next).toContainText('書いた意見');
@@ -159,9 +192,13 @@ test('THEME-001 トップのスイッチでテーマを選び、再読込と言�
   await expect(englishToggle).toHaveAttribute('aria-checked', 'true');
   await checkLogo('dark');
   await checkHome('en');
+  await expect(screen.getByRole('textbox', 'Your question', { exact: true })).toBeVisible();
+  await expect(screen.getByRole('textbox', 'Your next action', { exact: true })).toBeVisible();
   await app.screenshot('home-theme-en-dark');
   await englishToggle.click();
   await checkHome('en');
+  await expect(screen.getByRole('textbox', 'Your question', { exact: true })).toBeVisible();
+  await expect(screen.getByRole('textbox', 'Your next action', { exact: true })).toBeVisible();
   await app.screenshot('home-theme-en-light');
   await expect(html).toHaveAttribute('data-theme', 'light');
   await browser.keyboard.press('Space');

@@ -90,6 +90,9 @@ it.each([
     );
     expect(document.querySelector('.google-button')?.textContent).toContain(cta);
     expect(document.querySelector('.google-button')?.getAttribute('href')).toBe('/api/auth/google');
+    expect(section.querySelector('.home-start-guide .button')?.getAttribute('href')).toBe(
+      '/api/auth/google',
+    );
     expect(document.querySelector('.login-manual-link')?.textContent).toBe(manual);
     expect(document.querySelector('.login-manual-link')?.getAttribute('href')).toBe(
       `${prefix}/manual`,
@@ -128,6 +131,9 @@ it.each([true, false])(
     await render();
     expect(document.querySelector('.google-button')?.getAttribute('href')).toBeNull();
     expect(document.querySelector('.google-button')?.getAttribute('aria-disabled')).toBe('true');
+    expect(document.querySelector('.home-start-guide .button')?.getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     expect(!!document.querySelector('.demo-login')).toBe(demo);
     expect(document.querySelectorAll('#what-you-can-do .home-entry')).toHaveLength(3);
     expect(document.querySelector('.login-manual-link')?.getAttribute('href')).toBe('/manual');

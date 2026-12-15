@@ -371,7 +371,7 @@
 }
 .journey-intro a,
 .journey .text-link,
-.home-start-guide a {
+.home-start-guide .text-link {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -383,7 +383,7 @@
   flex-direction: column;
 }
 .journey-intro a:hover,
-.home-start-guide a:hover,
+.home-start-guide .text-link:hover,
 .journey .text-link:hover {
   color: var(--primary-hover);
   text-decoration: underline;
@@ -632,7 +632,7 @@
   margin: 6px auto;
   text-wrap: balance;
 }
-.home-start-guide a {
+.home-start-guide .text-link {
   margin-top: 18px;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -801,4 +801,31 @@
   .login-main .login-art {
     transform: scale(0.64);
   }
+}
+
+.journey-editor {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+  margin: 1rem 0;
+  padding: 1rem;
+}
+.journey-editor label {
+  display: grid;
+  gap: 0.25rem;
+}
+.journey-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  resize: vertical;
+}
+.journey-editor dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.journey-editor > div:has(button) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }

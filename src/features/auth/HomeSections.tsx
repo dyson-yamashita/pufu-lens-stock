@@ -19,10 +19,14 @@ import type { Language } from '../../../shared/locale';
 import { manualPath } from '../../../shared/site-paths';
 import { translateUi } from '../../i18n/i18n';
 
-type HomeProps = { language: Language; interactive?: boolean };
+type HomeProps = { language: Language; interactive?: boolean; googleConfigured?: boolean };
 
 /** The same example and entry points before and after the app loads. */
-export default function HomeSections({ language, interactive = true }: HomeProps) {
+export default function HomeSections({
+  language,
+  googleConfigured,
+  interactive = true,
+}: HomeProps) {
   const tr = (key: string) => translateUi(language, key);
   return (
     <>
@@ -42,6 +46,13 @@ export default function HomeSections({ language, interactive = true }: HomeProps
             <h2>{tr('home.your_turn')}</h2>
             <p>{tr('home.entry_intro')}</p>
             <p>{tr('home.get_started')}</p>
+            <a
+              className="button primary"
+              href={googleConfigured ? '/api/auth/google' : undefined}
+              aria-disabled={!googleConfigured}
+            >
+              {tr('home.start_own')}
+            </a>
             <a className="text-link" href="#top">
               <ArrowUp size={18} aria-hidden="true" />
               {tr('home.back')}
@@ -187,6 +198,12 @@ function QuestionLoop({ language, interactive }: HomeProps) {
         </div>
         <h3>{tr('pufu_title')}</h3>
         <p>{tr('pufu_body')}</p>
+        <SampleEditor
+          key={language + question}
+          language={language}
+          branch={question}
+          interactive={interactive}
+        />
         <dl className="home-entry-example journey-plan" aria-live="polite" aria-atomic="true">
           <div>
             <dt>{tr('goal')}</dt>
@@ -223,6 +240,66 @@ function QuestionLoop({ language, interactive }: HomeProps) {
         </a>
       </section>
     </div>
+  );
+}
+
+function SampleEditor({
+  language,
+  branch,
+  interactive,
+}: {
+  language: Language;
+  interactive?: boolean;
+  branch: 'time' | 'anonymous';
+}) {
+  const tr = (key: string) => translateUi(language, `home.${key}`);
+  const sample = { question: tr(`${branch}.question`), action: tr(`${branch}.action`) };
+  const [draft, setDraft] = useState(sample);
+  const [result, setResult] = useState<typeof sample | null>(null);
+  return (
+    <fieldset className="journey-editor" disabled={!interactive}>
+      <legend>{tr('edit')}</legend>
+      <p>{tr('unsaved')}</p>
+      {(['question', 'action'] as const).map((field) => (
+        <label key={field}>
+          {tr(`edit_${field}`)}
+          <textarea
+            value={draft[field]}
+            rows={2}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
+          />
+        </label>
+      ))}
+      <div>
+        <button type="button" className="button primary" onClick={() => setResult(draft)}>
+          {tr('preview')}
+        </button>
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => {
+            setDraft(sample);
+            setResult(null);
+          }}
+        >
+          {tr('reset')}
+        </button>
+      </div>
+      <div role="status">
+        {result && (
+          <dl>
+            {(['question', 'action'] as const).map((field) => (
+              <div key={field}>
+                <dt>{tr(`edit_${field}`)}</dt>
+                <dd>{result[field]}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    </fieldset>
   );
 }
 

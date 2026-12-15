@@ -66,6 +66,9 @@ export function Login({ config, onLogin }: { config: Config; onLogin: () => Prom
             {t('home.description_body')}
           </p>
           <div className="login-actions">
+            <a className="button secondary" href="#journey">
+              {t('home.try')}
+            </a>
             <a
               className={`button primary google-button ${!config.googleConfigured ? 'disabled' : ''}`}
               href={config.googleConfigured ? '/api/auth/google' : undefined}
@@ -160,7 +163,7 @@ export function Login({ config, onLogin }: { config: Config; onLogin: () => Prom
           </div>
         </div>
       </main>
-      <HomeSections language={language} />
+      <HomeSections language={language} googleConfigured={config.googleConfigured} />
       <FeaturedPublicProjects />
       <footer className="login-footer">
         <LegalLinks />
