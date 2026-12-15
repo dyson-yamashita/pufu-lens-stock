@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Project } from '../../shared/domain';
+import { useTrial } from '../features/trial/context';
 import { ShareLink } from '../features/public-projects/ShareLink';
 import { t } from '../i18n/i18n';
 import { globalHeaderLabels, headerLabels } from './labels';
@@ -40,6 +41,7 @@ export function AppPageHeader({
   projects,
   setModal,
 }: Props) {
+  const trial = useTrial();
   const projectHeading =
     selected &&
     ['stocks', 'questions', 'pufus', 'memory', 'settings', 'public-views'].includes(route.view);
@@ -66,6 +68,7 @@ export function AppPageHeader({
   const stockAction = route.view === 'stocks' && (
     <button
       className="button primary"
+      disabled={!!trial}
       onClick={() => setModal(projects.length ? { type: 'save' } : { type: 'project' })}
     >
       <Plus size={18} aria-hidden="true" />
@@ -112,9 +115,13 @@ export function AppPageHeader({
               {route.view === 'announcements'
                 ? t('announcements.description')
                 : route.view === 'questions'
-                  ? t('ui.app.collect_questions_and_insights_from_everyday_life_and_saved')
+                  ? trial
+                    ? t('trial.questions_hint')
+                    : t('ui.app.collect_questions_and_insights_from_everyday_life_and_saved')
                   : route.view === 'pufus'
-                    ? t('ui.app.review_ideas_for_solutions_inspired_by_your_questions_and')
+                    ? trial
+                      ? t('trial.pufus_hint')
+                      : t('ui.app.review_ideas_for_solutions_inspired_by_your_questions_and')
                     : route.view === 'settings'
                       ? t('ui.app.edit_this_project_s_settings')
                       : integrationTab
@@ -170,7 +177,7 @@ export function AppPageHeader({
             <button
               className="button primary"
               onClick={() => setModal({ type: 'pufu' })}
-              disabled={!projects.length}
+              disabled={!!trial || !projects.length}
             >
               <Plus size={18} aria-hidden="true" />
               {t('ui.app.add_pufu')}

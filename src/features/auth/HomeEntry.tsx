@@ -11,6 +11,10 @@ import { useAppSession } from './useAppSession';
 // Importing App also loads its CSS before React replaces the fallback.
 const App = lazy(() => import('../../app/App').catch(() => ({ default: PageLoadError })));
 
+const TrialProvider = lazy(() =>
+  import('../trial/TrialProvider').catch(() => ({ default: PageLoadError })),
+);
+
 export default function HomeEntry() {
   useState(initializeLanguage);
   const [error, setError] = useState('');
@@ -23,7 +27,8 @@ export default function HomeEntry() {
     </div>
   );
   if (!config || user === undefined) return boot;
-  if (!user)
+  const trial = user === null && new URLSearchParams(window.location.search).get('trial') === '1';
+  if (!user && !trial)
     return (
       <Login
         config={config}
@@ -36,9 +41,6 @@ export default function HomeEntry() {
         }}
       />
     );
-  return (
-    <Suspense fallback={boot}>
-      <App session={session} error={error} setError={setError} />
-    </Suspense>
-  );
+  const app = <App session={session} error={error} setError={setError} />;
+  return <Suspense fallback={boot}>{trial ? <TrialProvider>{app}</TrialProvider> : app}</Suspense>;
 }

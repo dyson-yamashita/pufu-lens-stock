@@ -1,3 +1,4 @@
+import { useTrial } from '../trial/context';
 import { ChevronLeft, ChevronRight, LoaderCircle, Network } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { pufuDisplayTitle, type PufuListItem } from '../../../shared/pufu';
@@ -22,6 +23,7 @@ export default function Pufus({
   onPufu: (id: string) => void;
 }) {
   useLanguage();
+  const trial = useTrial();
   const [pufus, setPufus] = useState<PufuListItem[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -44,10 +46,12 @@ export default function Pufus({
       if (favoritesOnly) params.set('favorite', 'true');
       if (projectId) params.set('project_id', projectId);
       try {
-        const result = await api<{
-          pufus: PufuListItem[];
-          total: number;
-        }>(`/api/v1/pufus?${params}`, { signal: controller.signal });
+        const result = trial
+          ? trial.pufus(favoritesOnly)
+          : await api<{
+              pufus: PufuListItem[];
+              total: number;
+            }>(`/api/v1/pufus?${params}`, { signal: controller.signal });
         if (!controller.signal.aborted && version === favoriteVersion.current) {
           setPufus(result.pufus);
           setTotal(result.total);
@@ -63,6 +67,7 @@ export default function Pufus({
       }
     };
     void load();
+    if (trial) return () => controller.abort();
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void load();
     }, 5000);

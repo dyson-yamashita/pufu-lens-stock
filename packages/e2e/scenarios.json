@@ -1,5 +1,44 @@
 [
   {
+    "id": "TRIAL-001",
+    "estimatedSeconds": 12,
+    "title": "ログイン前に実際のプロジェクトで問いとプ譜を編集する",
+    "sources": [
+      "src/features/auth/HomeEntry.tsx",
+      "src/features/auth/HomeShell.tsx",
+      "src/features/auth/Login.tsx",
+      "src/app/App.tsx",
+      "src/app/AppSidebar.tsx",
+      "src/app/AppLibraryTabs.tsx",
+      "src/app/AppPageHeader.tsx",
+      "src/app/useAppData.ts",
+      "src/app/useAppNavigation.ts",
+      "src/features/trial/context.ts",
+      "src/features/trial/data.ts",
+      "src/features/trial/TrialProvider.tsx",
+      "src/features/trial/trial.css",
+      "src/features/stocks/StockDetail.tsx",
+      "src/features/questions/Questions.tsx",
+      "src/features/questions/QuestionForm.tsx",
+      "src/features/questions/QuestionPage.tsx",
+      "src/features/questions/QuestionSettings.tsx",
+      "src/features/pufu/Pufus.tsx",
+      "src/features/pufu/PufuPage.tsx",
+      "src/features/pufu/PufuEditor.tsx",
+      "src/features/pufu/PufuTitle.tsx",
+      "src/features/pufu/PufuRelations.tsx",
+      "src/features/pufu/PufuFavoriteButton.tsx",
+      "src/features/pufu/ResponsivePufuScore.tsx",
+      "src/features/relations/RelationPicker.tsx",
+      "src/features/comments/Comments.tsx",
+      "src/features/public-projects/ShareLink.tsx"
+    ],
+    "aspects": [
+      "日英トップから通常のAppのサイドバー・パンくず・検索・ストック・問い一覧と詳細・プ譜タブ・プ譜エディターを操作。入力欄名、キーボード、編集結果、リセットと再読込を両幅で確認",
+      "送信・生成・共有APIや外部通信を遮断して検知し、入力本文がリクエストやWeb Storage・URL・履歴に残らないこと、Google導線、対象外の画面に移れないことを確認。ログイン中の経路はQUESTION-001で確認"
+    ]
+  },
+  {
     "id": "FAQ-001",
     "estimatedSeconds": 8,
     "title": "未ログインのFAQ導線とキーワード検索",

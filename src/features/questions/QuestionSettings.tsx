@@ -1,3 +1,4 @@
+import { useTrial } from '../trial/context';
 import { LoaderCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { Project, QuestionDetail } from '../../../shared/domain';
@@ -20,6 +21,7 @@ export default function QuestionSettings({
   }) => Promise<void>;
 }) {
   useLanguage();
+  const trial = useTrial();
   const [noteDraft, setNote] = useState<{ text: string; generation?: number }>();
   const [projectDraft, setProjectId] = useState<string>();
   const [stocksDraft, setStocks] = useState<RelationOption[]>();
@@ -141,17 +143,19 @@ export default function QuestionSettings({
       )}
       {saved && (
         <p className="field-hint" role="status">
-          {t(
-            question.is_reflection
-              ? 'ui.question_settings.note_saved'
-              : 'ui.question_settings.note_destination_and_relations_saved',
-          )}
+          {trial
+            ? t('trial.applied')
+            : t(
+                question.is_reflection
+                  ? 'ui.question_settings.note_saved'
+                  : 'ui.question_settings.note_destination_and_relations_saved',
+              )}
         </p>
       )}
       <div className="form-actions">
         <button className="button primary" disabled={busy || disabled}>
           {busy && <LoaderCircle className="spin" size={18} aria-hidden="true" />}
-          {busy ? t('ui.app.saving') : t('ui.app.save_changes')}
+          {trial ? t('trial.apply') : busy ? t('ui.app.saving') : t('ui.app.save_changes')}
         </button>
       </div>
     </form>

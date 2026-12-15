@@ -1,3 +1,4 @@
+import { useTrial } from '../trial/context';
 import { LoaderCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { Pufu } from '../../../shared/pufu';
@@ -16,6 +17,7 @@ export default function PufuRelations({
   onSaved: (pufu: Pufu) => void;
 }) {
   useLanguage();
+  const trial = useTrial();
   const [questionDraft, setQuestions] = useState<RelationOption[]>();
   const [stockDraft, setStocks] = useState<RelationOption[]>();
   const questions =
@@ -51,6 +53,18 @@ export default function PufuRelations({
     setSaved(false);
     let awaitingReload = reloadPending;
     try {
+      if (trial) {
+        onSaved(
+          trial.updatePufu(pufu.id, {
+            question_ids: questions.map((q) => q.id),
+            stock_ids: stocks.map((s) => s.id),
+          }),
+        );
+        setQuestions(undefined);
+        setStocks(undefined);
+        setSaved(true);
+        return;
+      }
       if (!reloadPending) {
         await send(
           `/api/v1/pufus/${encodeURIComponent(pufu.id)}/relations`,
@@ -85,7 +99,9 @@ export default function PufuRelations({
       <summary>{t('ui.pufu_relations.edit_related_questions_insights_and_stocks')}</summary>
       <form onSubmit={save}>
         <p className="field-hint">
-          {t('ui.pufu_relations.select_multiple_questions_insights_and_stocks_in_the_same')}
+          {trial
+            ? t('trial.relations_hint')
+            : t('ui.pufu_relations.select_multiple_questions_insights_and_stocks_in_the_same')}
         </p>
         <RelationPicker
           kind="questions"
@@ -109,7 +125,7 @@ export default function PufuRelations({
           }}
           disabled={busy || blocked || reloadPending}
         />
-        {blocked && (
+        {blocked && !trial && (
           <p className="field-hint">
             {t('ui.pufu_relations.save_and_close_the_pufu_editor_before_saving_relations')}
           </p>
@@ -122,17 +138,19 @@ export default function PufuRelations({
         )}
         {saved && (
           <p className="field-hint" role="status">
-            {t('ui.pufu_relations.relations_saved')}
+            {trial ? t('trial.applied') : t('ui.pufu_relations.relations_saved')}
           </p>
         )}
         <div className="form-actions">
           <button className="button primary" disabled={busy || blocked}>
             {busy && <LoaderCircle className="spin" size={17} aria-hidden="true" />}
-            {busy
-              ? t('ui.app.saving')
-              : reloadPending
-                ? t('ui.pufu_relations.reload_pufu')
-                : t('ui.pufu_relations.save_relations')}
+            {trial
+              ? t('trial.apply')
+              : busy
+                ? t('ui.app.saving')
+                : reloadPending
+                  ? t('ui.pufu_relations.reload_pufu')
+                  : t('ui.pufu_relations.save_relations')}
           </button>
         </div>
       </form>
