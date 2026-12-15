@@ -1,11 +1,12 @@
 import { Search, X } from 'lucide-react';
-import { useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useTrial } from '../features/trial/context';
 import { t, useLanguage } from '../i18n/i18n';
 export default function SearchField({
   label,
   placeholder,
   value,
-  clearable,
+  applied,
   onChange,
   onSearch,
   onClear,
@@ -13,12 +14,20 @@ export default function SearchField({
   label: string;
   placeholder: string;
   value: string;
-  clearable: boolean;
+  applied: string;
   onChange: (value: string) => void;
   onSearch: () => void;
   onClear: () => void;
 }) {
   useLanguage();
+  const trial = useTrial();
+  const [composing, setComposing] = useState(false);
+  const runSearch = useEffectEvent(onSearch);
+  useEffect(() => {
+    if (!trial || composing || value.trim() === applied) return;
+    const timer = window.setTimeout(() => runSearch(), 300);
+    return () => window.clearTimeout(timer);
+  }, [trial, composing, value, applied]);
   const input = useRef<HTMLInputElement>(null);
   return (
     <form
@@ -27,7 +36,7 @@ export default function SearchField({
       aria-label={label}
       onSubmit={(event) => {
         event.preventDefault();
-        onSearch();
+        if (!trial || !composing) onSearch();
       }}
     >
       <div className="search-field">
@@ -41,14 +50,17 @@ export default function SearchField({
           value={value}
           maxLength={200}
           enterKeyHint="search"
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => setComposing(false)}
           onChange={(event) => onChange(event.target.value)}
         />
-        {clearable && (
+        {(value || applied) && (
           <button
             type="button"
             className="icon-button"
             aria-label={t('ui.search_field.clear_search')}
             onClick={() => {
+              setComposing(false);
               onClear();
               input.current?.focus();
             }}

@@ -1,4 +1,4 @@
-import { CircleHelp, Layers, Network, Settings, Sparkles } from 'lucide-react';
+import { CircleHelp, Layers, LockKeyhole, Network, Settings, Sparkles } from 'lucide-react';
 import { useId } from 'react';
 import { t } from '../i18n/i18n';
 import { useTrial } from '../features/trial/context';
@@ -28,6 +28,7 @@ type Props = {
 };
 export function AppLibraryTabs({ route, footprintsPending, navigate }: Props) {
   const trial = useTrial();
+  const trialNoteId = useId();
   const footprintStatusId = useId();
   const memoryLabel = t(route.projectId ? 'ui.app.memory_footprints' : 'ui.app.memory');
   return (
@@ -65,10 +66,14 @@ export function AppLibraryTabs({ route, footprintsPending, navigate }: Props) {
           className={route.view === 'memory' ? 'active' : ''}
           aria-pressed={route.view === 'memory'}
           aria-label={memoryLabel}
-          aria-describedby={footprintsPending ? footprintStatusId : undefined}
+          aria-describedby={trial ? trialNoteId : footprintsPending ? footprintStatusId : undefined}
           onClick={() => navigate('memory', route.projectId)}
         >
-          <Sparkles size={16} aria-hidden="true" />
+          {trial ? (
+            <LockKeyhole size={14} aria-hidden="true" />
+          ) : (
+            <Sparkles size={16} aria-hidden="true" />
+          )}
           <span className="library-tab-memory-label">
             {memoryLabel}
             {footprintsPending && (
@@ -83,13 +88,24 @@ export function AppLibraryTabs({ route, footprintsPending, navigate }: Props) {
             disabled={!!trial}
             className={route.view === 'settings' ? 'active' : ''}
             aria-pressed={route.view === 'settings'}
+            aria-describedby={trial ? trialNoteId : undefined}
             onClick={() => navigate('settings', route.projectId)}
           >
-            <Settings size={16} aria-hidden="true" />
+            {trial ? (
+              <LockKeyhole size={14} aria-hidden="true" />
+            ) : (
+              <Settings size={16} aria-hidden="true" />
+            )}
             {t('ui.app.settings')}
           </button>
         )}
       </div>
+      {trial && (
+        <p id={trialNoteId} className="trial-tabs-note">
+          <LockKeyhole size={13} aria-hidden="true" />
+          {route.projectId ? t('trial.project_tabs') : t('trial.memory')}
+        </p>
+      )}
     </>
   );
 }
