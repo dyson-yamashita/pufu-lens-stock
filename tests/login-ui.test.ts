@@ -112,6 +112,16 @@ it.each([
     const shell = parseHTML(renderToStaticMarkup(createElement(HomeShell, { language }))).document;
     expect(shell.querySelector('h1')?.textContent).toBe(headline);
     expect(shell.querySelector(`a[href="${prefix}/public/projects"]`)).not.toBeNull();
+    // React serializes initial textarea values as text in static HTML. Browser E2E covers
+    // the live fields; compare the static defaults with the selected sample and action.
+    const staticFields = shell.querySelectorAll('textarea');
+    expect(Array.from(staticFields, (field) => field.textContent)).toEqual([
+      section.querySelector('.journey-choices label')?.textContent,
+      section.querySelector('.journey-plan > div:last-child dd')?.textContent,
+    ]);
+    staticFields.forEach((field) => {
+      field.textContent = '';
+    });
     expect(shell.querySelector('#what-you-can-do')?.textContent).toBe(section.textContent);
     expect(shell.querySelector('#use-cases')?.textContent).toBe(
       document.querySelector('#use-cases')?.textContent,
