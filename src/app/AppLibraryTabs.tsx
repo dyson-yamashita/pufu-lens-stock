@@ -1,6 +1,7 @@
 import { CircleHelp, Layers, Network, Settings, Sparkles } from 'lucide-react';
 import { useId } from 'react';
 import { t } from '../i18n/i18n';
+import { useTrial } from '../features/trial/context';
 import type { Route } from './navigation';
 
 type Props = {
@@ -26,6 +27,7 @@ type Props = {
   ) => void;
 };
 export function AppLibraryTabs({ route, footprintsPending, navigate }: Props) {
+  const trial = useTrial();
   const footprintStatusId = useId();
   const memoryLabel = t(route.projectId ? 'ui.app.memory_footprints' : 'ui.app.memory');
   return (
@@ -59,6 +61,7 @@ export function AppLibraryTabs({ route, footprintsPending, navigate }: Props) {
           {t('ui.app.pufu')}
         </button>
         <button
+          disabled={!!trial}
           className={route.view === 'memory' ? 'active' : ''}
           aria-pressed={route.view === 'memory'}
           aria-label={memoryLabel}
@@ -77,6 +80,7 @@ export function AppLibraryTabs({ route, footprintsPending, navigate }: Props) {
         </button>
         {route.projectId && (
           <button
+            disabled={!!trial}
             className={route.view === 'settings' ? 'active' : ''}
             aria-pressed={route.view === 'settings'}
             onClick={() => navigate('settings', route.projectId)}

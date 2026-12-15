@@ -1,3 +1,4 @@
+import { useTrial } from '../trial/context';
 import OgImage from './OgImage';
 import { Check, ExternalLink, Pencil, RefreshCw } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -48,6 +49,7 @@ export function StockDetail({
   onRename: (stock: Stock, title: string) => Promise<void>;
 }) {
   useLanguage();
+  const trial = useTrial();
   const youtube = stock.source_type === 'url' && isYouTubeUrl(stock.source_url);
   const displayTitle = youtube ? youtubeDisplayTitle(stock.title) : stock.title;
   const [tab, setTab] = useState<string>(youtube ? 'summary' : initialTab);
@@ -102,7 +104,11 @@ export function StockDetail({
   useEffect(() => {
     let active = true;
     if (tab === 'content' && content === undefined)
-      void api<StockContent>(contentUrl)
+      void (
+        trial
+          ? Promise.resolve({ content: stock.summary?.overview ?? null })
+          : api<StockContent>(contentUrl)
+      )
         .then((result) => {
           if (active) setContent(result);
         })
@@ -169,7 +175,7 @@ export function StockDetail({
             </button>
             <button className="button primary" disabled={busy || !title.trim()}>
               {busy ? <Spinner /> : <Check size={16} aria-hidden="true" />}
-              {busy ? t('ui.app.saving') : t('ui.app.save')}
+              {trial ? t('trial.apply') : busy ? t('ui.app.saving') : t('ui.app.save')}
             </button>
           </div>
         </form>
@@ -256,6 +262,7 @@ export function StockDetail({
         ).map(([value, label]) => (
           <button
             key={value}
+            disabled={!!trial && value === 'images'}
             aria-pressed={tab === value}
             className={tab === value ? 'active' : ''}
             onClick={() => {
@@ -281,14 +288,14 @@ export function StockDetail({
           {youtube ? (
             <>
               <YouTubePlayer url={stock.source_url} />
-              <StockImages stockId={stock.id} view="summary" />
+              {!trial && <StockImages stockId={stock.id} view="summary" />}
             </>
           ) : stock.summary ? (
             <>
               <p className={stock.summary.verbatim ? 'verbatim-content' : undefined}>
                 <LinkedText text={stock.summary.overview} />
               </p>
-              <StockImages stockId={stock.id} view="summary" />
+              {!trial && <StockImages stockId={stock.id} view="summary" />}
               {stock.summary.shortSource && (
                 <div className="local-model-note">
                   <p>{t('ui.app.this_text_is_short_so_the_original_is_shown')}</p>
@@ -325,7 +332,7 @@ export function StockDetail({
                 {(applicationError(stock.error) || undefined) ??
                   t('ui.app.generating_the_summary_please_wait')}
               </p>
-              <StockImages stockId={stock.id} view="summary" />
+              {!trial && <StockImages stockId={stock.id} view="summary" />}
             </>
           )}
           {stock.status === 'failed' && !youtube && (
@@ -390,7 +397,7 @@ export function StockDetail({
           }}
         />
       ) : tab === 'images' ? (
-        <StockImages key={stock.id} stockId={stock.id} />
+        !trial && <StockImages key={stock.id} stockId={stock.id} />
       ) : tab === 'content' ? (
         contentDraft ? (
           <form
@@ -497,7 +504,9 @@ export function StockDetail({
             setBusy(true);
             setError('');
             try {
-              await send(`/api/v1/stocks/${stock.id}`, { note, project_id: projectId }, 'PATCH');
+              if (trial) trial.updateStock(stock.id, { note });
+              else
+                await send(`/api/v1/stocks/${stock.id}`, { note, project_id: projectId }, 'PATCH');
               onDone(
                 stock.summary?.shortSource && note !== stock.note
                   ? t('ui.app.note_saved_it_will_inform_questions_insights_and_memory')
@@ -545,7 +554,7 @@ export function StockDetail({
           <div className="form-actions">
             <button className="button primary" disabled={busy}>
               {busy && <Spinner />}
-              {t('ui.app.save_changes')}
+              {trial ? t('trial.apply') : t('ui.app.save_changes')}
             </button>
           </div>
         </form>
@@ -560,23 +569,25 @@ export function StockDetail({
           {t('ui.app.saved_in')}
         </span>
       </div>
-      <DeleteAction
-        label={t('ui.app.delete_this_stock')}
-        title={t('ui.app.delete_this_stock_2')}
-        disabled={busy || favoriteBusy}
-        onDelete={async () => {
-          await api(`/api/v1/stocks/${stock.id}`, { method: 'DELETE' });
-          onDeleted(t('ui.app.article_deleted_and_memory_update_accepted'));
-        }}
-      >
-        <p className="delete-target">{displayTitle}</p>
-        <p>
-          {t('ui.app.destination')}
-          {stock.project_name}
-        </p>
-        <p>{t('ui.app.delete_this_project_s_stock_and_its_comments_related')}</p>
-        <p>{t('ui.app.this_cannot_be_undone')}</p>
-      </DeleteAction>
+      {!trial && (
+        <DeleteAction
+          label={t('ui.app.delete_this_stock')}
+          title={t('ui.app.delete_this_stock_2')}
+          disabled={busy || favoriteBusy}
+          onDelete={async () => {
+            await api(`/api/v1/stocks/${stock.id}`, { method: 'DELETE' });
+            onDeleted(t('ui.app.article_deleted_and_memory_update_accepted'));
+          }}
+        >
+          <p className="delete-target">{displayTitle}</p>
+          <p>
+            {t('ui.app.destination')}
+            {stock.project_name}
+          </p>
+          <p>{t('ui.app.delete_this_project_s_stock_and_its_comments_related')}</p>
+          <p>{t('ui.app.this_cannot_be_undone')}</p>
+        </DeleteAction>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { faqPath, homePath, manualPath, publicProjectsPath } from '../../../shar
 import BrandLogo from '../../components/BrandLogo';
 import { translateUi } from '../../i18n/i18n';
 import LegalLinks from '../legal/LegalLinks';
+import { trialHref } from '../trial/context';
 import HomeSections from './HomeSections';
 
 /** Crawlable marketing shell for `/` and `/en`. React App replaces this after JS loads. */
@@ -32,6 +33,7 @@ export default function HomeShell({ language }: { language: Language }) {
           <br />
           {tr('home.description_body')}
         </p>
+        <a href={trialHref}>{tr('trial.try')}</a>{' '}
         <a href={manualPath(language)}>{tr('home.view_manual')}</a>
         <HomeSections language={language} interactive={false} />
         <section aria-labelledby="public-directory-heading">

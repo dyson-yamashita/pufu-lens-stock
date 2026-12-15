@@ -49,7 +49,7 @@ type Props = {
   allPufusActive: boolean;
   setModal: Dispatch<SetStateAction<ModalState>>;
   integrationTab: 'shortcuts' | 'mcp' | 'sns' | null;
-  user: User;
+  user: User | null;
   config: Config;
   setUser: Dispatch<SetStateAction<User | null | undefined>>;
   setError: Dispatch<SetStateAction<string>>;
@@ -138,6 +138,7 @@ export function AppSidebar({
             <span className="nav-count">{allPufuCount}</span>
           </button>
           <button
+            disabled={!user}
             className={`nav-item ${route.view === 'memory' && !route.projectId ? 'active' : ''}`}
             onClick={() => navigate('memory')}
           >
@@ -148,6 +149,7 @@ export function AppSidebar({
             <span>{t('ui.app.projects')}</span>
             <button
               className="icon-button small"
+              disabled={!user}
               aria-label={t('ui.app.create_project')}
               onClick={() => {
                 setModal({ type: 'project' });
@@ -175,13 +177,18 @@ export function AppSidebar({
               {t('ui.app.first_project')}
             </p>
           )}
-          <button className="new-project" onClick={() => setModal({ type: 'project' })}>
+          <button
+            disabled={!user}
+            className="new-project"
+            onClick={() => setModal({ type: 'project' })}
+          >
             <Plus size={17} aria-hidden="true" />
             {t('ui.app.add_project')}
           </button>
         </nav>
         <div className="sidebar-bottom">
           <button
+            disabled={!user}
             className={`nav-item ${route.view === 'announcements' ? 'active' : ''}`}
             aria-current={route.view === 'announcements' ? 'page' : undefined}
             onClick={() => navigate('announcements')}
@@ -200,6 +207,7 @@ export function AppSidebar({
             {t('ui.app.user_manual')}
           </a>
           <button
+            disabled={!user}
             className={`nav-item ${integrationTab ? 'active' : ''}`}
             aria-current={integrationTab ? 'page' : undefined}
             onClick={() => navigate('shortcuts')}
@@ -207,38 +215,40 @@ export function AppSidebar({
             <Plug size={18} aria-hidden="true" />
             {t('ui.app.integrations')}
           </button>
-          <div className="user-row">
-            <button
-              type="button"
-              className="user-profile"
-              aria-label={t('ui.app.open_user_profile', { name: user.name })}
-              aria-describedby={config.demo ? 'sidebar-demo-label' : undefined}
-              aria-current={route.view === 'profile' ? 'page' : undefined}
-              onClick={() => navigate('profile')}
-            >
-              <span className="avatar" aria-hidden="true">
-                {user.name.slice(0, 1)}
-              </span>
-              <span className="user-info">
-                <strong>{user.name}</strong>
-                {config.demo && <span id="sidebar-demo-label">{t('ui.app.local_demo')}</span>}
-              </span>
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t('ui.app.sign_out')}
-              onClick={async () => {
-                try {
-                  await send('/api/v1/logout');
-                  setUser(null);
-                } catch (e) {
-                  setError(applicationError((e as Error).message));
-                }
-              }}
-            >
-              <LogOut size={17} />
-            </button>
-          </div>
+          {user && (
+            <div className="user-row">
+              <button
+                type="button"
+                className="user-profile"
+                aria-label={t('ui.app.open_user_profile', { name: user.name })}
+                aria-describedby={config.demo ? 'sidebar-demo-label' : undefined}
+                aria-current={route.view === 'profile' ? 'page' : undefined}
+                onClick={() => navigate('profile')}
+              >
+                <span className="avatar" aria-hidden="true">
+                  {user.name.slice(0, 1)}
+                </span>
+                <span className="user-info">
+                  <strong>{user.name}</strong>
+                  {config.demo && <span id="sidebar-demo-label">{t('ui.app.local_demo')}</span>}
+                </span>
+              </button>
+              <button
+                className="icon-button"
+                aria-label={t('ui.app.sign_out')}
+                onClick={async () => {
+                  try {
+                    await send('/api/v1/logout');
+                    setUser(null);
+                  } catch (e) {
+                    setError(applicationError((e as Error).message));
+                  }
+                }}
+              >
+                <LogOut size={17} />
+              </button>
+            </div>
+          )}
         </div>
       </aside>
     </>

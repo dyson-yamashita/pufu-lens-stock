@@ -1,3 +1,4 @@
+import { useTrial } from '../trial/context';
 import { LoaderCircle, MessageSquare, RefreshCw } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { CommentList, CommentTarget, EntityComment } from '../../../shared/comments';
@@ -69,6 +70,7 @@ function CommentThread({
   updateDraft: (update: (current: CommentDraft) => CommentDraft) => void;
 }) {
   useLanguage();
+  const trial = useTrial();
   const [comments, setComments] = useState<EntityComment[]>([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -94,7 +96,9 @@ function CommentThread({
         page: String(nextPage),
         ...(phase === undefined ? {} : { phase: String(phase) }),
       });
-      const data = await api<CommentList>(`/api/v1/comments?${query}`, { signal });
+      const data = trial
+        ? trial.comments(target)
+        : await api<CommentList>(`/api/v1/comments?${query}`, { signal });
       if (!signal.aborted) {
         setComments((current) =>
           nextPage === 1 ? data.comments : mergeComments(current, data.comments),
@@ -123,13 +127,15 @@ function CommentThread({
       draft.request?.body === text ? draft.request : { body: text, id: createRequestId() };
     updateDraft((current) => ({ ...current, request, busy: true, error: '', notice: '' }));
     try {
-      const data = await send<{
-        comment: EntityComment;
-      }>('/api/v1/comments', {
-        ...target,
-        body: text,
-        request_id: request.id,
-      });
+      const data = trial
+        ? trial.addComment(target, text)
+        : await send<{
+            comment: EntityComment;
+          }>('/api/v1/comments', {
+            ...target,
+            body: text,
+            request_id: request.id,
+          });
       updateDraft((current) => ({
         ...emptyDraft,
         posted: mergeComments(current.posted, [data.comment]),

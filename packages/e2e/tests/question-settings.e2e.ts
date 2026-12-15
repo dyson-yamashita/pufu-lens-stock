@@ -62,4 +62,20 @@ test('QUESTION-001 問いのメモと関連ストックを変更し再読込後�
   };
   expect(saved.question).toMatchObject({ text, note, project_id: fixture.projectId });
   expect(saved.question.stock_ids.slice().sort()).toEqual([stocks[1].id, stocks[2].id].sort());
+  // サンプルのURLを開いてもログイン中は本人の通常画面・操作を維持する。
+  await app.open(`/?trial=1#question/${question.id}`);
+  await expect(screen.getByRole('heading', text, { exact: true })).toBeVisible();
+  await expect(browser.locator('.trial-banner')).toHaveCount(0);
+  await expect(screen.getByRole('button', '問いを編集', { exact: true })).toHaveCount(0);
+  await screen.getByRole('tab', 'メモ・保存先', { exact: true }).click();
+  const signedNote = '試用URLでも本人のメモは通常どおり保存';
+  await screen.getByLabel('メモ', { exact: true }).fill(signedNote);
+  await screen.getByRole('button', '変更を保存', { exact: true }).click();
+  await expect(
+    screen.getByRole('status').filter({ hasText: 'メモ・保存先・関連を保存しました。' }),
+  ).toBeVisible();
+  expect((await fixture.request(`/questions/${question.id}`)).question).toMatchObject({
+    text,
+    note: signedNote,
+  });
 });

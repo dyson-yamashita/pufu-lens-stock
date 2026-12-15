@@ -1,3 +1,4 @@
+import { useTrial } from '../trial/context';
 import { ArrowLeft, LoaderCircle, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { Pufu, PufuGenerationProgress, PufuPhase } from '../../../shared/pufu';
@@ -45,6 +46,7 @@ export default function PufuPage({
   onGuard: (guard: (() => boolean) | null) => void;
 }) {
   useLanguage();
+  const trial = useTrial();
   const [pufu, setPufu] = useState<Pufu>();
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -101,11 +103,13 @@ export default function PufuPage({
       inFlight = true;
       const version = favoriteVersion.current;
       try {
-        const result = await api<{
-          pufu: Pufu;
-        }>(`/api/v1/pufus/${encodeURIComponent(id)}`, {
-          signal: controller.signal,
-        });
+        const result = trial
+          ? trial.pufu(id)
+          : await api<{
+              pufu: Pufu;
+            }>(`/api/v1/pufus/${encodeURIComponent(id)}`, {
+              signal: controller.signal,
+            });
         if (!controller.signal.aborted) {
           complete = result.pufu.status === 'ready' || result.pufu.status === 'failed';
           processing = !complete;
@@ -127,6 +131,7 @@ export default function PufuPage({
       }
     };
     void load();
+    if (trial) return () => controller.abort();
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void load();
     }, 2500);
@@ -144,7 +149,11 @@ export default function PufuPage({
       <header className="page-header">
         <div>
           <h1>{t('ui.app.pufu')}</h1>
-          <p>{t('ui.pufu_page.from_a_question_or_insight_to_an_actionable_plan')}</p>
+          <p>
+            {trial
+              ? t('trial.pufu_hint')
+              : t('ui.pufu_page.from_a_question_or_insight_to_an_actionable_plan')}
+          </p>
         </div>
         {pufu && (
           <PufuFavoriteButton
@@ -201,7 +210,10 @@ export default function PufuPage({
             </details>
           )}
           {questions.length > 0 && (
-            <details className="pufu-related pufu-related-questions">
+            <details
+              className="pufu-related pufu-related-questions"
+              open={trial ? true : undefined}
+            >
               <summary>{t('ui.public_projects.related_questions_insights')}</summary>
               <ul className="pufu-context-questions">
                 {questions.map((question) => (
@@ -328,7 +340,7 @@ export default function PufuPage({
           </div>
         )
       )}
-      {pufu && (
+      {!trial && pufu && (
         <DeleteAction
           label={t('ui.pufu_page.delete_pufu')}
           title={t('ui.pufu_page.delete_this_pufu')}

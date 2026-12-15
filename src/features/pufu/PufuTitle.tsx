@@ -1,3 +1,4 @@
+import { useTrial } from '../trial/context';
 import { Check, LoaderCircle, Pencil } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { pufuDisplayTitle, type PufuSummary } from '../../../shared/pufu';
@@ -14,6 +15,7 @@ export default function PufuTitle({
   onBusyChange: (busy: boolean) => void;
   onSaved: (saved: SavedTitle) => void;
 }) {
+  const trial = useTrial();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,11 +44,13 @@ export default function PufuTitle({
           setError('');
           onBusyChange(true);
           try {
-            const saved = await send<SavedTitle>(
-              `/api/v1/pufus/${encodeURIComponent(pufu.id)}/title`,
-              { title: title.trim() },
-              'PATCH',
-            );
+            const saved = trial
+              ? trial.updatePufu(pufu.id, { title: title.trim() })
+              : await send<SavedTitle>(
+                  `/api/v1/pufus/${encodeURIComponent(pufu.id)}/title`,
+                  { title: title.trim() },
+                  'PATCH',
+                );
             onSaved(saved);
             finish();
           } catch (e) {
@@ -96,7 +100,7 @@ export default function PufuTitle({
             ) : (
               <Check size={16} aria-hidden="true" />
             )}
-            {busy ? t('ui.app.saving') : t('ui.app.save')}
+            {trial ? t('trial.apply') : busy ? t('ui.app.saving') : t('ui.app.save')}
           </button>
         </div>
       </form>

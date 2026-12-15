@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTrial } from '../features/trial/context';
 import type { Stock } from '../../shared/domain';
 import type { PufuSource, QuestionListContext, Route, StockOrigin } from './navigation';
 import {
@@ -19,7 +20,12 @@ export function useAppNavigation({
   closeNavigation,
   closeModal,
 }: Options) {
-  const [route, setRoute] = useState<Route>(routeFromHash);
+  const trial = useTrial();
+  const readRoute = () => {
+    const next = routeFromHash();
+    return trial ? trial.route(next) : next;
+  };
+  const [route, setRoute] = useState<Route>(readRoute);
 
   const [stockOrigin, setStockOrigin] = useState<StockOrigin>(stockOriginFromHistory);
 
@@ -201,7 +207,7 @@ export function useAppNavigation({
       if (!leavingStock) stockReturnScroll.current = null;
       previousHash.current = window.location.hash;
       previousHistoryState.current = window.history?.state;
-      const nextRoute = routeFromHash();
+      const nextRoute = readRoute();
       if (nextRoute.view === 'pufu') setPufuSource(pufuSourceFromHistory());
       if (nextRoute.view === 'stock') setStockOrigin(stockOriginFromHistory());
       if (leavingStock && (window.location.hash || '#') === stockOriginRef.current.hash) {

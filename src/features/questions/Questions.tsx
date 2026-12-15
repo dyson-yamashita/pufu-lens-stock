@@ -1,3 +1,4 @@
+import { useTrial } from '../trial/context';
 import {
   ArrowRight,
   BookOpen,
@@ -66,6 +67,7 @@ export function StockQuestion({
   onArticleRetry: () => void;
 }) {
   useLanguage();
+  const trial = useTrial();
   const [questions, setQuestions] = useState<Question[]>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -74,11 +76,13 @@ export function StockQuestion({
     const controller = new AbortController();
     const load = async () => {
       try {
-        const result = await api<{
-          questions: Question[];
-        }>(`/api/v1/stocks/${stockId}/question`, {
-          signal: controller.signal,
-        });
+        const result = trial
+          ? trial.stockQuestions(stockId)
+          : await api<{
+              questions: Question[];
+            }>(`/api/v1/stocks/${stockId}/question`, {
+              signal: controller.signal,
+            });
         if (!controller.signal.aborted) {
           setQuestions(result.questions);
           setError('');
@@ -178,6 +182,7 @@ export default function Questions({
 }) {
   useLanguage();
   const pageSize = isMobile ? 6 : 24;
+  const trial = useTrial();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -207,10 +212,12 @@ export default function Questions({
     const load = async () => {
       const version = favoriteVersion.current;
       try {
-        const result = await api<{
-          questions: Question[];
-          total: number;
-        }>(`/api/v1/questions?${params}`, { signal: controller.signal });
+        const result = trial
+          ? trial.questions(params)
+          : await api<{
+              questions: Question[];
+              total: number;
+            }>(`/api/v1/questions?${params}`, { signal: controller.signal });
         if (!controller.signal.aborted && version === favoriteVersion.current) {
           setQuestions(result.questions);
           setTotal(result.total);
@@ -373,11 +380,15 @@ export default function Questions({
                       setSavingFavorites((ids) => [...ids, question.id]);
                       setError('');
                       try {
-                        const result = await send<Pick<Question, 'id' | 'is_favorite'>>(
-                          `/api/v1/questions/${encodeURIComponent(question.id)}/favorite`,
-                          { is_favorite: !question.is_favorite },
-                          'PATCH',
-                        );
+                        const result = trial
+                          ? trial.updateQuestion(question.id, {
+                              is_favorite: question.is_favorite ? 0 : 1,
+                            })
+                          : await send<Pick<Question, 'id' | 'is_favorite'>>(
+                              `/api/v1/questions/${encodeURIComponent(question.id)}/favorite`,
+                              { is_favorite: !question.is_favorite },
+                              'PATCH',
+                            );
                         setQuestions((items) =>
                           items.map((item) =>
                             item.id === result.id

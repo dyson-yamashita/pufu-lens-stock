@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { useTrial } from '../features/trial/context';
 import type { Project, Stock, TokenInfo } from '../../shared/domain';
 import type { useAppSession } from '../features/auth/useAppSession';
 import type { MemoryResponse } from '../features/memory/types';
@@ -22,6 +23,7 @@ type Options = {
 };
 export function useAppData({ session, navigation, filters, setError }: Options) {
   const { user, setUser } = session;
+  const trial = useTrial();
   const {
     route,
     listProjectId,
@@ -66,7 +68,7 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
   };
 
   useEffect(() => {
-    if (!user?.onboarding_completed_at) return;
+    if (!trial && !user?.onboarding_completed_at) return;
     const controller = new AbortController();
     const showStockList = route.view === 'stocks';
     const showMemory = showStockList || route.view === 'memory';
@@ -85,17 +87,21 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
       try {
         const options = { signal: controller.signal };
         const [projectData, stockData, memoryData, tokenData] = await Promise.all([
-          api<{ projects: Project[] }>('/api/v1/projects?include_reflections=true', options),
+          trial
+            ? trial.projects()
+            : api<{ projects: Project[] }>('/api/v1/projects?include_reflections=true', options),
           showStockList
-            ? api<{ stocks: Stock[]; total: number }>(`/api/v1/stocks?${params}`, options)
+            ? trial
+              ? trial.stocks(params)
+              : api<{ stocks: Stock[]; total: number }>(`/api/v1/stocks?${params}`, options)
             : undefined,
-          showMemory
+          showMemory && !trial
             ? api<MemoryResponse>(
                 `/api/v1/memory${route.projectId ? `?project_id=${encodeURIComponent(route.projectId)}` : ''}`,
                 options,
               )
             : undefined,
-          route.view === 'shortcuts'
+          route.view === 'shortcuts' && !trial
             ? api<{ tokens: TokenInfo[] }>('/api/v1/tokens', options)
             : undefined,
         ]);
@@ -154,16 +160,18 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
   ]);
 
   useEffect(() => {
-    if (!user?.onboarding_completed_at || route.view !== 'stock' || !route.detailId) return;
+    if ((!trial && !user?.onboarding_completed_at) || route.view !== 'stock' || !route.detailId)
+      return;
     const controller = new AbortController();
     const { detailId } = route;
     const load = async () => {
       const version = stockMutationVersion.current;
       try {
-        const { stock } = await api<{ stock: Stock }>(
-          `/api/v1/stocks/${encodeURIComponent(detailId)}`,
-          { signal: controller.signal },
-        );
+        const { stock } = trial
+          ? trial.stock(detailId)
+          : await api<{ stock: Stock }>(`/api/v1/stocks/${encodeURIComponent(detailId)}`, {
+              signal: controller.signal,
+            });
         if (!controller.signal.aborted && version === stockMutationVersion.current) {
           setOpenedStock(stock);
           setStockError('');
@@ -189,11 +197,13 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
     setSavingStockFavorites((ids) => [...ids, stock.id]);
     setError('');
     try {
-      const result = await send<Pick<Stock, 'id' | 'is_favorite'>>(
-        `/api/v1/stocks/${encodeURIComponent(stock.id)}/favorite`,
-        { is_favorite: !stock.is_favorite },
-        'PATCH',
-      );
+      const result = trial
+        ? trial.updateStock(stock.id, { is_favorite: stock.is_favorite ? 0 : 1 })
+        : await send<Pick<Stock, 'id' | 'is_favorite'>>(
+            `/api/v1/stocks/${encodeURIComponent(stock.id)}/favorite`,
+            { is_favorite: !stock.is_favorite },
+            'PATCH',
+          );
       setStocks((items) =>
         items.map((item) =>
           item.id === result.id ? { ...item, is_favorite: result.is_favorite } : item,
@@ -212,11 +222,13 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
   const renameStock = async (stock: Stock, title: string) => {
     stockMutationVersion.current += 1;
     try {
-      const result = await send<Pick<Stock, 'id' | 'title'>>(
-        `/api/v1/stocks/${encodeURIComponent(stock.id)}/title`,
-        { title },
-        'PATCH',
-      );
+      const result = trial
+        ? trial.updateStock(stock.id, { title })
+        : await send<Pick<Stock, 'id' | 'title'>>(
+            `/api/v1/stocks/${encodeURIComponent(stock.id)}/title`,
+            { title },
+            'PATCH',
+          );
       setStocks((items) =>
         items.map((item) => (item.id === result.id ? { ...item, title: result.title } : item)),
       );
@@ -230,6 +242,7 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
   };
 
   const evidence = async (articleId: string) => {
+    if (trial) return;
     try {
       const { stock } = await api<{
         stock: Stock;
