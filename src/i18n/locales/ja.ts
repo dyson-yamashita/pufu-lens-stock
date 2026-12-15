@@ -447,6 +447,9 @@ export const ja: Record<string, string> = {
   'home.view_manual': '使い方を見る',
   'trial.try': 'ログインなしで試す',
   'trial.sample': 'サンプルプロジェクト',
+  'trial.unavailable': '試用中はこの操作を利用できません。',
+  'trial.editor_reload':
+    '編集内容は保存されません。画面を再読み込みすると、サンプルが元に戻ります。',
   'trial.unsaved': '編集内容は保存されません。',
   'trial.reset': 'サンプルに戻す',
   'trial.exit': 'トップに戻る',

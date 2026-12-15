@@ -1,12 +1,10 @@
 import { expect } from 'e2e';
-import { test } from '@e2e-dev/web';
+import { test, type Browser } from '@e2e-dev/web';
+import { test as signedInTest } from '../src/fixtures.ts';
 
-test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問いとプ譜を編集する', async ({
-  app,
-  browser,
-  screen,
-}) => {
-  const address = new URL(app.baseUrl ?? 'about:blank');
+async function watchTrial(browser: Browser, baseUrl: string | undefined, login = false) {
+  let signedIn = false;
+  const address = new URL(baseUrl ?? 'about:blank');
   if (address.protocol !== 'http:' || address.hostname !== '127.0.0.1' || !address.port)
     throw new Error('ローカル専用です。');
   const unexpected: string[] = [];
@@ -16,17 +14,23 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
     const url = new URL(request.url);
     // トップHTMLの既存フォント取得も外部に出さない。
     const font = url.origin === 'https://fonts.googleapis.com' && url.pathname === '/css2';
+    const loginLink = login && url.href === address.origin + '/api/auth/google';
     if (
       request.method !== 'GET' ||
       JSON.stringify(request).includes('private-trial') ||
       (url.origin !== address.origin && !font) ||
-      (url.pathname.startsWith('/api/') && !bootstrap.includes(url.pathname))
+      (!signedIn &&
+        url.pathname.startsWith('/api/') &&
+        !loginLink &&
+        (!bootstrap.includes(url.pathname) || url.search !== ''))
     ) {
       unexpected.push(request.method + ' ' + url.pathname);
       return route.abort();
     }
     if (font) return route.abort();
-    // Google認証に進まず、実際のログインリンクの遷移先を確認する。
+    if (loginLink)
+      return route.fulfill({ contentType: 'text/html', body: '<h1>OAuth fixture</h1>' });
+    // Googleボタンを有効にし、外部認証先には接続しない。
     if (url.pathname === '/api/config')
       return route.fulfill({
         status: 200,
@@ -35,12 +39,11 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
           appUrl: address.origin,
           googleConfigured: true,
           demo: false,
-          aiEnabled: false,
+          aiEnabled: true,
         }),
       });
     return route.continue();
   });
-  const button = (name: string) => screen.getByRole('button', name, { exact: true });
   const verify = async () => {
     expect(await browser.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -58,6 +61,21 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
     ).not.toContain('private-trial');
     expect(unexpected).toEqual([]);
   };
+  return {
+    verify,
+    resumeAccount: () => {
+      signedIn = true;
+    },
+  };
+}
+
+test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問いとプ譜を編集する', async ({
+  app,
+  browser,
+  screen,
+}) => {
+  const button = (name: string) => screen.getByRole('button', name, { exact: true });
+  const { verify } = await watchTrial(browser, app.baseUrl);
   await app.clearState();
   await app.open('/');
   await expect(browser.locator('.google-button')).toHaveAttribute('href', '/api/auth/google');
@@ -171,3 +189,147 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await expect(browser.locator('.project-settings')).toHaveCount(0);
   await verify();
 });
+
+test('TRIAL-002 試用中のメモ、コメント、関連、局面などの変更はサーバーに送らない', async ({
+  app,
+  browser,
+  screen,
+}) => {
+  const { verify } = await watchTrial(browser, app.baseUrl);
+  const button = (name: string) => screen.getByRole('button', name, { exact: true });
+  const tab = (name: string) => screen.getByRole('tab', name, { exact: true });
+  await app.clearState();
+  await app.open('/');
+  await screen.getByRole('link', 'ログインなしで試す').click();
+  await button('ストック').click();
+  await browser.locator('.article-open').first().click();
+  await button('タイトルを編集').click();
+  await browser.locator('.stock-title-form input').fill('private-trial 会議メモ');
+  await button('変更を反映').click();
+  await expect(browser.locator('.stock-detail')).toContainText('private-trial 会議メモ');
+  await button('メモ・保存先').click();
+  await browser.locator('#edit-note').fill('private-trial ストックメモ');
+  await button('変更を反映').click();
+  await browser.locator('.stock-detail-page .back-link').click();
+  await browser.locator('.article-open').first().click();
+  await button('メモ・保存先').click();
+  await expect(browser.locator('#edit-note')).toHaveValue('private-trial ストックメモ');
+  await browser.locator('.stock-detail-page .back-link').click();
+  await button('問い・気づき').click();
+  await browser.locator('.question-open').last().click();
+  await button('お気に入りに追加').click();
+  await expect(browser.locator('.question-detail-page .question-favorite')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await tab('メモ・保存先').click();
+  await browser.locator('#question-note').fill('private-trial 問いのメモ');
+  await button('変更を反映').click();
+  await tab('コメント').click();
+  await screen.getByLabel('コメントを追加', { exact: true }).fill('private-trial 問いのコメント');
+  await button('コメントを追加').click();
+  await expect(browser.locator('.question-detail-page .comments')).toContainText(
+    'private-trial 問いのコメント',
+  );
+  await verify();
+
+  await browser.back();
+  await expect(browser.locator('.questions-page .question-open').last()).toBeVisible();
+  await browser.forward();
+  await tab('メモ・保存先').click();
+  await expect(browser.locator('#question-note')).toHaveValue('private-trial 問いのメモ');
+  await tab('プ譜').click();
+  await browser.locator('.question-detail-page .pufu-list-item').click();
+  await button('お気に入りに追加').click();
+  await expect(browser.locator('.pufu-page .pufu-favorite')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await button('タイトルを編集').click();
+  await browser.locator('.pufu-title-form input').fill('private-trial 匿名案');
+  await button('変更を反映').click();
+  await expect(browser.locator('.pufu-title-row')).toContainText('private-trial 匿名案');
+  await browser.locator('.pufu-relations summary').click();
+  await browser.locator('.pufu-relations input[value="time"]').click();
+  await browser.locator('.pufu-relations input[value="summary"]').click();
+  await browser.locator('.pufu-relations .primary').click();
+  await expect(browser.locator('.pufu-related-questions')).toContainText('先に考える時間');
+  await browser.locator('.pufu-related-stocks > summary').click();
+  await expect(browser.locator('.pufu-related-stocks')).toContainText('話し合う前に');
+  await browser.locator('.pufu-relations summary').click();
+  await button('局面を追加').click();
+  await expect(browser.locator('.pufu-phase-number')).toHaveText('第2局面');
+  await button('編集する').click();
+  await screen.getByLabel('施策を入力', { exact: true }).fill('private-trial 第2局面の案');
+  await button('変更を反映').click();
+  await expect(browser.locator('dialog .toast')).toContainText('この画面に変更を反映しました');
+  await browser.keyboard.press('Escape');
+  await expect(browser.locator('.pufu-image-open')).toContainText('private-trial');
+  await button('前の局面へ').click();
+  await expect(browser.locator('.pufu-image-open')).toContainText('匿名でアイデア');
+  await verify();
+  await button('サンプルに戻す').click();
+  await button('プ譜').click();
+  await browser.locator('.pufu-list-open').last().click();
+  await expect(browser.locator('.pufu-title-row')).toContainText('名前を出さずに意見を集める');
+  await expect(browser.locator('.pufu-phase-number')).toHaveText('第1局面');
+  await expect(button('次の局面へ')).toHaveCount(0);
+  await verify();
+});
+
+signedInTest(
+  'TRIAL-003 試用中の履歴移動、別タブ、ログイン後でデータを分離する',
+  async ({ app, browser, screen, fixture }) => {
+    const cookies = await browser.cookies();
+    await app.clearState();
+    const { verify, resumeAccount } = await watchTrial(browser, app.baseUrl, true);
+    const button = (name: string) => screen.getByRole('button', name, { exact: true });
+    await app.open('/?trial=0');
+    await expect(browser.locator('.trial-banner')).toHaveCount(0);
+    await screen.getByRole('link', 'ログインなしで試す').click();
+    await browser.locator('.question-open').last().click();
+    const text = 'private-trial 自分で書き換えた問い';
+    await button('問いを編集').click();
+    await browser.locator('#question-text').fill(text);
+    await button('変更を反映').click();
+    await expect(screen.getByRole('heading', text, { exact: true })).toBeVisible();
+    await browser.back();
+    await expect(browser.locator('.question-open').last()).toHaveText(text);
+    await browser.forward();
+    await expect(screen.getByRole('heading', text, { exact: true })).toBeVisible();
+    // 同じブラウザーで同じURLを別タブに開く。表示の完了を待って本文を比較する。
+    const other = await browser.evaluate(async () => {
+      const tab = window.open(location.href, '_blank');
+      if (!tab) throw new Error('別タブを開けませんでした。');
+      try {
+        for (let i = 0; i < 100; i++) {
+          const heading = tab.document.querySelector(
+            '.question-detail-page .question-detail-card h2',
+          );
+          if (heading?.textContent) return heading.textContent;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        throw new Error('別タブに問いの詳細が表示されません。');
+      } finally {
+        tab.close();
+      }
+    });
+    expect(other).toBe('名前を出さずに書けたら、案を出しやすい？');
+    await expect(screen.getByRole('heading', text, { exact: true })).toBeVisible();
+    await verify();
+
+    // OAuth往復だけをローカルのテストアカウントで代替する。
+    await browser.locator('.trial-start').click();
+    await expect(screen.getByRole('heading', 'OAuth fixture')).toBeVisible();
+    await browser.setCookies(cookies);
+    resumeAccount();
+    await app.open('/#questions/' + fixture.projectId);
+    await expect(browser.locator('.breadcrumb-project')).toContainText(fixture.projectName);
+    await expect(browser.locator('.trial-banner')).toHaveCount(0);
+    await expect(browser.locator('.app-shell')).not.toContainText('private-trial');
+    const query = '?project_id=' + encodeURIComponent(fixture.projectId);
+    expect((await fixture.request('/questions' + query)).total).toBe(0);
+    expect((await fixture.request('/pufus' + query)).total).toBe(0);
+    await verify();
+  },
+);

@@ -23,7 +23,8 @@
         "B16",
         "B17",
         "B18",
-        "B19"
+        "B19",
+        "B20"
       ],
       "directory": "verification",
       "modules": [
@@ -47,7 +48,8 @@
         "Verification.Reflections",
         "Verification.ResonanceTags",
         "Verification.DocumentCsp",
-        "Verification.McpSafety"
+        "Verification.McpSafety",
+        "Verification.TrialApi"
       ],
       "build": ["lake", "build"],
       "mutations": ["python3", "check.py"],
@@ -105,7 +107,8 @@
         "tests/mcp-safety-classify.test.ts",
         "tests/mcp-safety.test.ts",
         "tests/mcp-safety-reads.test.ts",
-        "tests/mcp-safety-memory.test.ts"
+        "tests/mcp-safety-memory.test.ts",
+        "tests/trial-api.test.ts"
       ]
     }
   ]

@@ -1,0 +1,35 @@
+{
+  "module": "Verification.TrialApi",
+  "mutations": [
+    {
+      "name": "B20-no-guard",
+      "old": "if locked then s",
+      "new": "if false then s",
+      "theorem": "trial_rejected"
+    },
+    {
+      "name": "B20-drop-lock",
+      "old": "locked || (requested && anonymous)",
+      "new": "requested && anonymous",
+      "theorem": "stays_locked"
+    },
+    {
+      "name": "B20-ignore-user",
+      "old": "requested && anonymous",
+      "new": "requested",
+      "theorem": "signed_in"
+    },
+    {
+      "name": "B20-ignore-entry",
+      "old": "requested && anonymous",
+      "new": "anonymous",
+      "theorem": "ordinary_page"
+    },
+    {
+      "name": "B20-log-before-denial",
+      "old": "if locked then s",
+      "new": "if locked then { s with feedbackStarts := s.feedbackStarts + 1 }",
+      "theorem": "trial_rejected"
+    }
+  ]
+}

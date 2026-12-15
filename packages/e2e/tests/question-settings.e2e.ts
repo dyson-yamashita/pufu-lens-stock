@@ -67,4 +67,15 @@ test('QUESTION-001 問いのメモと関連ストックを変更し再読込後�
   await expect(screen.getByRole('heading', text, { exact: true })).toBeVisible();
   await expect(browser.locator('.trial-banner')).toHaveCount(0);
   await expect(screen.getByRole('button', '問いを編集', { exact: true })).toHaveCount(0);
+  await screen.getByRole('tab', 'メモ・保存先', { exact: true }).click();
+  const signedNote = '試用URLでも本人のメモは通常どおり保存';
+  await screen.getByLabel('メモ', { exact: true }).fill(signedNote);
+  await screen.getByRole('button', '変更を保存', { exact: true }).click();
+  await expect(
+    screen.getByRole('status').filter({ hasText: 'メモ・保存先・関連を保存しました。' }),
+  ).toBeVisible();
+  expect((await fixture.request(`/questions/${question.id}`)).question).toMatchObject({
+    text,
+    note: signedNote,
+  });
 });

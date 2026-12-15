@@ -1,4 +1,4 @@
-# 形式検証モデル B00〜B19
+# 形式検証モデル B00〜B20
 
 MCP・認証・公開などの境界処理を、1つのLakeプロジェクトで検証する。
 
@@ -28,6 +28,7 @@ MCP・認証・公開などの境界処理を、1つのLakeプロジェクトで
 | B17 | [ResonanceTags](Verification/ResonanceTags.lean) / [仕様](specs/resonance-tags.md) | 公開資料と最新の共有対象、AI枠と予約、共有時の明示操作                           |
 | B18 | [DocumentCsp](Verification/DocumentCsp.lean) / [仕様](specs/document-csp.md)       | HTMLの外部スクリプトをCloudflare Web AnalyticsのHTTPS配信元だけに限定            |
 | B19 | [McpSafety](Verification/McpSafety.lean) / [仕様](specs/mcp-safety.md)             | MCP閲覧制限、本人と版を照合した許可・取消、編集とAI生成元の制限                  |
+| B20 | [TrialApi](Verification/TrialApi.lean) / [仕様](specs/trial-api.md)                | 試用開始後の共通API送信と計測を遮断し、ページ内で解除しない                      |
 
 すべてのモデルに成功と拒否の到達例を置く。各モデルの入力となるスキーマ判定や公開IP分類などの前提は、仕様文書に記載する。
 

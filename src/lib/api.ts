@@ -8,7 +8,14 @@ export class ApiError extends Error {
     super(message);
   }
 }
+// 試用はページ単位。遅れて動く処理にも適用し、解除は通常のページ遷移に任せる。
+let trialActive = false;
+export function blockApiForTrial() {
+  trialActive = true;
+}
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (trialActive) throw new ApiError(t('trial.unavailable'), 403);
   const finish = beginFeedbackRequest(path, (options.method ?? 'GET').toUpperCase());
   try {
     const response = await fetch(path, {

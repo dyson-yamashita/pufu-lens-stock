@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, createElement, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
+import { TrialContext } from '../src/features/trial/context';
+import { createTrialData } from '../src/features/trial/data';
 import PufuPage from '../src/features/pufu/PufuPage';
 import { api, send } from '../src/lib/api';
 import { setLanguage } from '../src/i18n/i18n';
@@ -95,19 +97,19 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.resetAllMocks();
 });
-async function render() {
+async function render(trial = false) {
   await act(async () => {
     root.render(
       createElement(
         StrictMode,
         null,
         createElement(
-          'div',
-          null,
+          TrialContext.Provider,
+          { value: trial ? { ...createTrialData(), reset: vi.fn() } : null },
           'アプリのメニュー',
           createElement(PufuPage, {
             onDeleted: vi.fn(),
-            id: 'pufu',
+            id: trial ? 'time' : 'pufu',
             onQuestion: vi.fn(),
             onBack: vi.fn(),
             onGuard: vi.fn(),
@@ -185,6 +187,17 @@ it('エディター取得失敗でも画面と保存済みの文脈を残し、�
   expect(document.querySelector('[role="alert"]')?.textContent).toContain(
     'エディターを読み込めませんでした',
   );
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it('試用中のエディター取得失敗では編集を残し、手動の再読み込みで初期化されると案内する', async () => {
+  await render(true);
+  expect(reload).not.toHaveBeenCalled();
+  expect(stored.size).toBe(0);
+  const alert = document.querySelector('[role="alert"]')!;
+  expect(alert.textContent).toContain('再読み込みすると、サンプルが元に戻ります');
+  expect(alert.textContent).not.toContain('保存されています');
+  await act(async () => alert.querySelector('button')!.click());
   expect(reload).toHaveBeenCalledTimes(1);
 });
 

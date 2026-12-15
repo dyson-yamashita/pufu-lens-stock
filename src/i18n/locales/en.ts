@@ -456,6 +456,8 @@ export const en: Record<string, string> = {
   'home.view_manual': 'See how it works',
   'trial.try': 'Try without signing in',
   'trial.sample': 'Sample project',
+  'trial.unavailable': 'This action is unavailable in the trial.',
+  'trial.editor_reload': 'Changes are not saved. Reloading the page resets the sample.',
   'trial.unsaved': 'Your edits are not saved.',
   'trial.reset': 'Reset sample',
   'trial.exit': 'Back to home',
