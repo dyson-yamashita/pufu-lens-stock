@@ -120,6 +120,7 @@ export function createTrialData() {
   const questions = topics.map((key, i) =>
     makeQuestion(key, t(`home.${key}.question`), [stocks[1 - i].id]),
   );
+  let latestQuestionId: string | undefined;
   const plans: Pufu[] = topics.map((key, i) => {
     const score = meetingScore(key);
     const task = score.gainingGoal.text;
@@ -161,6 +162,11 @@ export function createTrialData() {
       article_title: related[0]?.title ?? null,
       has_pufu: plans.some((p) => p.question_ids?.includes(q.id)) ? 1 : 0,
     };
+  }
+  function matchingQuestions(params: URLSearchParams) {
+    return questions
+      .map(questionRow)
+      .filter((q) => matches(params, q.source, q.is_favorite, q.text, q.note, q.article_title));
   }
   function planRow(plan: Pufu): Pufu & PufuListItem {
     const related = questions
@@ -213,11 +219,19 @@ export function createTrialData() {
       return { questions: questions.filter((q) => q.stock_ids?.includes(id)).map(questionRow) };
     },
     questions(params: URLSearchParams) {
-      const rows = questions
-        .map(questionRow)
-        .filter((q) => matches(params, q.source, q.is_favorite, q.text, q.note, q.article_title));
+      const rows = matchingQuestions(params);
       return { questions: page(rows, params), total: rows.length };
     },
+    questionCounts(search: string) {
+      const rows = matchingQuestions(new URLSearchParams({ q: search }));
+      return {
+        all: rows.length,
+        ai: rows.filter((row) => row.source === 'ai').length,
+        user: rows.filter((row) => row.source === 'user').length,
+        favorites: rows.filter((row) => row.is_favorite).length,
+      };
+    },
+    isLatestQuestion: (id: string) => id === latestQuestionId,
     question(id: string) {
       return {
         question: questionRow(find(questions, id)),
@@ -226,6 +240,7 @@ export function createTrialData() {
     },
     addQuestion(text: string, stockIds: string[]) {
       const question = makeQuestion(`question-${questions.length + 1}`, text, stockIds);
+      latestQuestionId = question.id;
       questions.unshift(question);
       return { question: questionRow(question) };
     },

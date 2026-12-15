@@ -5,6 +5,7 @@ import {
   CircleHelp,
   Eye,
   Layers,
+  LockKeyhole,
   Network,
   Plug,
   Plus,
@@ -65,14 +66,24 @@ export function AppPageHeader({
     route.view === 'settings'
       ? t('ui.app.project_settings')
       : (globalHeaderLabels()[route.view] ?? headerLabels()[route.view]);
-  const stockAction = route.view === 'stocks' && (
+  const stockView = route.view === 'stocks';
+  const addAction = (stockView || route.view === 'pufus') && (
     <button
       className="button primary"
-      disabled={!!trial}
-      onClick={() => setModal(projects.length ? { type: 'save' } : { type: 'project' })}
+      disabled={!!trial || (!stockView && !projects.length)}
+      aria-describedby={trial ? 'trial-action-note' : undefined}
+      onClick={() =>
+        setModal(
+          !stockView ? { type: 'pufu' } : projects.length ? { type: 'save' } : { type: 'project' },
+        )
+      }
     >
-      <Plus size={18} aria-hidden="true" />
-      {projects.length ? t('ui.app.save_article') : t('ui.app.create_project')}
+      {trial ? <LockKeyhole size={16} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
+      {!stockView
+        ? t('ui.app.add_pufu')
+        : projects.length
+          ? t('ui.app.save_article')
+          : t('ui.app.create_project')}
     </button>
   );
   return (
@@ -163,7 +174,16 @@ export function AppPageHeader({
               </div>
             </div>
           )}
-          {stockAction}
+          {trial && addAction ? (
+            <div className="trial-action">
+              {addAction}
+              <span id="trial-action-note" className="trial-action-note">
+                {stockView ? t('trial.stock_login') : t('trial.pufu_login')}
+              </span>
+            </div>
+          ) : (
+            addAction
+          )}
           {route.view === 'questions' && (
             <button
               className="button primary"
@@ -171,16 +191,6 @@ export function AppPageHeader({
             >
               <Plus size={18} aria-hidden="true" />
               {projects.length ? t('ui.app.add_question_or_insight') : t('ui.app.create_project')}
-            </button>
-          )}
-          {route.view === 'pufus' && (
-            <button
-              className="button primary"
-              onClick={() => setModal({ type: 'pufu' })}
-              disabled={!!trial || !projects.length}
-            >
-              <Plus size={18} aria-hidden="true" />
-              {t('ui.app.add_pufu')}
             </button>
           )}
         </div>

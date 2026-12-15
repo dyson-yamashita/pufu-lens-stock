@@ -238,13 +238,14 @@ export default function Questions({
       stop();
     };
   }, [projectId, search, filter, page, pageSize, refresh, reload, active]);
+  const counts = trial?.questionCounts(search);
   return (
     <section className="questions-page" aria-label={t('ui.questions.project_questions_insights')}>
       <SearchField
         label={t('ui.questions.search_questions_insights')}
         placeholder={t('ui.questions.search_questions_insights_article_titles_and_notes')}
         value={query}
-        clearable={Boolean(query || search)}
+        applied={search}
         onChange={setQuery}
         onSearch={() => {
           setSearch(query.trim());
@@ -260,12 +261,14 @@ export default function Questions({
       />
       <div className="filter-row">
         <div className="filters" aria-label={t('ui.questions.question_and_insight_filters')}>
-          {[
-            ['all', t('ui.app.all')],
-            ['ai', 'AI'],
-            ['user', t('ui.app.user')],
-            ['favorites', t('ui.app.favorites')],
-          ].map(([value, label]) => (
+          {(
+            [
+              ['all', t('ui.app.all')],
+              ['ai', 'AI'],
+              ['user', t('ui.app.user')],
+              ['favorites', t('ui.app.favorites')],
+            ] as const
+          ).map(([value, label]) => (
             <button
               key={value}
               aria-pressed={filter === value}
@@ -276,10 +279,13 @@ export default function Questions({
               }}
             >
               {label}
+              {counts && ` ${counts[value]}`}
             </button>
           ))}
         </div>
-        <span className="result-count">{t('count.items', { count: total })}</span>
+        <span className="result-count" aria-live={trial ? 'polite' : undefined}>
+          {t('count.items', { count: total })}
+        </span>
       </div>
       {error && (
         <p className="form-error" role="alert">
@@ -320,10 +326,17 @@ export default function Questions({
             <article className="question-card question-detail-card" key={question.id}>
               <div className="question-detail-meta">
                 <QuestionLabels question={question} />
-                <button className="question-project" onClick={() => onScope(question.project_id)}>
-                  <Folder size={15} aria-hidden="true" />
-                  <span>{question.project_name}</span>
-                </button>
+                {trial && projectId ? (
+                  <span>
+                    <Folder size={15} aria-hidden="true" />
+                    {question.project_name}
+                  </span>
+                ) : (
+                  <button className="question-project" onClick={() => onScope(question.project_id)}>
+                    <Folder size={15} aria-hidden="true" />
+                    <span>{question.project_name}</span>
+                  </button>
+                )}
               </div>
               <QuestionBody question={question} onOpen={() => onQuestion(question.id)} />
               {(
@@ -357,6 +370,11 @@ export default function Questions({
                 </div>
               ))}
               <div className="question-card-footer">
+                {trial?.isLatestQuestion(question.id) && (
+                  <span className="question-origin question-origin-pufu">
+                    {t('trial.new_question')}
+                  </span>
+                )}
                 <time dateTime={question.created_at}>
                   {new Intl.DateTimeFormat(intlLocale(), {
                     dateStyle: 'medium',
