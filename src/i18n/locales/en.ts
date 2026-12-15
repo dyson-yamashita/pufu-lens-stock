@@ -454,6 +454,7 @@ export const en: Record<string, string> = {
   'home.description_body': 'PufuLens is a place where you and AI keep thinking together.',
   'home.start_with_google': 'Get started with Google',
   'home.view_manual': 'See how it works',
+  'trial.after_login': '(sign in)',
   'trial.new_question': 'New',
   'trial.project_tabs': 'Sign in to use Memory and Settings.',
   'trial.memory': 'Sign in to use Memory.',

@@ -47,6 +47,11 @@
   }
 }
 
+.trial-restricted-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .trial-action {
   display: grid;
   justify-items: end;

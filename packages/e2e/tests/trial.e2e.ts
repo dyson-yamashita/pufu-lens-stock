@@ -137,6 +137,11 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await verify();
   await button('検索をクリア').click();
   await expect(questions).toHaveCount(2);
+  await browser.locator('.question-card .question-favorite').first().click();
+  await expect(filters).toContainText('お気に入り 1');
+  await browser.locator('.question-card .question-detail-source button').first().click();
+  await expect(browser.locator('.stock-detail')).toBeVisible();
+  await browser.locator('.stock-detail-page .back-link').click();
   await button('ストック').click();
   await expect(browser.locator('.trial-action-note')).toContainText('ログイン');
   const stockSearch = browser.locator('.stock-section .search-field input');
@@ -146,6 +151,9 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await expect(browser.locator('.article-open')).toHaveCount(2);
   await browser.locator('.article-open').first().click();
   await expect(browser.locator('.stock-detail')).toContainText('今日も話していたのは');
+  await expect(browser.locator('.stock-detail .detail-tabs button:disabled')).toContainText(
+    'ログイン後',
+  );
   await browser.locator('.stock-detail-page .back-link').click();
   await button('問い・気づき').click();
   await questions.last().click();
@@ -167,6 +175,9 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await screen.getByRole('tab', 'プ譜', { exact: true }).click();
   await browser.locator('.question-detail-page .pufu-list-item').click();
   await expect(browser.locator('.pufu-related-questions')).toContainText(text);
+  await expect(browser.locator('.pufu-toolbar-actions button:disabled')).toContainText(
+    'ログイン後',
+  );
   await button('編集する').click();
   const measure = screen.getByLabel('施策を入力', { exact: true });
   await expect(measure).toHaveValue('匿名でアイデアを書いた紙を箱に集める');

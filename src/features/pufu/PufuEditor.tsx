@@ -1,6 +1,6 @@
 import { useTrial } from '../trial/context';
 import { getScoreJson } from '@goto-lab/pufu-editor';
-import { Check, Download, LoaderCircle, Plus, Save, Triangle } from 'lucide-react';
+import { Check, Download, LoaderCircle, LockKeyhole, Plus, Save, Triangle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { languages } from '../../../shared/locale';
 import { pufuScoreSchema, type Pufu, type PufuPhase, type PufuScore } from '../../../shared/pufu';
@@ -267,8 +267,13 @@ export default function PufuEditor({
               setDownloadOpen(true);
             }}
           >
-            <Download size={16} aria-hidden="true" />
+            {trial ? (
+              <LockKeyhole size={16} aria-hidden="true" />
+            ) : (
+              <Download size={16} aria-hidden="true" />
+            )}
             {t('ui.pufu_editor.download')}
+            {trial && ` ${t('trial.after_login')}`}
           </button>
           {isLatest && (
             <button
