@@ -46,3 +46,93 @@
     padding-inline: 4px;
   }
 }
+
+.trial-restricted-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.trial-action {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+.trial-action-note,
+.trial-tabs-note,
+.trial-sidebar-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.trial-tabs-note,
+.trial-sidebar-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.trial-sidebar-note {
+  margin: -8px 0 12px;
+}
+.trial-tabs-note {
+  margin: -12px 0 18px;
+}
+.trial-mode .filter-row,
+.trial-mode .filters {
+  flex-wrap: wrap;
+}
+.trial-mode .filters button {
+  white-space: nowrap;
+}
+.trial-mode .filters .selected {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.trial-mode .question-card {
+  position: relative;
+  isolation: isolate;
+}
+.trial-mode .question-card:has(.question-open:hover),
+.trial-mode .question-card:has(.question-open:focus-visible) {
+  border-color: var(--primary);
+}
+/* Extend the existing detail button without nesting the other card actions. */
+.trial-mode .question-card .question-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+.trial-mode .question-card button:not(.question-open) {
+  position: relative;
+  z-index: 1;
+}
+@media (min-width: 761px) and (max-width: 920px) {
+  .trial-mode .project-tabs button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 760px) {
+  /* Make the panel available at the same time as its backdrop, including on resize. */
+  .trial-mode .sidebar {
+    inset: 0 auto auto 0;
+    max-width: 100%;
+    transition: none;
+  }
+  .trial-mode .sidebar.nav-open {
+    transform: none;
+  }
+  .trial-mode .header-actions {
+    flex-wrap: wrap;
+  }
+  .trial-action {
+    justify-items: start;
+    margin-right: auto;
+  }
+}
+@media (max-width: 480px) {
+  .trial-mode .project-tabs button {
+    padding-inline: 3px;
+  }
+  .trial-mode .filters button {
+    padding-inline: 7px;
+  }
+}

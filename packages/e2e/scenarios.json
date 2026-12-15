@@ -11,6 +11,9 @@
       "src/app/App.tsx",
       "src/app/AppSidebar.tsx",
       "src/app/AppLibraryTabs.tsx",
+      "src/app/useAppLayout.ts",
+      "src/components/SearchField.tsx",
+      "src/features/stocks/StockList.tsx",
       "src/app/AppPageHeader.tsx",
       "src/app/useAppData.ts",
       "src/app/useAppNavigation.ts",
@@ -35,6 +38,7 @@
       "src/features/public-projects/ShareLink.tsx"
     ],
     "aspects": [
+      "試用中の制限案内、スマホメニューの前面表示と幅変更後の再操作、問い・ストックの自動検索、フィルター別件数、新規カードの余白から詳細を開く操作を確認",
       "日英トップから通常のAppのサイドバー・パンくず・検索・ストック・問い一覧と詳細・プ譜タブ・プ譜エディターを操作。入力欄名、キーボード、編集結果、リセットと再読込を両幅で確認",
       "送信・生成・共有APIや外部通信を遮断して検知し、入力本文がリクエストやWeb Storage・URL・履歴に残らないこと、Google導線、対象外の画面に移れないことを確認。ログイン中の経路はQUESTION-001で確認"
     ]

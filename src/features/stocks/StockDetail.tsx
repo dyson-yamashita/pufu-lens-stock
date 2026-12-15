@@ -1,6 +1,6 @@
 import { useTrial } from '../trial/context';
 import OgImage from './OgImage';
-import { Check, ExternalLink, Pencil, RefreshCw } from 'lucide-react';
+import { Check, ExternalLink, LockKeyhole, Pencil, RefreshCw } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Project, Stock } from '../../../shared/domain';
 import { stockTextLimit } from '../../../shared/domain';
@@ -276,7 +276,14 @@ export function StockDetail({
               setTab(value);
             }}
           >
-            {label}
+            {trial && value === 'images' ? (
+              <span className="trial-restricted-label">
+                <LockKeyhole size={13} aria-hidden="true" />
+                {label} {t('trial.after_login')}
+              </span>
+            ) : (
+              label
+            )}
           </button>
         ))}
       </div>

@@ -88,16 +88,72 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await expect(browser.locator('.breadcrumb-project')).toContainText('みんなで決めるイベント企画');
   await expect(browser.locator('.trial-banner')).toContainText('編集内容は保存されません');
   await expect(button('設定')).toBeDisabled();
+  await expect(browser.locator('.trial-tabs-note')).toContainText('ログイン');
+  const viewport = await browser.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  if (viewport.width <= 760) {
+    const menu = browser.locator('#sidebar-toggle');
+    await menu.click();
+    await expect(browser.locator('#sidebar-close')).toBeFocused();
+    expect(
+      await browser.evaluate(() => !!document.elementFromPoint(100, 120)?.closest('#sidebar')),
+    ).toBe(true);
+    await browser.setViewport({ width: 900, height: 500 });
+    await expect(browser.locator('.nav-scrim')).toHaveCount(0);
+    await browser.setViewport(viewport);
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await menu.click();
+    await browser.locator('#sidebar-close').click();
+    await expect(menu).toBeFocused();
+  }
   const search = browser.locator('.questions-page .search-field input');
+  const filters = browser.locator('.questions-page .filters');
+  await expect(filters).toContainText('ユーザー 2');
+  await filters.getByText('AI 0').click();
+  await expect(questions).toHaveCount(0);
+  await filters.getByText('すべて 2').click();
+  await browser.evaluate(() => {
+    return document
+      .querySelector('.questions-page .search-field input')!
+      .dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  });
+  await search.fill('名前');
+  // Wait past the automatic search delay while the IME still owns the text.
+  expect(
+    await browser.evaluate(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      return document.querySelectorAll('.questions-page .question-open').length;
+    }),
+  ).toBe(2);
+  await browser.evaluate(() => {
+    return document
+      .querySelector('.questions-page .search-field input')!
+      .dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+  });
+  await expect(questions).toHaveCount(1);
+  await expect(filters).toContainText('ユーザー 1');
   await search.fill('private-trial');
   await browser.keyboard.press('Enter');
   await expect(questions).toHaveCount(0);
   await verify();
   await button('検索をクリア').click();
   await expect(questions).toHaveCount(2);
+  await browser.locator('.question-card .question-favorite').first().click();
+  await expect(filters).toContainText('お気に入り 1');
+  await browser.locator('.question-card .question-detail-source button').first().click();
+  await expect(browser.locator('.stock-detail')).toBeVisible();
+  await browser.locator('.stock-detail-page .back-link').click();
   await button('ストック').click();
+  await expect(browser.locator('.trial-action-note')).toContainText('ログイン');
+  const stockSearch = browser.locator('.stock-section .search-field input');
+  await stockSearch.fill('private-trial');
+  await expect(browser.locator('.article-open')).toHaveCount(0);
+  await button('検索をクリア').click();
+  await expect(browser.locator('.article-open')).toHaveCount(2);
   await browser.locator('.article-open').first().click();
   await expect(browser.locator('.stock-detail')).toContainText('今日も話していたのは');
+  await expect(browser.locator('.stock-detail .detail-tabs button:disabled')).toContainText(
+    'ログイン後',
+  );
   await browser.locator('.stock-detail-page .back-link').click();
   await button('問い・気づき').click();
   await questions.last().click();
@@ -119,6 +175,9 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await screen.getByRole('tab', 'プ譜', { exact: true }).click();
   await browser.locator('.question-detail-page .pufu-list-item').click();
   await expect(browser.locator('.pufu-related-questions')).toContainText(text);
+  await expect(browser.locator('.pufu-toolbar-actions button:disabled')).toContainText(
+    'ログイン後',
+  );
   await button('編集する').click();
   const measure = screen.getByLabel('施策を入力', { exact: true });
   await expect(measure).toHaveValue('匿名でアイデアを書いた紙を箱に集める');
@@ -148,9 +207,20 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await screen.getByLabel('問い・気づき', { exact: true }).fill('private-trial 新しい問い');
   await browser.locator('dialog .form-actions .primary').click();
   await expect(questions.first()).toHaveText('private-trial 新しい問い');
-  await questions.first().click();
+  await expect(browser.locator('.question-card').first()).toContainText('新規');
+  const padding = await browser.evaluate(() => {
+    const card = document.querySelector('.question-card')!;
+    card.scrollIntoView({ block: 'center' });
+    const box = card.getBoundingClientRect();
+    return { x: box.left + 12, y: box.top + 12 };
+  });
+  await browser.mouse.move(padding.x, padding.y);
+  await browser.mouse.down();
+  await browser.mouse.up();
   await screen.getByRole('tab', 'プ譜', { exact: true }).click();
   await screen.getByRole('link', 'サンプルのプ譜一覧を開く', { exact: true }).click();
+  await expect(button('プ譜を追加')).toBeDisabled();
+  await expect(browser.locator('.trial-action-note')).toContainText('ログイン');
   await expect(browser.locator('.pufu-list-open')).toHaveCount(2);
   await browser.locator('.pufu-list-open').last().click();
   await expect(browser.locator('.pufu-image-open')).toContainText('匿名でアイデア');
