@@ -81,6 +81,7 @@ const sections = (tr: typeof t) => [
         <h3>{tr('manual.question_write_heading')}</h3>
         <p>{tr('ui.user_manual.use_add_question_or_insight_to_save_your_own')}</p>
         <p>{tr('first_steps.manual_question')}</p>
+        <p>{tr('manual.question_edit_text')}</p>
         <div className="manual-topics">
           <details>
             <summary>{tr('manual.question_edit_heading')}</summary>

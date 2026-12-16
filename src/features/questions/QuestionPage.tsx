@@ -1,6 +1,6 @@
 import { useTrial } from '../trial/context';
 import { Modal } from '../../components/Modal';
-import QuestionForm from './QuestionForm';
+import QuestionForm, { QuestionTextEditor } from './QuestionForm';
 import { ArrowLeft, ArrowRight, BookOpen, Folder, LoaderCircle, Pencil, Star } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Project, Question, QuestionDetail } from '../../../shared/domain';
@@ -13,7 +13,7 @@ import Comments from '../comments/Comments';
 import PufuForm from '../pufu/PufuForm';
 import { ShareLink } from '../public-projects/ShareLink';
 import QuestionLabels from './QuestionLabels';
-import QuestionSettings from './QuestionSettings';
+import QuestionSettings, { type QuestionSettingsInput } from './QuestionSettings';
 const detailTabs = (isReflection: boolean) =>
   [
     ['body', t('ui.app.content')],
@@ -48,7 +48,7 @@ export default function QuestionPage({
 }) {
   useLanguage();
   const trial = useTrial();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<QuestionDetail | null>(null);
   const [question, setQuestion] = useState<QuestionDetail>();
   const [tab, setTab] = useState<ReturnType<typeof detailTabs>[number][0]>('body');
   const tabsId = useId();
@@ -107,6 +107,30 @@ export default function QuestionPage({
   useEffect(() => {
     if (question) onLoaded?.();
   }, [question, onLoaded]);
+  async function save(
+    input:
+      | QuestionSettingsInput
+      | { text: string; version?: string }
+      | { text: string; generation?: number; previous_text: string | null },
+  ) {
+    detailsVersion.current += 1;
+    setSaving(true);
+    try {
+      const result =
+        trial && 'note' in input
+          ? { question: trial.updateQuestion(id, { note: input.note, stock_ids: input.stock_ids }) }
+          : await send<{ question: QuestionDetail }>(
+              `/api/v1/questions/${encodeURIComponent(id)}`,
+              input,
+              'PATCH',
+            );
+      setQuestion(result.question);
+      onUpdated();
+    } finally {
+      detailsVersion.current += 1;
+      setSaving(false);
+    }
+  }
   const sources = (
     question?.stocks ??
     (question?.stock_id ? [{ id: question.stock_id, title: question.article_title }] : [])
@@ -288,14 +312,15 @@ export default function QuestionPage({
                   }).format(new Date(question.created_at))}
                 </time>
                 <div className="question-card-actions">
-                  {trial && (
+                  {question.status === 'ready' && question.text && (
                     <button
                       type="button"
-                      className="text-link trial-edit-question"
-                      onClick={() => setEditing(true)}
+                      className="text-link question-edit"
+                      disabled={favoriteBusy || deleting || saving}
+                      onClick={() => setEditing(question)}
                     >
-                      <Pencil size={16} aria-hidden="true" />
-                      {t('trial.edit')}
+                      <Pencil size={14} aria-hidden="true" />
+                      {t('ui.question_page.edit')}
                     </button>
                   )}
                   <button
@@ -341,18 +366,42 @@ export default function QuestionPage({
               </div>
             </article>
           </div>
-          {trial && editing && (
-            <Modal title={t('trial.edit')} onClose={() => setEditing(false)}>
-              <QuestionForm
-                projects={projects}
-                projectId={question.project_id}
-                initialQuestion={question}
-                onDone={() => {
-                  setQuestion(trial.question(id).question);
-                  setEditing(false);
-                  onUpdated();
-                }}
-              />
+          {editing && (
+            <Modal
+              title={t('ui.question_page.edit_title')}
+              onClose={() => {
+                if (!saving) setEditing(null);
+              }}
+            >
+              {trial ? (
+                <QuestionForm
+                  projects={projects}
+                  projectId={editing.project_id}
+                  initialQuestion={editing}
+                  onDone={() => {
+                    setQuestion(trial.question(id).question);
+                    setEditing(null);
+                    onUpdated();
+                  }}
+                />
+              ) : (
+                <QuestionTextEditor
+                  initialText={editing.text ?? ''}
+                  busy={saving}
+                  onSave={async (text) => {
+                    await save(
+                      editing.is_reflection
+                        ? {
+                            text,
+                            generation: editing.reflection_generation,
+                            previous_text: editing.text,
+                          }
+                        : { text, version: editing.mcp_version },
+                    );
+                    setEditing(null);
+                  }}
+                />
+              )}
             </Modal>
           )}
           {resolving ? (
@@ -455,27 +504,7 @@ export default function QuestionPage({
                   question={question}
                   projects={projects}
                   disabled={favoriteBusy || deleting || saving}
-                  onSave={async (input) => {
-                    detailsVersion.current += 1;
-                    setSaving(true);
-                    try {
-                      const result = trial
-                        ? {
-                            question: trial.updateQuestion(id, {
-                              note: input.note,
-                              stock_ids: input.stock_ids,
-                            }),
-                          }
-                        : await send<{
-                            question: QuestionDetail;
-                          }>(`/api/v1/questions/${encodeURIComponent(id)}`, input, 'PATCH');
-                      setQuestion(result.question);
-                      onUpdated();
-                    } finally {
-                      detailsVersion.current += 1;
-                      setSaving(false);
-                    }
-                  }}
+                  onSave={save}
                 />
               </div>
               {!trial && (

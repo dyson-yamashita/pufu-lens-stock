@@ -16,7 +16,13 @@ const update = (body: unknown, options = {}) =>
   app.request(`/api/v1/questions/${id}`, { method: 'PATCH', body, ...options });
 const detail = async () =>
   (await (await app.request(`/api/v1/questions/${id}`)).json()) as {
-    question: { note: string; project_id: string; project_name: string; text: string };
+    question: {
+      mcp_version: string;
+      note: string;
+      project_id: string;
+      project_name: string;
+      text: string;
+    };
   };
 
 it('既存の問いに空のメモを返し、改行を含むメモを保存・再取得・削除できる', async () => {
@@ -32,6 +38,20 @@ it('既存の問いに空のメモを返し、改行を含むメモを保存・�
   expect((await detail()).question.note).toBe('');
 });
 
+it('本人が開いた版の本文だけを編集し、古い版や生成中の上書きを防ぐ', async () => {
+  const version = (await detail()).question.mcp_version;
+  for (const text of ['  ', 'あ'.repeat(501)])
+    expect((await update({ text, version })).status).toBe(400);
+  const edit = { text: '  次は何を調べる？  ', version };
+  expect((await update(edit, { user: 'bob' })).status).toBe(404);
+  expect((await update(edit)).status).toBe(200);
+  expect((await update({ text: '競合した編集', version })).status).toBe(409);
+  const current = (await detail()).question;
+  expect(current.text).toBe('次は何を調べる？');
+  await app.env.DB.prepare("UPDATE questions SET status='generating' WHERE id=?").bind(id).run();
+  expect((await update({ text: '生成中の編集', version: current.mcp_version })).status).toBe(409);
+});
+
 it('独立した問いはメモと保存先を一緒に変更できる', async () => {
   expect((await update({ note: '移動後も残す', project_id: 'alice-second' })).status).toBe(200);
   expect((await detail()).question).toMatchObject({
@@ -42,7 +62,7 @@ it('独立した問いはメモと保存先を一緒に変更できる', async (
   expect(await list.json()).toMatchObject({ total: 1 });
 });
 
-it('2,000文字まで保存し、超過・空の更新・未定義項目を拒否する', async () => {
+it('2,000文字まで保存し、超過・空の更新・版のない本文更新を拒否する', async () => {
   expect((await update({ note: 'あ'.repeat(2000) })).status).toBe(200);
   for (const input of [{ note: 'あ'.repeat(2001) }, {}, { note: null }, { text: '上書き' }])
     expect((await update(input)).status).toBe(400);
@@ -61,7 +81,7 @@ it('他人の問い・保存先・未認証・別サイトからの更新を拒�
   expect((await detail()).question.note).toBe('自分の記録');
 });
 
-it('記事に紐づく問いはメモだけを変更でき、保存先は元の記事に従う', async () => {
+it('記事に紐づく問いのメモを変更しても保存先は元の記事に従う', async () => {
   const saved = await app.request('/api/v1/stocks', {
     method: 'POST',
     body: { project_id: 'alice-project', type: 'text', text: '参考にした記事' },

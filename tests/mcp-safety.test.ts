@@ -95,7 +95,13 @@ it('独立した問いの本文と追記したメモを再検査する', async (
   expect(
     (await app.request(path, { method: 'PATCH', body: { note: '勉強会で相談' } })).status,
   ).toBe(200);
-  expect((await state(path)).status).toBe('safe');
+  const safe = await state(path);
+  expect(safe.status).toBe('safe');
+  expect(
+    (await app.request(path, { method: 'PATCH', body: { text: risky, version: safe.version } }))
+      .status,
+  ).toBe(200);
+  expect((await state(path)).status).toBe('blocked');
 });
 it('編集した本文は同期判定し、以前の承認で開けない', async () => {
   const path = await save({ text: 'はじめの記録' });

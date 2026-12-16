@@ -469,7 +469,7 @@ export const ja: Record<string, string> = {
   'trial.time_plan': '発言の前に考える時間をつくる',
   'trial.anonymous_plan': '名前を出さずに意見を集める',
   'trial.questions_hint':
-    '会議で発言するのはいつも同じ二人。問いを選び、「問いを編集」で自分の言葉に書き換えてみましょう。',
+    '会議で発言するのはいつも同じ二人。問いを選び、「編集」で自分の言葉に書き換えてみましょう。',
   'trial.question_hint': '問いを書き換えたら、「プ譜」タブから次の会議で試すことを決めましょう。',
   'trial.unlinked_hint':
     'サンプルのプ譜を開き、「問い・気づきとストックの関連を編集」でこの問いを選べます。',
@@ -480,12 +480,11 @@ export const ja: Record<string, string> = {
     '「局面を追加」で今のプ譜をコピーして、別の案も試せます。再読み込みで元に戻ります。',
   'trial.relations_hint':
     '問い・気づきとストックをそれぞれ1件まで選べます。プ譜の内容は変わりません。',
-  'trial.edit': '問いを編集',
   'trial.apply': '変更を反映',
   'trial.applied': 'この画面に変更を反映しました。',
   'trial.start': '自分の問いで始める（Googleログイン）',
   'trial.manual':
-    'ログイン前に「ログインなしで試す」を選ぶと、サンプルプロジェクトが開きます。試用中はストックと問いの検索欄に入力すると、自動で絞り込まれます。問いを選び「問いを編集」で書き換えた後、「プ譜」タブから既存のプ譜を開いて「編集する」を押すと、施策なども自分で変更できます。編集内容は保存されず、再読み込みで元に戻ります。ログイン後には引き継がれません。',
+    'ログイン前に「ログインなしで試す」を選ぶと、サンプルプロジェクトが開きます。試用中はストックと問いの検索欄に入力すると、自動で絞り込まれます。問いを選び「編集」で書き換えた後、「プ譜」タブから既存のプ譜を開いて「編集する」を押すと、施策なども自分で変更できます。編集内容は保存されず、再読み込みで元に戻ります。ログイン後には引き継がれません。',
   'home.journey': 'ひとつの問いが育つまで',
   'home.stock_label': 'ストック',
   'home.stock_title': '話し合いが終わると、意見が出る。',
@@ -1280,6 +1279,8 @@ export const ja: Record<string, string> = {
   'ui.question_page.generating_questions_insights': '問い・気づきを生成しています…',
   'ui.question_page.create_ideas_for_each_task_and_develop_them_through':
     '課題ごとに案をつくり、編集して育てられます。',
+  'ui.question_page.edit': '編集',
+  'ui.question_page.edit_title': '問い・気づきを編集',
   'ui.question_page.editable': '編集できます',
   'ui.question_page.generation_failed': '生成に失敗しました',
   'ui.question_page.generating_pufu': 'プ譜を生成しています…',
@@ -1418,6 +1419,8 @@ export const ja: Record<string, string> = {
     '新しい振り返りのカードでは、AIが提案した「見えてきたこと」と「次に確かめること」を読めます。「根拠と未確認点」を開くと、理由と参照したストックを確認できます。比較に使ったメモリの記述があれば、ここに表示されます。プ譜は「プ譜」タブで確認し、自分の気づきは「メモ」に保存できます。振り返りの問いとその詳細は本人の画面にだけ表示されます。',
   'ui.user_manual.use_add_question_or_insight_to_save_your_own':
     '「問い・気づきを追加」を開きます。保存先を選んで内容を入力し、同じ名前のボタンで保存します。',
+  'manual.question_edit_text':
+    '本文を変更するには、詳細画面の「本文」タブでペンの「編集」を押します。内容を書き換えたら「変更を保存」を押します。',
   'manual.question_link_stocks':
     '問いの追加時に、同じプロジェクトのストックを複数関連付けられます。関連付けは任意で、検索やページを切り替えても選択は残ります。',
   'manual.question_edit':

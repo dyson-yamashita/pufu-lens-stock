@@ -28,6 +28,14 @@
 .question-detail-page {
   max-width: 900px;
 }
+.question-detail-card .question-card-footer {
+  flex-wrap: wrap;
+}
+.question-card-actions .question-edit {
+  gap: 4px;
+  font-size: 13px;
+  color: var(--primary);
+}
 .question-detail-tabs {
   flex-wrap: nowrap;
 }

@@ -477,7 +477,7 @@ export const en: Record<string, string> = {
   'trial.time_plan': 'Make time to think before speaking',
   'trial.anonymous_plan': 'Collect ideas anonymously',
   'trial.questions_hint':
-    'The same two people always speak up. Open a question and select “Edit question” to put it in your own words.',
+    'The same two people always speak up. Open a question and select “Edit” to put it in your own words.',
   'trial.question_hint':
     'After editing the question, open the Pufu tab to decide what to try at your next meeting.',
   'trial.unlinked_hint': 'Open a sample Pufu to link this question to it.',
@@ -488,12 +488,11 @@ export const en: Record<string, string> = {
     'Select Add phase to copy this Pufu and try another idea. Reloading resets the sample.',
   'trial.relations_hint':
     'Select up to one question or insight and one stock. This leaves the Pufu content unchanged.',
-  'trial.edit': 'Edit question',
   'trial.apply': 'Apply changes',
   'trial.applied': 'Changes applied to this page.',
   'trial.start': 'Start with your own question (Google sign-in)',
   'trial.manual':
-    'Select “Try without signing in” to open a sample project. In the trial, stock and question lists filter as you type in the search field. Open a question and select “Edit question”. On the Pufu tab, open its existing Pufu and select Edit to change the measures yourself. Edits are not saved. Reloading restores the sample, and edits do not carry over when you sign in.',
+    'Select “Try without signing in” to open a sample project. In the trial, stock and question lists filter as you type in the search field. Open a question and select “Edit”. On the Pufu tab, open its existing Pufu and select Edit to change the measures yourself. Edits are not saved. Reloading restores the sample, and edits do not carry over when you sign in.',
   'home.journey': 'See how a question grows',
   'home.stock_label': 'Stocks',
   'home.stock_title': 'The ideas come after the discussion.',
@@ -1296,6 +1295,8 @@ export const en: Record<string, string> = {
   'ui.question_page.generating_questions_insights': 'Generating questions & insights…',
   'ui.question_page.create_ideas_for_each_task_and_develop_them_through':
     'Create ideas for each task and develop them through editing.',
+  'ui.question_page.edit': 'Edit',
+  'ui.question_page.edit_title': 'Edit question or insight',
   'ui.question_page.editable': 'Editable',
   'ui.question_page.generation_failed': 'Generation failed',
   'ui.question_page.generating_pufu': 'Generating Pufu…',
@@ -1441,6 +1442,8 @@ export const en: Record<string, string> = {
     'New reflection cards show a perspective suggested by AI and what to check next. Open Evidence and open points to read the reasoning, find the referenced stocks, and see any memory entry used for comparison. Use the Pufu tab to find related Pufu and the Note tab to save your own observations. Reflection questions and their details are visible only in your account.',
   'ui.user_manual.use_add_question_or_insight_to_save_your_own':
     'Open Add question or insight. Choose a project, enter your text, and press the button of the same name to save.',
+  'manual.question_edit_text':
+    'To change the text, open the Content tab in the question details and select Edit next to the pencil icon. Revise the text and select Save changes.',
   'manual.question_link_stocks':
     'When adding a question, you can link multiple stocks from the same project. Linking is optional, and your selection stays in place when you change the search or page.',
   'manual.question_edit':
