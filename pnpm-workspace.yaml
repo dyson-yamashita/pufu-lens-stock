@@ -19,6 +19,8 @@ minimumReleaseAgeExclude:
   - '@napi-rs/canvas-win32-x64-msvc@1.0.13'
 
 overrides:
+  # Quintの検査ツール展開には GHSA-5qxq-cgm8-6j7r などの修正版を使う。
+  '@informalsystems/quint>tar': ^8.0.2
   # e2e 0.21.3 pins zod 4.6.1; use the patched compatible release.
   e2e>zod: 4.6.7
   undici: ^7.29.1
@@ -33,10 +35,12 @@ overrides:
 
 allowBuilds:
   core-js-pure: false
+  protobufjs: false
   esbuild: true
   sharp: true
   workerd: true
 
 patchedDependencies:
   '@cloudflare/workers-oauth-provider@1.4.0': patches/@cloudflare__workers-oauth-provider@1.4.0.patch
+  '@informalsystems/quint@0.35.0': patches/@informalsystems__quint@0.35.0.patch
   miniflare@4.20260730.0: patches/miniflare@4.20260730.0.patch

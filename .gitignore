@@ -53,3 +53,7 @@ test-results/
 
 # E2E runtime artifacts (recordings are versioned separately)
 .e2e/
+
+# Quint / Apalache のローカル検査出力
+/_apalache-out/
+/stock-move.itf.json
