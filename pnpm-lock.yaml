@@ -16,6 +16,7 @@ overrides:
 
 patchedDependencies:
   '@cloudflare/workers-oauth-provider@1.4.0': 98af0069c350eebc266a1ec10fd557d368819bb65510c31ce49661d095959ef3
+  '@informalsystems/quint@0.35.0': 78df147b19828c98cddc3bc845454502ef84e428eb531333e23c07ba130793fc
   miniflare@4.20260730.0: 74f58f78da481d3a18df60f6808cc406c4cf2858cbdd8ca3570225afd1e9a569
 
 importers:
@@ -139,7 +140,7 @@ importers:
         version: 9.39.5
       '@informalsystems/quint':
         specifier: 0.35.0
-        version: 0.35.0
+        version: 0.35.0(patch_hash=78df147b19828c98cddc3bc845454502ef84e428eb531333e23c07ba130793fc)
       '@types/dom-to-image':
         specifier: ^2.6.7
         version: 2.6.7
@@ -4138,7 +4139,7 @@ snapshots:
   '@img/sharp-win32-x64@0.35.5':
     optional: true
 
-  '@informalsystems/quint@0.35.0':
+  '@informalsystems/quint@0.35.0(patch_hash=78df147b19828c98cddc3bc845454502ef84e428eb531333e23c07ba130793fc)':
     dependencies:
       '@grpc/grpc-js': 1.14.7
       '@grpc/proto-loader': 0.7.15
