@@ -37,6 +37,15 @@ function readTrace(): Operation[] {
 
 const cases: { name: string; steps: Operation[] }[] = [
   {
+    name: 'Quintの反例で、編集後と同じタイトル・本文がある保存先への移動を拒否する',
+    steps: [
+      { op: 'saveSource', source: '改訂稿' },
+      { op: 'edit', source: '初稿' },
+      { op: 'saveTarget', target: '初稿' },
+      { op: 'move' },
+    ],
+  },
+  {
     name: '編集なしで同じ本文なら移動を拒否する',
     steps: [
       { op: 'saveSource', source: '初稿' },

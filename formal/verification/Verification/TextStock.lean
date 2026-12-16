@@ -131,4 +131,70 @@ theorem rejection_reachable :
     save web 1 { newText with nonblank := false } before = (.rejected, before) := by
   decide
 
+-- A text key identifies the title, normalized body and summary mode, without the edit suffix.
+structure SavedText where
+  article : Nat
+  key : Nat
+  deriving DecidableEq
+
+-- The last field abstracts related questions, memory revisions and queued jobs.
+structure Placement where
+  project : Nat
+  note : Nat
+  version : Nat
+  related : Nat
+  deriving DecidableEq
+
+structure Move where
+  owner : Nat
+  targetOwner : Nat
+  expectedVersion : Nat
+  source : SavedText
+  destination : List SavedText
+  next : Placement
+
+-- Only moves between different projects. The destination is read at UPDATE time.
+def move (r : Auth.Request) (user : Nat) (m : Move) (s : Placement) : Result × Placement :=
+  if Auth.apiAllowed { r with method := .patch, route := .stockRead } &&
+      m.owner == user && m.targetOwner == user && m.expectedVersion == s.version &&
+      !(m.destination.any fun t => t.article == m.source.article || t.key == m.source.key)
+  then (.changed, m.next)
+  else (.rejected, s)
+
+theorem duplicate_move_denied (r : Auth.Request) (user : Nat) (m : Move) (s : Placement)
+    (t : SavedText) (present : t ∈ m.destination) (same : t.key = m.source.key) :
+    move r user m s = (.rejected, s) := by
+  have found : (m.destination.any fun x => x.article == m.source.article ||
+      x.key == m.source.key) = true := List.any_eq_true.mpr ⟨t, present, by simp [same]⟩
+  simp [move, found]
+
+theorem foreign_target_denied (r : Auth.Request) (user : Nat) (m : Move) (s : Placement)
+    (foreign : m.targetOwner ≠ user) :
+    move r user m s = (.rejected, s) := by
+  simp [move, foreign]
+
+theorem stale_move_denied (r : Auth.Request) (user : Nat) (m : Move) (s : Placement)
+    (stale : m.expectedVersion ≠ s.version) :
+    move r user m s = (.rejected, s) := by
+  simp [move, stale]
+
+theorem distinct_move_allowed (m : Move) (s : Placement)
+    (owned : m.targetOwner = m.owner) (current : m.expectedVersion = s.version)
+    (distinct : ∀ t ∈ m.destination, t.article ≠ m.source.article ∧ t.key ≠ m.source.key) :
+    move web m.owner m s = (.changed, m.next) := by
+  have clear : (m.destination.any fun t => t.article == m.source.article ||
+      t.key == m.source.key) = false := by
+    simp [List.any_eq_false]
+    exact distinct
+  have allowed : Auth.apiAllowed web = true := by decide
+  simp [move, owned, current, clear,
+    show { web with method := .patch, route := .stockRead } = web from rfl, allowed]
+
+theorem move_examples :
+    let s : Placement := ⟨1, 0, 7, 10⟩
+    let m : Move := ⟨1, 1, 7, ⟨3, 1⟩, [⟨4, 1⟩], ⟨2, 1, 8, 11⟩⟩
+    move web 1 m s = (.rejected, s) ∧
+    move web 1 { m with destination := [⟨4, 2⟩] } s = (.changed, m.next) := by
+  decide
+
 end Verification.TextStock

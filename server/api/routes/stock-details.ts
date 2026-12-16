@@ -29,6 +29,10 @@ import { body } from '../validation';
 
 const contentVersion = (id: string, generation: number) => `${id}:${generation}`;
 
+// 保存時のタイトル・本文・要約設定を表すキーを残し、編集ごとに異なる末尾だけを除く。
+const textKey = (alias: 'src' | 'dst') =>
+  `substr(${alias}.canonical_url, 1, instr(${alias}.canonical_url || ':edited:', ':edited:') - 1)`;
+
 export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
   app.get('/api/v1/stocks/:id', async (c) => {
     const principal = c.get('principal');
@@ -211,30 +215,22 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
       z.object({ note: z.string().max(2000), project_id: z.string().min(1).max(100) }),
     );
     await ownedProject(c.env, user.id, data.project_id);
-    const duplicate = await c.env.DB.prepare(
-      'SELECT id FROM stocks WHERE project_id = ? AND article_id = ? AND id != ?',
-    )
-      .bind(data.project_id, stock.article_id, stock.id)
-      .first();
-    if (duplicate)
-      throw new HTTPException(409, { message: '移動先には同じ記事が保存されています。' });
     if (stock.note === data.note && stock.project_id === data.project_id)
       return c.json({ ok: true });
     const next = crypto.randomUUID();
-    const [, updated] = await c.env.DB.batch([
-      // 同じbatch内で変更前のメモと照合し、重複保存と古い生成結果の上書きを防ぐ。
+    const [updated] = await c.env.DB.batch([
+      // 移動と同じSQLで両方の記事を照合し、確認後の本文編集や保存との競合を防ぐ。
       c.env.DB.prepare(
-        `UPDATE questions SET status = 'queued', error = NULL, generation = generation + 1, updated_at = ?
-        WHERE stock_id = ? AND source = 'ai'
-        AND EXISTS (SELECT 1 FROM projects WHERE id = ? AND auto_generate_questions = 1)
-        AND EXISTS (
-          SELECT 1 FROM stocks s JOIN articles a ON a.id = s.article_id
-          WHERE s.id = questions.stock_id AND s.user_id = ? AND s.note != ? AND s.mcp_version=?
-          AND a.status = 'ready' AND json_extract(a.summary_json, '$.shortSource') = 1
-        )`,
-      ).bind(now(), stock.id, data.project_id, user.id, data.note, stock.mcp_version),
-      c.env.DB.prepare(
-        'UPDATE stocks SET note = ?, project_id = ?,mcp_version=?,mcp_approved=0,mcp_status=?,mcp_reasons=? WHERE id = ? AND user_id = ? AND mcp_version=?',
+        `UPDATE stocks SET note = ?, project_id = ?, mcp_version = ?, mcp_approved = 0, mcp_status = ?, mcp_reasons = ?
+         WHERE id = ? AND user_id = ? AND mcp_version = ?
+         AND (project_id = ? OR NOT EXISTS (
+           SELECT 1 FROM stocks other
+           JOIN articles dst ON dst.id = other.article_id
+           JOIN articles src ON src.id = stocks.article_id
+           WHERE other.project_id = ? AND other.user_id = stocks.user_id
+           AND (dst.id = src.id OR (src.source_type = 'text' AND dst.source_type = 'text'
+             AND ${textKey('src')} = ${textKey('dst')}))
+         ))`,
       ).bind(
         data.note,
         data.project_id,
@@ -243,7 +239,23 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
         stock.id,
         user.id,
         stock.mcp_version,
+        data.project_id,
+        data.project_id,
       ),
+      // 更新した版に限り、メモ変更に伴う問いの再生成を行う。
+      ...(stock.note !== data.note
+        ? [
+            c.env.DB.prepare(
+              `UPDATE questions SET status = 'queued', error = NULL, generation = generation + 1, updated_at = ?
+            WHERE stock_id = ? AND source = 'ai'
+            AND EXISTS (
+              SELECT 1 FROM stocks s JOIN articles a ON a.id = s.article_id JOIN projects p ON p.id = s.project_id
+              WHERE s.id = questions.stock_id AND s.user_id = ? AND s.mcp_version = ?
+              AND p.auto_generate_questions = 1 AND a.status = 'ready' AND json_extract(a.summary_json, '$.shortSource') = 1
+            )`,
+            ).bind(now(), stock.id, user.id, next),
+          ]
+        : []),
       queueQuestionJobStatement(c.env, stock.id, null, undefined, undefined, next),
       ...(!(stock.source_type === 'url' && isYouTubeUrl(stock.source_url)) ||
       stock.note.trim() ||
@@ -257,7 +269,14 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
           )
         : []),
     ]);
-    if (!updated.meta.changes) throw new HTTPException(409);
+    if (!updated.meta.changes) {
+      if (
+        stock.project_id !== data.project_id &&
+        (await ownedStock(c)).mcp_version === stock.mcp_version
+      )
+        throw new HTTPException(409, { message: '移動先には同じ記事が保存されています。' });
+      throw new HTTPException(409);
+    }
     c.executionCtx.waitUntil(
       observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
     );

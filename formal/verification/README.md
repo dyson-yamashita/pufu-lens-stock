@@ -23,7 +23,7 @@ MCP・認証・公開などの境界処理を、1つのLakeプロジェクトで
 | B12 | [Sns](Verification/Sns.lean) / [仕様](specs/sns.md)                                | X資格情報の本人対応、削除後の新読込拒否、外部失敗の拒否                          |
 | B13 | [Push](Verification/Push.lean) / [仕様](specs/push.md)                             | セッション付き購読、配信前の再確認、試行/lease遷移                               |
 | B14 | [Intake](Verification/Intake.lean) / [仕様](specs/intake.md)                       | 画像のサイズ/形式/予約、親/scope/key付き確定、PDF/AI出力の採用条件               |
-| B15 | [TextStock](Verification/TextStock.lean) / [仕様](specs/text-stock.md)             | 本文の所有者・世代の再確認、共有分離、メモリ世代の失効                           |
+| B15 | [TextStock](Verification/TextStock.lean) / [仕様](specs/text-stock.md)             | 本文の所有者・世代の再確認、共有分離、メモリ世代の失効、移動時の重複拒否         |
 | B16 | [Reflections](Verification/Reflections.lean) / [仕様](specs/reflections.md)        | 周期設定と振り返りの本人限定、締めの重複防止、生成確定時の世代と関連             |
 | B17 | [ResonanceTags](Verification/ResonanceTags.lean) / [仕様](specs/resonance-tags.md) | 公開資料と最新の共有対象、AI枠と予約、共有時の明示操作                           |
 | B18 | [DocumentCsp](Verification/DocumentCsp.lean) / [仕様](specs/document-csp.md)       | HTMLの外部スクリプトをCloudflare Web AnalyticsのHTTPS配信元だけに限定            |
