@@ -79,6 +79,7 @@ structure CardState where
   deriving DecidableEq, Repr
 
 inductive CardEdit where
+  | text (generation previous value : Nat)
   | note (generation : Nat) (value : Option Nat) | favorite (value : Bool) | remove
 
 def editCard (r : Auth.Request) (owner : Option Nat) (user : Nat) (edit : CardEdit)
@@ -86,6 +87,10 @@ def editCard (r : Auth.Request) (owner : Option Nat) (user : Nat) (edit : CardEd
   let method := match edit with | .remove => Auth.Method.delete | _ => Auth.Method.patch
   if cardAllowed r method owner user before.entry then
     match edit with
+    | .text generation previous value =>
+      if before.entry.status == .queued || before.entry.generation != generation ||
+          before.entry.text != some previous then before
+      else { before with entry := { before.entry with text := some value } }
     | .note generation value =>
       if before.entry.status == .queued || before.entry.generation != generation then before
       else { before with entry := { before.entry with answer := value } }
@@ -97,6 +102,20 @@ theorem foreign_card_edit_unchanged (r : Auth.Request) (owner : Option Nat) (use
     (edit : CardEdit) (before : CardState) (foreign : owner ≠ some user) :
     editCard r owner user edit before = before := by
   simp [editCard, cardAllowed, foreign]
+
+theorem invalid_card_text_unchanged (r : Auth.Request) (owner : Option Nat) (user : Nat)
+    (generation previous value : Nat) (before : CardState)
+    (invalid : before.entry.status = .queued ∨ before.entry.generation ≠ generation ∨
+      before.entry.text ≠ some previous) :
+    editCard r owner user (.text generation previous value) before = before := by
+  rcases invalid with h | h | h <;> simp [editCard, h]
+
+theorem current_card_text_saved (r : Auth.Request) (owner : Option Nat) (user previous value : Nat)
+    (before : CardState) (access : cardAllowed r .patch owner user before.entry = true)
+    (available : before.entry.status ≠ .queued) (current : before.entry.text = some previous) :
+    editCard r owner user (.text before.entry.generation previous value) before =
+      { before with entry := { before.entry with text := some value } } := by
+  simp [editCard, access, available, current]
 
 theorem queued_card_note_unchanged (r : Auth.Request) (owner : Option Nat) (user : Nat)
     (generation : Nat) (value : Option Nat) (before : CardState) (queued : before.entry.status = .queued) :
@@ -281,6 +300,8 @@ def generated : Entry := ⟨1, .ready, some 10, [20], [30], some 40, none, false
 theorem card_success_and_denial_reachable :
     let before : CardState := ⟨generated, false⟩
     listCard true web (some 1) 1 generated = some generated ∧
+    editCard web (some 1) 1 (.text 1 10 11) before = ⟨{ generated with text := some 11 }, false⟩ ∧
+    editCard web (some 1) 1 (.text 1 9 11) before = before ∧
     editCard web (some 1) 1 (.note 1 (some 12)) before = ⟨{ generated with answer := some 12 }, false⟩ ∧
     editCard web (some 1) 1 (.favorite true) before = ⟨generated, true⟩ ∧
     readCard web (some 1) 1 (editCard web (some 1) 1 .remove before).entry = none ∧

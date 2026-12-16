@@ -7,6 +7,7 @@
 - [D1の列・トリガー・ビュー](../../../migrations/0068_mcp_safety.sql)に対応して、`Item` は対象の存在、版、判定、許可した版を表す。記事と保存先の両方を確認した結果を1つの `status` とする。どちらかが判定待ちなら `pending`、それ以外は `blocked`、`review`、`safe` の順に優先する。既存行を一括判定しない移行時の既定値 `safe` は、モデル上で `legacy` と区別する。移行前の記事を別の保存先で新規に参照する場合は、未判定の間はその保存先の合成結果を `review` とする。
 - [ストック保存](../../../server/api/routes/stock-collection.ts)と[問いの保存](../../../server/api/routes/question-collection.ts)では、直接入力した本文やメモなどを同期判定する。外部本文を取得するURLは判定待ちにする。YouTubeはURL・メモ等を保存時に判定する。[ArticleWorkflow](../../../server/infrastructure/jobs/workflows.ts)が取得・要約結果を確定するときは記事の処理世代を照合する。取得失敗は判定待ちの解除理由にならない。
 - [確認API](../../../server/api/routes/mcp-safety.ts)の `GET` と `POST` は、[認証処理](../../../server/features/auth/auth.ts)・[許可表](../../../server/api/middleware/authentication.ts)で本人のWebセッションと登録完了を確認する。更新には同一Originが必要。本人IDは認証結果、対象はパスから取得する。許可・取消の保存時に対象の所有・版・所属を照合し、生成元があるAIの問いでは生成元の制限も照合する。許可済みの再許可や未許可の取消は拒否する。
+- [通常の問いの本文編集](../../../server/api/routes/question-details.ts)は、認証・Originを入口で、本人の所有・生成完了・版を更新文で照合する。再判定を入力とし、本文変更と同時に版を更新して許可を解除する。失効後の新規要求は拒否し、受理済みの処理は途中で取り消さない。[編集済みの印](../../../migrations/0069_question_text_edits.sql)を付け、[ストックのメモ変更](../../../server/api/routes/stock-details.ts)による再生成から除く。他の再生成条件は `eligible` にまとめる。
 - `State` は操作対象と別の保存先を分ける。拒否時は対象の許可と版、別の保存先、B05の `WriteState` に相当する入力・業務データ・リビジョン・関連・履歴・AI利用記録を保持する。認証用トークンの最終利用日時・診断記録を含めない。成功時のストックに伴うメモリ更新予約やジョブ起動は `change` から除外した。
 - [参照先の選択](../../../server/features/relations/read-sources.ts)でMCP照会時に `mcp_safe_stocks` と `mcp_safe_questions` を使う。通常のWeb閲覧や匿名公開の認可は別に扱う。AIの問いで生成元IDがあれば同じプロジェクトの許可対象に限る。手動の問いでは制限された関連先だけを除く。メモリの `sources` は同じプロジェクトで追跡できる現存の出典に限る。過去の追跡情報がない版への遡及判定は行わない。許可に依存するメモリの現行版・履歴では、記録した各保存先と許可版が引き続き有効な場合に限る。別の版への再許可で古い履歴は復活しない。
 - [メモリ入力](../../../server/features/memory/memory.ts)は保存先で絞った後に記事単位に集約する。生成直前の所有者・版の再確認と、B08の保存時の確認を区別する。[履歴](../../../server/features/memory/memory-history.ts)の出典に制限中のストックがある場合、その版をMCPへ返さない。問い生成の入力選択と結果の採用には別々に生成元の制限を適用する。
@@ -24,6 +25,8 @@
 | 自動生成の入力に許可対象だけを残す。生成元の版が変わった問いの採用と、古いメモリの送信を拒否 | `candidates_only_released`、`changed_source_preserves_question`、`stale_memory_not_sent`、`old_approval_denied`、`revoked_approval_denied`                             | [メモリ](../../../tests/mcp-safety-memory.test.ts)で全件・差分更新、許可取消後の現行版と履歴、送信直前の取消を照合                                                                       |
 
 `approve_revoke_reachable`、`rejection_reachable`、`read_and_generation_reachable` は正常系・拒否系の具体例。[変異定義](../mutations/mcp-safety.json)は許可・世代・入力などの条件を取り除き、指定した定理の証明失敗を検出する。[登録表](../../targets.json)にモデルと照合テストを登録し、既存CIで証明・公理監査・変異検出とVitestを実行する。
+
+`invalid_question_edit_unchanged` は拒否時の不変性、`changed_question_resets_approval` は変更後の本文・版・許可解除と他の状態の保持、`edited_question_preserved` は再生成の抑止を示す。[本文編集](../../../tests/question-notes.test.ts)・[安全性の再判定](../../../tests/mcp-safety.test.ts)・[短文メモの変更](../../../tests/short-stocks.test.ts)で各APIから照合する。
 
 ## 前提と検証の限界
 

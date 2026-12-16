@@ -144,6 +144,30 @@
       "old": "        | none => { entry with status := .empty })",
       "new": "        | none => { entry with status := .empty, discovery := none })",
       "theorem": "no_candidate_preserves_previous_question"
+    },
+    {
+      "name": "B16-card-text-queued",
+      "old": "before.entry.status == .queued || before.entry.generation != generation ||",
+      "new": "before.entry.generation != generation ||",
+      "theorem": "invalid_card_text_unchanged"
+    },
+    {
+      "name": "B16-card-text-generation",
+      "old": "before.entry.status == .queued || before.entry.generation != generation ||",
+      "new": "before.entry.status == .queued ||",
+      "theorem": "invalid_card_text_unchanged"
+    },
+    {
+      "name": "B16-card-text-previous",
+      "old": "before.entry.text != some previous",
+      "new": "false",
+      "theorem": "invalid_card_text_unchanged"
+    },
+    {
+      "name": "B16-card-text-save",
+      "old": "else { before with entry := { before.entry with text := some value",
+      "new": "else { before with entry := { before.entry with text := none",
+      "theorem": "current_card_text_saved"
     }
   ]
 }

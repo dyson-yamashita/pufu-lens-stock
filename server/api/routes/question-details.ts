@@ -160,11 +160,13 @@ export function registerQuestionDetailsRoutes(app: Hono<AppEnv>) {
       const updated =
         data.version === question.mcp_version &&
         (await c.env.DB.prepare(
-          `UPDATE questions SET text=?, updated_at=?, mcp_status=?, mcp_reasons=?
+          `UPDATE questions SET text_edited=CASE WHEN text IS NOT ? THEN 1 ELSE text_edited END,
+             text=?, updated_at=?, mcp_status=?, mcp_reasons=?
            WHERE id=? AND status='ready' AND mcp_version=?
            AND EXISTS (SELECT 1 FROM projects WHERE id=questions.project_id AND user_id=?)`,
         )
           .bind(
+            data.text,
             data.text,
             now(),
             ...assessment(data.text, question.note),

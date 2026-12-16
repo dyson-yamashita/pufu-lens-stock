@@ -28,7 +28,7 @@
 .question-detail-page {
   max-width: 900px;
 }
-.question-detail-card .question-card-footer {
+.question-detail-page .question-card-footer {
   flex-wrap: wrap;
 }
 .question-card-actions .question-edit {

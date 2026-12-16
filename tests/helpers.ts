@@ -316,6 +316,8 @@ export async function upgradeRelationsSchema(DB: D1Database) {
   if (!(await columns('users')).includes('language')) await applyMigration(DB, '0036_language.sql');
   const articleColumns = await columns('articles');
   if (!articleColumns.includes('mcp_status')) await applyMigration(DB, '0068_mcp_safety.sql');
+  if (!(await columns('questions')).includes('text_edited'))
+    await applyMigration(DB, '0069_question_text_edits.sql');
   if (!articleColumns.includes('has_og_image'))
     await applyMigration(DB, '0053_stock_og_images.sql');
   if (!articleColumns.includes('short_retrieved_text'))

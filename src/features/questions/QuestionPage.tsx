@@ -206,6 +206,16 @@ export default function QuestionPage({
               kind="questions"
               id={question.id}
               version={question.mcp_version}
+              onVersionChange={(version) => {
+                // 許可・取消より前の定期取得結果を破棄し、同じ本文の版だけを進める。
+                detailsVersion.current += 2;
+                const update = <T extends QuestionDetail | null | undefined>(current: T) =>
+                  current?.id === question.id && current.mcp_version === question.mcp_version
+                    ? { ...current, mcp_version: version }
+                    : current;
+                setQuestion(update);
+                setEditing(update);
+              }}
               disabled={deleting || saving || favoriteBusy}
             />
           )}
