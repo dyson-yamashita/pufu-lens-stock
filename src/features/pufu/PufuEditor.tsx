@@ -1,5 +1,6 @@
+import { useTrial } from '../trial/context';
 import { getScoreJson } from '@goto-lab/pufu-editor';
-import { Check, Download, LoaderCircle, Plus, Save, Triangle } from 'lucide-react';
+import { Check, Download, LoaderCircle, LockKeyhole, Plus, Save, Triangle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { languages } from '../../../shared/locale';
 import { pufuScoreSchema, type Pufu, type PufuPhase, type PufuScore } from '../../../shared/pufu';
@@ -37,6 +38,7 @@ export default function PufuEditor({
   onSaved?: (revision: number, saved?: PufuPhase, currentPhase?: number) => void;
 }) {
   const { language } = useLanguage();
+  const trial = useTrial();
   const { theme } = useTheme();
   const [revision, setRevision] = useState(pufu.revision);
   const [phases, setPhases] = useState(pufu.phases);
@@ -146,18 +148,20 @@ export default function PufuEditor({
       if (!json) throw new Error(t('ui.pufu_editor.could_not_read_the_edited_content'));
       const input = pufuScoreSchema.safeParse(JSON.parse(json));
       if (!input.success) {
-        reportFeedback('save', 'validation');
+        if (!trial) reportFeedback('save', 'validation');
         throw new Error(t('ui.pufu_editor.keep_each_text_within_1_200_characters_each_comment'));
       }
-      const result = await send<{
-        revision: number;
-        current_phase: number;
-        updated_at: string;
-      }>(
-        `/api/v1/pufus/${encodeURIComponent(pufu.id)}${append ? '/phases' : ''}`,
-        { revision, phase: editor.number, score: input.data },
-        append ? 'POST' : 'PATCH',
-      );
+      const result = trial
+        ? trial.applyPhase(pufu.id, editor.number, input.data, append)
+        : await send<{
+            revision: number;
+            current_phase: number;
+            updated_at: string;
+          }>(
+            `/api/v1/pufus/${encodeURIComponent(pufu.id)}${append ? '/phases' : ''}`,
+            { revision, phase: editor.number, score: input.data },
+            append ? 'POST' : 'PATCH',
+          );
       const saved = { ...editor, score: input.data, updated_at: result.updated_at };
       const next = { ...saved, number: result.current_phase, created_at: result.updated_at };
       setPhases((current) => [
@@ -172,7 +176,9 @@ export default function PufuEditor({
       setNotice(
         append
           ? t('ui.pufu_editor.phase_value_added', { value0: result.current_phase })
-          : t('ui.pufu_editor.pufu_saved'),
+          : trial
+            ? t('trial.applied')
+            : t('ui.pufu_editor.pufu_saved'),
       );
     } catch (e) {
       setError(applicationError((e as Error).message));
@@ -255,14 +261,19 @@ export default function PufuEditor({
           <button
             className="button secondary"
             data-feedback-action="download"
-            disabled={busy}
+            disabled={busy || !!trial}
             onClick={() => {
               setError('');
               setDownloadOpen(true);
             }}
           >
-            <Download size={16} aria-hidden="true" />
+            {trial ? (
+              <LockKeyhole size={16} aria-hidden="true" />
+            ) : (
+              <Download size={16} aria-hidden="true" />
+            )}
             {t('ui.pufu_editor.download')}
+            {trial && ` ${t('trial.after_login')}`}
           </button>
           {isLatest && (
             <button
@@ -279,7 +290,9 @@ export default function PufuEditor({
       </div>
       {isLatest && (
         <p className="field-hint pufu-phase-help">
-          {t('ui.pufu_editor.you_can_edit_text_and_comments_in_every_phase')}
+          {trial
+            ? t('trial.phase_hint')
+            : t('ui.pufu_editor.you_can_edit_text_and_comments_in_every_phase')}
         </p>
       )}
       <PufuImagePreview score={savedPhase.score} phase={editor.number} onEdit={openEditor} />
@@ -333,7 +346,11 @@ export default function PufuEditor({
         >
           <div className="pufu-toolbar">
             <span className="field-hint" role="status">
-              {dirty ? t('ui.pufu_editor.unsaved_changes') : t('ui.pufu_editor.saved')}
+              {trial
+                ? t('trial.unsaved')
+                : dirty
+                  ? t('ui.pufu_editor.unsaved_changes')
+                  : t('ui.pufu_editor.saved')}
             </span>
             <div className="pufu-toolbar-actions">
               <button
@@ -347,25 +364,27 @@ export default function PufuEditor({
                 ) : (
                   <Save size={17} aria-hidden="true" />
                 )}
-                {busy ? t('ui.app.saving') : t('ui.app.save')}
+                {trial ? t('trial.apply') : busy ? t('ui.app.saving') : t('ui.app.save')}
               </button>
             </div>
           </div>
-          <details className="pufu-json-import-panel">
-            <summary>{t('pufu.import_json')}</summary>
-            <PufuJsonImport
-              disabled={busy}
-              onBusyChange={(value) => {
-                setBusy(value);
-              }}
-              onError={(message) => {
-                if (message) reportFeedback('import', 'validation');
-                setError(message);
-                setNotice('');
-              }}
-              onImport={importScore}
-            />
-          </details>
+          {!trial && (
+            <details className="pufu-json-import-panel">
+              <summary>{t('pufu.import_json')}</summary>
+              <PufuJsonImport
+                disabled={busy}
+                onBusyChange={(value) => {
+                  setBusy(value);
+                }}
+                onError={(message) => {
+                  if (message) reportFeedback('import', 'validation');
+                  setError(message);
+                  setNotice('');
+                }}
+                onImport={importScore}
+              />
+            </details>
+          )}
           {error && (
             <p className="form-error" role="alert">
               {error}

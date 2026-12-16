@@ -903,7 +903,7 @@ pnpm run check
 
 ### 開発用スキル
 
-このリポジトリには [Superpowers](https://github.com/obra/superpowers) v7.0.0の15スキルと、既存コード向けの最小限のテストを作る `pragmatic-testing` を `.agents/skills/` に同梱しています。`pragmatic-testing` は指定された本文のまま保存しています。
+このリポジトリには [Superpowers](https://github.com/obra/superpowers) v7.1.0の15スキルと、既存コード向けの最小限のテストを作る `pragmatic-testing` を `.agents/skills/` に同梱しています。`pragmatic-testing` は指定された本文のまま保存しています。
 
 セキュリティ診断・脆弱性レビュー向けに、[Cloudflare security-audit-skill](https://github.com/cloudflare/security-audit-skill) の `security-audit` を参照資料・レポート用JSONスキーマ・検証スクリプトとともに同梱しています。スキル本文と補助ファイルは原文のまま保存し、取り込み元コミットは [.agents/security-audit-source.json](../.agents/security-audit-source.json)、MITライセンスは [.agents/SECURITY-AUDIT-LICENSE](../.agents/SECURITY-AUDIT-LICENSE) に記録しています。付属バリデーターのテストは `node --test .agents/skills/security-audit/*.test.cjs` で実行できます。
 

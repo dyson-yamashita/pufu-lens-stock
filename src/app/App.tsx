@@ -1,3 +1,4 @@
+import { useTrial } from '../features/trial/context';
 import { ProjectFootprints } from '../features/footprints/ProjectFootprints';
 import { useProjectFootprints } from '../features/footprints/useProjectFootprints';
 import { ArrowLeft, BookOpen, Check } from 'lucide-react';
@@ -27,7 +28,7 @@ import Profile from '../features/settings/Profile';
 import { StockDetail } from '../features/stocks/StockDetail';
 import { StockList } from '../features/stocks/StockList';
 import type { SavedStock } from '../features/stocks/types';
-import { applicationError, applyAccountLanguage, t, useLanguage } from '../i18n/i18n';
+import { applicationError, applyAccountLanguage, homeHref, t, useLanguage } from '../i18n/i18n';
 import { api, send } from '../lib/api';
 import { AppBreadcrumbs } from './AppBreadcrumbs';
 import { AppLibraryTabs } from './AppLibraryTabs';
@@ -48,7 +49,8 @@ export default function App({
   error: string;
   setError: Dispatch<SetStateAction<string>>;
 }) {
-  useLanguage();
+  const { language } = useLanguage();
+  const trial = useTrial();
   const [modal, setModal] = useState<ModalState>(null);
   const [creatingPufu, setCreatingPufu] = useState(false);
   const [query, setQuery] = useState('');
@@ -170,7 +172,7 @@ export default function App({
       </div>
     );
 
-  if (!user)
+  if (!user && !trial)
     return (
       <Login
         config={config}
@@ -185,7 +187,7 @@ export default function App({
       />
     );
 
-  if (!user.onboarding_completed_at)
+  if (user && !user.onboarding_completed_at)
     return (
       <Onboarding
         onComplete={(savedUser) => {
@@ -209,8 +211,11 @@ export default function App({
         : 'app';
 
   return (
-    <div className={`app-shell ${!isMobile && desktopNavCollapsed ? 'sidebar-collapsed' : ''}`}>
-      <FeedbackSurface key={user.id} screen={feedbackScreen} />
+    <div
+      spellCheck={trial ? false : undefined}
+      className={`app-shell ${trial ? 'trial-mode ' : ''}${!isMobile && desktopNavCollapsed ? 'sidebar-collapsed' : ''}`}
+    >
+      {user && <FeedbackSurface key={user.id} screen={feedbackScreen} />}
       {isMobile && mobileNav && (
         <button
           className="nav-scrim"
@@ -252,15 +257,29 @@ export default function App({
           setDesktopNavCollapsed={setDesktopNavCollapsed}
           detailFlow={detailFlow}
         />
-        {config.demo && (
-          <div className="demo-banner">
-            <BookOpen size={15} aria-hidden="true" />
+        {trial ? (
+          <div className="demo-banner trial-banner">
             <span>
-              {config.aiEnabled
-                ? t('ui.app.local_demo_includes_sample_articles_new_ai_generation_uses')
-                : t('ui.app.local_demo_includes_sample_articles_without_ai_new_summaries')}
+              <strong>{t('trial.sample')}</strong> {t('trial.unsaved')}
             </span>
+            <button className="text-link" onClick={trial.reset}>
+              {t('trial.reset')}
+            </button>
+            <a className="text-link" href={homeHref(language)}>
+              {t('trial.exit')}
+            </a>
           </div>
+        ) : (
+          config.demo && (
+            <div className="demo-banner">
+              <BookOpen size={15} aria-hidden="true" />
+              <span>
+                {config.aiEnabled
+                  ? t('ui.app.local_demo_includes_sample_articles_new_ai_generation_uses')
+                  : t('ui.app.local_demo_includes_sample_articles_without_ai_new_summaries')}
+              </span>
+            </div>
+          )
         )}
         <div className="page-body">
           {!detailFlow && (
@@ -340,9 +359,11 @@ export default function App({
                   else navigate('questions', id);
                 }}
                 onOpen={async (id, tab = 'question') => {
-                  const { stock } = await api<{
-                    stock: Stock;
-                  }>(`/api/v1/stocks/${encodeURIComponent(id)}`);
+                  const { stock } = trial
+                    ? trial.stock(id)
+                    : await api<{
+                        stock: Stock;
+                      }>(`/api/v1/stocks/${encodeURIComponent(id)}`);
                   openStock(stock, tab);
                 }}
               />
@@ -449,9 +470,11 @@ export default function App({
                   window.location.hash = questionListContext.hash;
                 }}
                 onStock={async (id) => {
-                  const { stock } = await api<{
-                    stock: Stock;
-                  }>(`/api/v1/stocks/${encodeURIComponent(id)}`);
+                  const { stock } = trial
+                    ? trial.stock(id)
+                    : await api<{
+                        stock: Stock;
+                      }>(`/api/v1/stocks/${encodeURIComponent(id)}`);
                   openStock(stock);
                 }}
               />
@@ -487,7 +510,7 @@ export default function App({
               isMobile={isMobile}
             />
           ) : route.view === 'questions' || route.view === 'pufus' ? null : route.view ===
-            'profile' ? (
+              'profile' && user ? (
             <Profile
               user={user}
               onSave={(savedUser) => {
@@ -568,6 +591,11 @@ export default function App({
               </aside>
             </div>
           )}
+          {trial && config.googleConfigured && (
+            <a className="button primary trial-start" href="/api/auth/google">
+              {t('trial.start')}
+            </a>
+          )}
           {(route.view === 'stocks' ||
             route.view === 'questions' ||
             route.view === 'pufus' ||
@@ -579,7 +607,7 @@ export default function App({
         </div>
       </main>
       <AppModals
-        modal={modal}
+        modal={trial && modal?.type !== 'question' ? null : modal}
         setModal={setModal}
         projects={projects}
         applyProjectSettings={applyProjectSettings}

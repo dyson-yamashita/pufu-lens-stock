@@ -5,6 +5,7 @@ import {
   CircleHelp,
   Eye,
   Layers,
+  LockKeyhole,
   Network,
   Plug,
   Plus,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Project } from '../../shared/domain';
+import { useTrial } from '../features/trial/context';
 import { ShareLink } from '../features/public-projects/ShareLink';
 import { t } from '../i18n/i18n';
 import { globalHeaderLabels, headerLabels } from './labels';
@@ -40,6 +42,7 @@ export function AppPageHeader({
   projects,
   setModal,
 }: Props) {
+  const trial = useTrial();
   const projectHeading =
     selected &&
     ['stocks', 'questions', 'pufus', 'memory', 'settings', 'public-views'].includes(route.view);
@@ -63,13 +66,24 @@ export function AppPageHeader({
     route.view === 'settings'
       ? t('ui.app.project_settings')
       : (globalHeaderLabels()[route.view] ?? headerLabels()[route.view]);
-  const stockAction = route.view === 'stocks' && (
+  const stockView = route.view === 'stocks';
+  const addAction = (stockView || route.view === 'pufus') && (
     <button
       className="button primary"
-      onClick={() => setModal(projects.length ? { type: 'save' } : { type: 'project' })}
+      disabled={!!trial || (!stockView && !projects.length)}
+      aria-describedby={trial ? 'trial-action-note' : undefined}
+      onClick={() =>
+        setModal(
+          !stockView ? { type: 'pufu' } : projects.length ? { type: 'save' } : { type: 'project' },
+        )
+      }
     >
-      <Plus size={18} aria-hidden="true" />
-      {projects.length ? t('ui.app.save_article') : t('ui.app.create_project')}
+      {trial ? <LockKeyhole size={16} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
+      {!stockView
+        ? t('ui.app.add_pufu')
+        : projects.length
+          ? t('ui.app.save_article')
+          : t('ui.app.create_project')}
     </button>
   );
   return (
@@ -112,9 +126,13 @@ export function AppPageHeader({
               {route.view === 'announcements'
                 ? t('announcements.description')
                 : route.view === 'questions'
-                  ? t('ui.app.collect_questions_and_insights_from_everyday_life_and_saved')
+                  ? trial
+                    ? t('trial.questions_hint')
+                    : t('ui.app.collect_questions_and_insights_from_everyday_life_and_saved')
                   : route.view === 'pufus'
-                    ? t('ui.app.review_ideas_for_solutions_inspired_by_your_questions_and')
+                    ? trial
+                      ? t('trial.pufus_hint')
+                      : t('ui.app.review_ideas_for_solutions_inspired_by_your_questions_and')
                     : route.view === 'settings'
                       ? t('ui.app.edit_this_project_s_settings')
                       : integrationTab
@@ -156,7 +174,16 @@ export function AppPageHeader({
               </div>
             </div>
           )}
-          {stockAction}
+          {trial && addAction ? (
+            <div className="trial-action">
+              {addAction}
+              <span id="trial-action-note" className="trial-action-note">
+                {stockView ? t('trial.stock_login') : t('trial.pufu_login')}
+              </span>
+            </div>
+          ) : (
+            addAction
+          )}
           {route.view === 'questions' && (
             <button
               className="button primary"
@@ -164,16 +191,6 @@ export function AppPageHeader({
             >
               <Plus size={18} aria-hidden="true" />
               {projects.length ? t('ui.app.add_question_or_insight') : t('ui.app.create_project')}
-            </button>
-          )}
-          {route.view === 'pufus' && (
-            <button
-              className="button primary"
-              onClick={() => setModal({ type: 'pufu' })}
-              disabled={!projects.length}
-            >
-              <Plus size={18} aria-hidden="true" />
-              {t('ui.app.add_pufu')}
             </button>
           )}
         </div>

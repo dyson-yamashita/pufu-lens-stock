@@ -65,7 +65,7 @@ export function StockList({
           label={t('ui.app.search_articles')}
           placeholder={t('ui.app.search_titles_summaries_and_notes')}
           value={query}
-          clearable={Boolean(query || search)}
+          applied={search}
           onChange={setQuery}
           onSearch={() => {
             setSearch(query.trim());

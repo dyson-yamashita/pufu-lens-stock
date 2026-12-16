@@ -14,6 +14,7 @@ export function useAppLayout(resetPage: () => void) {
   useEffect(() => {
     const media = window.matchMedia('(max-width: 760px)');
     const listener = () => {
+      setMobileNav(false);
       setIsMobile(media.matches);
       resetPage();
     };

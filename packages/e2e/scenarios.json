@@ -1,5 +1,91 @@
 [
   {
+    "id": "TRIAL-001",
+    "estimatedSeconds": 12,
+    "title": "ログイン前に実際のプロジェクトで問いとプ譜を編集する",
+    "sources": [
+      "src/lib/api.ts",
+      "src/features/auth/HomeEntry.tsx",
+      "src/features/auth/HomeShell.tsx",
+      "src/features/auth/Login.tsx",
+      "src/app/App.tsx",
+      "src/app/AppSidebar.tsx",
+      "src/app/AppLibraryTabs.tsx",
+      "src/app/useAppLayout.ts",
+      "src/components/SearchField.tsx",
+      "src/features/stocks/StockList.tsx",
+      "src/app/AppPageHeader.tsx",
+      "src/app/useAppData.ts",
+      "src/app/useAppNavigation.ts",
+      "src/features/trial/context.ts",
+      "src/features/trial/data.ts",
+      "src/features/trial/TrialProvider.tsx",
+      "src/features/trial/trial.css",
+      "src/features/stocks/StockDetail.tsx",
+      "src/features/questions/Questions.tsx",
+      "src/features/questions/QuestionForm.tsx",
+      "src/features/questions/QuestionPage.tsx",
+      "src/features/questions/QuestionSettings.tsx",
+      "src/features/pufu/Pufus.tsx",
+      "src/features/pufu/PufuPage.tsx",
+      "src/features/pufu/PufuEditor.tsx",
+      "src/features/pufu/PufuTitle.tsx",
+      "src/features/pufu/PufuRelations.tsx",
+      "src/features/pufu/PufuFavoriteButton.tsx",
+      "src/features/pufu/ResponsivePufuScore.tsx",
+      "src/features/relations/RelationPicker.tsx",
+      "src/features/comments/Comments.tsx",
+      "src/features/public-projects/ShareLink.tsx"
+    ],
+    "aspects": [
+      "試用中の制限案内、スマホメニューの前面表示と幅変更後の再操作、問い・ストックの自動検索、フィルター別件数、新規カードの余白から詳細を開く操作を確認",
+      "日英トップから通常のAppのサイドバー・パンくず・検索・ストック・問い一覧と詳細・プ譜タブ・プ譜エディターを操作。入力欄名、キーボード、編集結果、リセットと再読込を両幅で確認",
+      "送信・生成・共有APIや外部通信を遮断して検知し、入力本文がリクエストやWeb Storage・URL・履歴に残らないこと、Google導線、対象外の画面に移れないことを確認。ログイン中の経路はQUESTION-001で確認"
+    ]
+  },
+  {
+    "id": "TRIAL-002",
+    "estimatedSeconds": 9,
+    "title": "試用プロジェクトの補助操作をページ内で完結する",
+    "sources": [
+      "src/features/auth/HomeEntry.tsx",
+      "src/features/trial/TrialProvider.tsx",
+      "src/features/trial/data.ts",
+      "src/lib/api.ts",
+      "src/features/comments/Comments.tsx",
+      "src/features/stocks/StockDetail.tsx",
+      "src/features/questions/QuestionSettings.tsx",
+      "src/features/questions/QuestionPage.tsx",
+      "src/features/pufu/PufuPage.tsx",
+      "src/features/pufu/PufuTitle.tsx",
+      "src/features/pufu/PufuFavoriteButton.tsx",
+      "src/features/pufu/PufuRelations.tsx",
+      "src/features/pufu/PufuEditor.tsx",
+      "src/features/relations/RelationPicker.tsx"
+    ],
+    "aspects": [
+      "ストックと問いのメモ、コメント、タイトル、お気に入り、関連変更、局面追加と編集を操作し、通信・入力の永続化がないこと、元の局面とリセット後の表示を確認"
+    ]
+  },
+  {
+    "id": "TRIAL-003",
+    "estimatedSeconds": 6,
+    "title": "履歴、別タブとログイン後の試用データの分離",
+    "sources": [
+      "src/features/auth/HomeEntry.tsx",
+      "src/features/trial/TrialProvider.tsx",
+      "src/features/trial/data.ts",
+      "src/lib/api.ts",
+      "src/app/useAppNavigation.ts",
+      "src/app/App.tsx",
+      "src/features/auth/useAppSession.ts",
+      "src/features/questions/QuestionForm.tsx"
+    ],
+    "aspects": [
+      "同じタブで戻る・進むと編集を維持し、別タブの同じURLは初期値。Google導線の遷移後にローカルの本人セッションを戻し、編集が通常画面・APIに引き継がれないことを確認"
+    ]
+  },
+  {
     "id": "FAQ-001",
     "estimatedSeconds": 8,
     "title": "未ログインのFAQ導線とキーワード検索",
@@ -575,7 +661,7 @@
     ],
     "aspects": [
       "問いの詳細画面で改行付きメモと関連ストックの追加・解除・選び直しを保存し、再読込後も保持",
-      "本文と保存先は変更されず、通常APIでメモと関連ストックIDを照合。問いの本文編集機能は存在しないため対象外",
+      "本文と保存先は変更されず、通常APIでメモと関連ストックIDを照合。ログイン中に試用URLを開いても試用の本文編集は出ず、本人のメモを通常保存できる",
       "問いの詳細では安全確認待ち・元のストックの制限・版の不一致や競合時の許可を防ぎ、振り返りの問いには安全確認を行わないことをVitestの画面テストで検証"
     ]
   },

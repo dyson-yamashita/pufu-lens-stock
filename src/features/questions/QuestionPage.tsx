@@ -1,4 +1,7 @@
-import { ArrowLeft, ArrowRight, BookOpen, Folder, LoaderCircle, Star } from 'lucide-react';
+import { useTrial } from '../trial/context';
+import { Modal } from '../../components/Modal';
+import QuestionForm from './QuestionForm';
+import { ArrowLeft, ArrowRight, BookOpen, Folder, LoaderCircle, Pencil, Star } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Project, Question, QuestionDetail } from '../../../shared/domain';
 import { pufuDisplayTitle, type PufuSummary } from '../../../shared/pufu';
@@ -44,6 +47,8 @@ export default function QuestionPage({
   onLoaded?: () => void;
 }) {
   useLanguage();
+  const trial = useTrial();
+  const [editing, setEditing] = useState(false);
   const [question, setQuestion] = useState<QuestionDetail>();
   const [tab, setTab] = useState<ReturnType<typeof detailTabs>[number][0]>('body');
   const tabsId = useId();
@@ -68,10 +73,12 @@ export default function QuestionPage({
       const canUseResponse = () =>
         !controller.signal.aborted && version === detailsVersion.current && version % 2 === 0;
       try {
-        const result = await api<{
-          question: QuestionDetail;
-          pufus: PufuSummary[];
-        }>(`/api/v1/questions/${encodeURIComponent(id)}`, { signal: controller.signal });
+        const result = trial
+          ? trial.question(id)
+          : await api<{
+              question: QuestionDetail;
+              pufus: PufuSummary[];
+            }>(`/api/v1/questions/${encodeURIComponent(id)}`, { signal: controller.signal });
         if (canUseResponse()) {
           setQuestion(result.question);
           setPufus(result.pufus);
@@ -88,6 +95,7 @@ export default function QuestionPage({
       }
     };
     void load();
+    if (trial) return () => controller.abort();
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void load();
     }, 5000);
@@ -142,7 +150,9 @@ export default function QuestionPage({
           <p>
             {resolving
               ? t('ui.question_page.describe_what_you_want_to_achieve_as_a_task')
-              : t('ui.public_projects.reflect_on_a_question_or_insight_and_take_the')}
+              : trial
+                ? t(pufus.length ? 'trial.question_hint' : 'trial.unlinked_hint')
+                : t('ui.public_projects.reflect_on_a_question_or_insight_and_take_the')}
           </p>
           {!resolving && !isReflection && question?.project_id && (
             <ShareLink
@@ -278,6 +288,16 @@ export default function QuestionPage({
                   }).format(new Date(question.created_at))}
                 </time>
                 <div className="question-card-actions">
+                  {trial && (
+                    <button
+                      type="button"
+                      className="text-link trial-edit-question"
+                      onClick={() => setEditing(true)}
+                    >
+                      <Pencil size={16} aria-hidden="true" />
+                      {t('trial.edit')}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="question-favorite"
@@ -293,11 +313,13 @@ export default function QuestionPage({
                       setFavoriteBusy(true);
                       setError('');
                       try {
-                        const result = await send<Pick<Question, 'is_favorite'>>(
-                          `/api/v1/questions/${encodeURIComponent(id)}/favorite`,
-                          { is_favorite: !question.is_favorite },
-                          'PATCH',
-                        );
+                        const result = trial
+                          ? trial.updateQuestion(id, { is_favorite: question.is_favorite ? 0 : 1 })
+                          : await send<Pick<Question, 'is_favorite'>>(
+                              `/api/v1/questions/${encodeURIComponent(id)}/favorite`,
+                              { is_favorite: !question.is_favorite },
+                              'PATCH',
+                            );
                         setQuestion(
                           (current) => current && { ...current, is_favorite: result.is_favorite },
                         );
@@ -319,6 +341,20 @@ export default function QuestionPage({
               </div>
             </article>
           </div>
+          {trial && editing && (
+            <Modal title={t('trial.edit')} onClose={() => setEditing(false)}>
+              <QuestionForm
+                projects={projects}
+                projectId={question.project_id}
+                initialQuestion={question}
+                onDone={() => {
+                  setQuestion(trial.question(id).question);
+                  setEditing(false);
+                  onUpdated();
+                }}
+              />
+            </Modal>
+          )}
           {resolving ? (
             <PufuForm
               projects={projects}
@@ -339,7 +375,7 @@ export default function QuestionPage({
                 <div className="section-head pufu-list-heading">
                   <div>
                     <h2>{t('ui.public_projects.pufu_for_this_question_or_insight')}</h2>
-                    {!isReflection && (
+                    {!trial && !isReflection && (
                       <p>
                         {t('ui.question_page.create_ideas_for_each_task_and_develop_them_through')}
                       </p>
@@ -371,12 +407,20 @@ export default function QuestionPage({
                 ) : (
                   <div className="pufu-empty">
                     <p>{t('ui.public_projects.no_pufu_for_this_question_or_insight_yet')}</p>
-                    {!isReflection && (
+                    {trial && (
+                      <a
+                        className="text-link"
+                        href={`#pufus/${encodeURIComponent(question.project_id ?? '')}`}
+                      >
+                        {t('trial.open_pufus')}
+                      </a>
+                    )}
+                    {!trial && !isReflection && (
                       <p>{t('ui.question_page.create_actionable_ideas_from_a_task_you_want_to')}</p>
                     )}
                   </div>
                 )}
-                {!isReflection && (
+                {!trial && !isReflection && (
                   <div className="question-resolve-action">
                     <button
                       className="button primary"
@@ -415,9 +459,16 @@ export default function QuestionPage({
                     detailsVersion.current += 1;
                     setSaving(true);
                     try {
-                      const result = await send<{
-                        question: QuestionDetail;
-                      }>(`/api/v1/questions/${encodeURIComponent(id)}`, input, 'PATCH');
+                      const result = trial
+                        ? {
+                            question: trial.updateQuestion(id, {
+                              note: input.note,
+                              stock_ids: input.stock_ids,
+                            }),
+                          }
+                        : await send<{
+                            question: QuestionDetail;
+                          }>(`/api/v1/questions/${encodeURIComponent(id)}`, input, 'PATCH');
                       setQuestion(result.question);
                       onUpdated();
                     } finally {
@@ -427,44 +478,50 @@ export default function QuestionPage({
                   }}
                 />
               </div>
-              <DeleteAction
-                label={t(
-                  isReflection
-                    ? 'ui.question_page.remove_from_list'
-                    : 'ui.question_page.delete_question_or_insight',
-                )}
-                title={t(
-                  isReflection
-                    ? 'ui.question_page.remove_question_from_list'
-                    : 'ui.question_page.delete_this_question_or_insight',
-                )}
-                disabled={deleting || favoriteBusy || saving}
-                onDelete={async () => {
-                  setDeleting(true);
-                  try {
-                    await api(`/api/v1/questions/${encodeURIComponent(id)}`, { method: 'DELETE' });
-                    onDeleted();
-                  } finally {
-                    setDeleting(false);
-                  }
-                }}
-              >
-                <p className="delete-target">
-                  {question.text ||
-                    (question.status === 'queued'
-                      ? t('ui.question_page.question_or_insight_awaiting_generation')
-                      : t('ui.question_page.question_or_insight_generating_or_failed'))}
-                </p>
-                <p>
-                  {t('ui.question_page.project')}
-                  {question.project_name}
-                </p>
-                {!isReflection && (
-                  <p>
-                    {t('ui.question_page.delete_this_question_or_insight_and_its_comments_related')}
+              {!trial && (
+                <DeleteAction
+                  label={t(
+                    isReflection
+                      ? 'ui.question_page.remove_from_list'
+                      : 'ui.question_page.delete_question_or_insight',
+                  )}
+                  title={t(
+                    isReflection
+                      ? 'ui.question_page.remove_question_from_list'
+                      : 'ui.question_page.delete_this_question_or_insight',
+                  )}
+                  disabled={deleting || favoriteBusy || saving}
+                  onDelete={async () => {
+                    setDeleting(true);
+                    try {
+                      await api(`/api/v1/questions/${encodeURIComponent(id)}`, {
+                        method: 'DELETE',
+                      });
+                      onDeleted();
+                    } finally {
+                      setDeleting(false);
+                    }
+                  }}
+                >
+                  <p className="delete-target">
+                    {question.text ||
+                      (question.status === 'queued'
+                        ? t('ui.question_page.question_or_insight_awaiting_generation')
+                        : t('ui.question_page.question_or_insight_generating_or_failed'))}
                   </p>
-                )}
-              </DeleteAction>
+                  <p>
+                    {t('ui.question_page.project')}
+                    {question.project_name}
+                  </p>
+                  {!isReflection && (
+                    <p>
+                      {t(
+                        'ui.question_page.delete_this_question_or_insight_and_its_comments_related',
+                      )}
+                    </p>
+                  )}
+                </DeleteAction>
+              )}
             </>
           )}
         </>

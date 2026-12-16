@@ -1,6 +1,12 @@
+import { useTrial } from '../trial/context';
 import { CircleHelp, LoaderCircle } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
-import { userQuestionSchema, type Project, type Question } from '../../../shared/domain';
+import {
+  userQuestionSchema,
+  type Project,
+  type Question,
+  type QuestionDetail,
+} from '../../../shared/domain';
 import { applicationError, t, useLanguage } from '../../i18n/i18n';
 import { createRequestId, send } from '../../lib/api';
 import RelationPicker, { type RelationOption } from '../relations/RelationPicker';
@@ -8,17 +14,25 @@ export default function QuestionForm({
   projects,
   projectId,
   initialStock,
+  initialQuestion,
   onDone,
 }: {
-  projects: Project[];
+  projects: Pick<Project, 'name' | 'id'>[];
+  initialQuestion?: QuestionDetail;
   projectId: string | null;
   initialStock?: RelationOption;
   onDone: (projectId: string) => void;
 }) {
   useLanguage();
+  const trial = useTrial();
+  const projectFieldId = initialQuestion ? 'edit-question-project' : 'question-project';
   const [project, setProject] = useState(projectId ?? projects[0]?.id ?? '');
-  const [stocks, setStocks] = useState<RelationOption[]>(initialStock ? [initialStock] : []);
-  const [text, setText] = useState('');
+  const [stocks, setStocks] = useState<RelationOption[]>(
+    () =>
+      initialQuestion?.stocks?.map(({ id, title }) => ({ id, label: title })) ??
+      (initialStock ? [initialStock] : []),
+  );
+  const [text, setText] = useState(initialQuestion?.text ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const key = useRef(createRequestId());
@@ -35,9 +49,17 @@ export default function QuestionForm({
       setError(applicationError(result.error.issues[0].message));
       document
         .getElementById(
-          result.error.issues[0].path[0] === 'project_id' ? 'question-project' : 'question-text',
+          result.error.issues[0].path[0] === 'project_id' ? projectFieldId : 'question-text',
         )
         ?.focus();
+      return;
+    }
+    if (trial) {
+      const { text, stock_ids = [] } = result.data;
+      const question = initialQuestion
+        ? trial.updateQuestion(initialQuestion.id, { text, stock_ids })
+        : trial.addQuestion(text, stock_ids).question;
+      onDone(question.project_id);
       return;
     }
     setBusy(true);
@@ -53,13 +75,15 @@ export default function QuestionForm({
     }
   };
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} autoComplete={trial ? 'off' : undefined}>
       <p className="form-intro">
-        {t('ui.question_form.save_your_own_question_or_insight_in_a_project')}
+        {trial
+          ? t('trial.unsaved')
+          : t('ui.question_form.save_your_own_question_or_insight_in_a_project')}
       </p>
-      <label htmlFor="question-project">{t('ui.app.projects')}</label>
+      <label htmlFor={projectFieldId}>{t('ui.app.projects')}</label>
       <select
-        id="question-project"
+        id={projectFieldId}
         value={project}
         disabled={busy || !projects.length}
         onChange={(event) => {
@@ -118,13 +142,20 @@ export default function QuestionForm({
         </p>
       )}
       <div className="form-actions">
-        <button className="button primary" disabled={busy || !project}>
+        <button
+          className="button primary"
+          disabled={busy || !project || (!!initialQuestion && !text.trim())}
+        >
           {busy ? (
             <LoaderCircle className="spin" size={17} aria-hidden="true" />
           ) : (
             <CircleHelp size={17} aria-hidden="true" />
           )}
-          {busy ? t('ui.app.saving') : t('ui.app.add_question_or_insight')}
+          {initialQuestion
+            ? t('trial.apply')
+            : busy
+              ? t('ui.app.saving')
+              : t('ui.app.add_question_or_insight')}
         </button>
       </div>
     </form>

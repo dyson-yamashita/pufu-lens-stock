@@ -1,3 +1,4 @@
+import { useTrial } from '../trial/context';
 import { LoaderCircle, Star } from 'lucide-react';
 import { useState } from 'react';
 import type { PufuSummary } from '../../../shared/pufu';
@@ -16,6 +17,7 @@ export default function PufuFavoriteButton({
   onBusyChange: (busy: boolean) => void;
 }) {
   useLanguage();
+  const trial = useTrial();
   const [busy, setBusy] = useState(false);
   return (
     <button
@@ -32,11 +34,13 @@ export default function PufuFavoriteButton({
         onBusyChange(true);
         onError('');
         try {
-          const saved = await send<Favorite>(
-            `/api/v1/pufus/${encodeURIComponent(pufu.id)}/favorite`,
-            { is_favorite: !pufu.is_favorite },
-            'PATCH',
-          );
+          const saved = trial
+            ? trial.updatePufu(pufu.id, { is_favorite: pufu.is_favorite ? 0 : 1 })
+            : await send<Favorite>(
+                `/api/v1/pufus/${encodeURIComponent(pufu.id)}/favorite`,
+                { is_favorite: !pufu.is_favorite },
+                'PATCH',
+              );
           onSaved(saved);
         } catch (error) {
           onError(applicationError((error as Error).message));

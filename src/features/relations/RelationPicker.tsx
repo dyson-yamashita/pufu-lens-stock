@@ -1,3 +1,4 @@
+import { useTrial } from '../trial/context';
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { applicationError, t, useLanguage } from '../../i18n/i18n';
@@ -22,6 +23,7 @@ export default function RelationPicker({
   single?: boolean;
 }) {
   useLanguage();
+  const trial = useTrial();
   const id = useId();
   const label = kind === 'stocks' ? t('ui.app.stocks') : t('ui.app.questions_insights');
   const [query, setQuery] = useState('');
@@ -45,23 +47,27 @@ export default function RelationPicker({
     setLoading(true);
     const params = new URLSearchParams({ project_id: projectId, q: search, page: String(page) });
     if (kind === 'questions') params.set('status', 'ready');
-    void api<{
+    const load = (): Promise<{
       stocks?: {
         id: string;
         title: string;
       }[];
       questions?: {
         id: string;
-        text: string;
+        text: string | null;
       }[];
       total: number;
-    }>(`/api/v1/${kind}?${params}`, { signal: controller.signal })
+    }> =>
+      trial
+        ? Promise.resolve(trial[kind](params))
+        : api(`/api/v1/${kind}?${params}`, { signal: controller.signal });
+    void load()
       .then((result) => {
         if (controller.signal.aborted) return;
         setItems(
           kind === 'stocks'
             ? (result.stocks ?? []).map((item) => ({ id: item.id, label: item.title }))
-            : (result.questions ?? []).map((item) => ({ id: item.id, label: item.text })),
+            : (result.questions ?? []).map((item) => ({ id: item.id, label: item.text ?? '' })),
         );
         setTotal(result.total);
         setError('');

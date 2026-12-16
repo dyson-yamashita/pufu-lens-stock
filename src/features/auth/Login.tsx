@@ -18,6 +18,7 @@ import LanguageSelect from '../../i18n/LanguageSelect';
 import LegalLinks from '../legal/LegalLinks';
 import FeaturedPublicProjects from '../public-projects/FeaturedPublicProjects';
 import ThemeToggle from '../settings/ThemeToggle';
+import { trialHref } from '../trial/context';
 import HomeSections from './HomeSections';
 import pufiCardImage from './pufi-card.webp';
 
@@ -66,6 +67,10 @@ export function Login({ config, onLogin }: { config: Config; onLogin: () => Prom
             {t('home.description_body')}
           </p>
           <div className="login-actions">
+            <a className="button secondary" href={trialHref}>
+              {t('trial.try')}
+              <ArrowRight size={18} aria-hidden="true" />
+            </a>
             <a
               className={`button primary google-button ${!config.googleConfigured ? 'disabled' : ''}`}
               href={config.googleConfigured ? '/api/auth/google' : undefined}

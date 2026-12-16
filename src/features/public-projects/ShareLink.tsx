@@ -12,6 +12,7 @@ import type { ShareTarget } from '../../../shared/resonance-tags';
 import { isYouTubeUrl, youtubeDisplayTitle } from '../../../shared/youtube';
 import { Spinner } from '../../components/Spinner';
 import { t, useLanguage } from '../../i18n/i18n';
+import { useTrial } from '../trial/context';
 import { ShareActions } from './ShareActions';
 import { useResource } from './useResource';
 
@@ -52,6 +53,7 @@ function shareHeadline(content: PublicShareContent) {
 }
 
 export function ShareLink({ source, ...buttonProps }: ShareLinkProps) {
+  if (useTrial()) return null;
   return 'projectId' in source ? (
     <OwnerShareLink key={source.projectId} {...buttonProps} projectId={source.projectId} />
   ) : (
