@@ -68,6 +68,7 @@
         "tests/mcp-oauth.test.ts",
         "tests/mcp-connection-settings.test.ts",
         "tests/text-stocks.test.ts",
+        "tests/quint-stock-move.test.ts",
         "tests/mcp.test.ts",
         "tests/mcp-pufu-phases.test.ts",
         "tests/mcp-memory.test.ts",

@@ -30,6 +30,24 @@
       "old": "projectMemoryRevision := s.projectMemoryRevision + 1",
       "new": "projectMemoryRevision := s.projectMemoryRevision",
       "theorem": "successful_edit_invalidates_memory"
+    },
+    {
+      "name": "B15-move-article-only",
+      "old": "t.article == m.source.article || t.key == m.source.key)",
+      "new": "t.article == m.source.article)",
+      "theorem": "duplicate_move_denied"
+    },
+    {
+      "name": "B15-move-owner",
+      "old": "m.targetOwner == user && m.expectedVersion",
+      "new": "m.expectedVersion",
+      "theorem": "foreign_target_denied"
+    },
+    {
+      "name": "B15-move-version",
+      "old": "m.expectedVersion == s.version &&",
+      "new": "true &&",
+      "theorem": "stale_move_denied"
     }
   ]
 }

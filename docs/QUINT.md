@@ -1,0 +1,33 @@
+# Quintで反例を探してVitestで再生する
+
+[テキスト保存の仕様](SPEC.md#api)に沿って、同じ内容のテキストを同じプロジェクトへ二重保存しないことを[移動モデル](../tests/models/StockMove.qnt)で検査する。[回帰テスト](../tests/quint-stock-move.test.ts)では反例の操作順と具体値を固定し、実際のAPIとローカルD1で照合する。
+
+## 通常の検査
+
+リポジトリのルートで `pnpm install --frozen-lockfile` を実行する。Quintは開発依存に固定している。
+
+- `pnpm run quint:check` で型と3つの具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
+- `pnpm run test tests/quint-stock-move.test.ts` で下記の反例と対照例を再生する。通常のCIでも実行し、Javaや反例ファイルは不要。
+- `pnpm run quint:verify` で現行の移動判定を最大4操作までモデル検査する。`pnpm run quint:compare` は本文を直接比較する場合を同じ条件で検査する。どちらもこの範囲で `noDuplicate` の違反なし。モデル検査にはJava 21を用意する。Quint 0.35.0とApalache 0.62.4で確認した。初回はQuintがGitHubから検査ツールをダウンロードする。
+
+## 修正前の反例を再生成する
+
+1. 以前の `stock-move.itf.json` があれば別名で保管する。
+2. `pnpm run quint:verify --step=stepByArticleId` で記事IDだけを比較する旧判定を検査する。`noDuplicate` 違反で終了コード1になり、反例が `stock-move.itf.json` に出力される。ツールの起動失敗でも非ゼロ終了になるため、違反の表示とファイルの生成を確認する。
+3. 別のコマンドとして `pnpm run quint:replay` を実行する。通常のテストに加え、生成した反例の入力値と操作順を修正後のAPIで再生する。重複する移動が409で拒否され、両方の所属が維持されれば成功。
+
+タイトルを「検証メモ」に固定した例。検査器により本文や保存順が変わる場合がある。
+
+| 操作                        | プロジェクトA | プロジェクトB |
+| --------------------------- | ------------- | ------------- |
+| Aに保存                     | 改訂稿        | 空            |
+| Aの本文を編集               | 初稿          | 空            |
+| Bに保存                     | 初稿          | 初稿          |
+| AからBへ移動（修正前、200） | 空            | 初稿、初稿    |
+| AからBへ移動（修正後、409） | 初稿          | 初稿          |
+
+[本文編集](../server/features/stocks/text-stock-content.ts)は他の保存先への編集の波及を防ぐため、記事の識別子に `:edited:` と固有値を付ける。修正前は記事IDが異なると移動できた。[移動処理](../server/api/routes/stock-details.ts)は更新の確定時にこの接尾辞を除き、[新規保存](../server/api/routes/stock-collection.ts)と同じタイトル・本文・要約設定の組み合わせを照合する。
+
+## 検査の範囲
+
+Quintでは本人の2プロジェクト、各1件のテキスト、同じ明示タイトル、要約あり、本文2種類、移動元だけの編集と1回の移動を扱う。保存キーの衝突がないと仮定する。ITFの再生は保存2回・移動元の編集1回・移動1回の反例に対応する。別タイトル、要約設定の違い、移動先の同時編集や拒否時の副作用は[実装テスト](../tests/text-stocks.test.ts)で、移動の許可・拒否条件は[LeanのB15](../formal/verification/specs/text-stock.md)でも検証する。

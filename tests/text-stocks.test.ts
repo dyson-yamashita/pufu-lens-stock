@@ -163,6 +163,103 @@ describe('URLとテキストのストック', () => {
     );
   });
 
+  // 移動の事前照会とD1バッチの間で、別のAPIによる変更を確定する。
+  function beforeMoveCommit(change: () => Promise<void>) {
+    const db = app.env.DB;
+    app.env.DB = {
+      prepare: db.prepare.bind(db),
+      batch: async (statements: D1PreparedStatement[]) => {
+        app.env.DB = db;
+        await change();
+        return db.batch(statements);
+      },
+    } as D1Database;
+  }
+
+  it('他人の保存先や移動元の版が変わった場合は移動せず、先に確定したメモを保持する', async () => {
+    const { id } = (await (await save()).json()) as { id: string };
+    const update = (project_id: string, note: string) =>
+      app.request(`/api/v1/stocks/${id}`, { method: 'PATCH', body: { project_id, note } });
+    expect((await update('bob-project', '未保存')).status).toBe(404);
+    beforeMoveCommit(async () => {
+      expect((await update('alice-project', '先に確定')).status).toBe(200);
+    });
+    expect((await update('alice-second', '古い版')).status).toBe(409);
+    expect((await detail(id)).stock).toMatchObject({
+      project_id: 'alice-project',
+      note: '先に確定',
+    });
+  });
+
+  it('移動の確定直前に移動先の編集で重複したら、メモ・問い・メモリ世代・ジョブを変更しない', async () => {
+    const title = '検証メモ';
+    const { id } = (await (await save({ title, text: '初稿', note: '元のメモ' })).json()) as {
+      id: string;
+    };
+    await run('article');
+    await app.env.DB.batch(legacyQuestionStatements(app.env, id));
+    await run('question', id);
+    const { id: other } = (await (
+      await save({ title, text: '別の本文', project_id: 'alice-second' })
+    ).json()) as { id: string };
+    const { version } = await content(other);
+    const db = app.env.DB;
+    const snapshot = () =>
+      db
+        .prepare(
+          `SELECT s.project_id, s.note, s.mcp_version, q.project_id AS question_project, q.status, q.generation,
+        (SELECT memory_revision FROM projects WHERE id = 'alice-project') AS source_revision,
+        (SELECT memory_revision FROM projects WHERE id = 'alice-second') AS target_revision,
+        (SELECT memory_revision FROM users WHERE id = 'alice') AS user_revision,
+        (SELECT count(*) FROM processing_jobs) AS jobs
+      FROM stocks s JOIN questions q ON q.stock_id = s.id WHERE s.id = ?`,
+        )
+        .bind(id)
+        .first();
+    let before: Awaited<ReturnType<typeof snapshot>> | undefined;
+    beforeMoveCommit(async () => {
+      expect((await edit(other, version, ' 初稿\n')).status).toBe(202);
+      before = await snapshot();
+    });
+    const response = await app.request(`/api/v1/stocks/${id}`, {
+      method: 'PATCH',
+      body: { project_id: 'alice-second', note: '変更しない' },
+    });
+    expect(response.status).toBe(409);
+    expect(before).toMatchObject({
+      project_id: 'alice-project',
+      note: '元のメモ',
+      status: 'ready',
+    });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it.each([
+    { title: '同じ', skip_summary: true, status: 409 },
+    { title: '別のタイトル', skip_summary: true, status: 200 },
+    { title: '同じ', skip_summary: false, status: 200 },
+  ])(
+    '編集済み同士の移動でもタイトル・本文・要約設定で判定する %j',
+    async ({ title, skip_summary, status }) => {
+      const createEdited = async (project_id: string, title: string, skip_summary: boolean) => {
+        const res = await save({ project_id, title, skip_summary });
+        const { id } = (await res.json()) as { id: string };
+        expect((await edit(id, (await content(id)).version, '共通の本文')).status).toBe(202);
+        return id;
+      };
+      const id = await createEdited('alice-project', '同じ', true);
+      await createEdited('alice-second', title, skip_summary);
+      const moved = await app.request(`/api/v1/stocks/${id}`, {
+        method: 'PATCH',
+        body: { project_id: 'alice-second', note: '' },
+      });
+      expect(moved.status).toBe(status);
+      expect((await detail(id)).stock.project_id).toBe(
+        status === 409 ? 'alice-project' : 'alice-second',
+      );
+    },
+  );
+
   it('非公開の保存先から編集しても、同じ文章を保存した公開先の原文は変わらない', async () => {
     const { id } = (await (await save({ skip_summary: true })).json()) as { id: string };
     const { id: publicStockId } = (await (
