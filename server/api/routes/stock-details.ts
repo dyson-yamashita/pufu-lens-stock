@@ -247,7 +247,7 @@ export function registerStockDetailsRoutes(app: Hono<AppEnv>) {
         ? [
             c.env.DB.prepare(
               `UPDATE questions SET status = 'queued', error = NULL, generation = generation + 1, updated_at = ?
-            WHERE stock_id = ? AND source = 'ai'
+            WHERE stock_id = ? AND source = 'ai' AND text_edited = 0
             AND EXISTS (
               SELECT 1 FROM stocks s JOIN articles a ON a.id = s.article_id JOIN projects p ON p.id = s.project_id
               WHERE s.id = questions.stock_id AND s.user_id = ? AND s.mcp_version = ?

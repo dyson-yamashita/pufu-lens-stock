@@ -120,6 +120,11 @@ test('REFLECTION-001 振り返りの問いが届き、見えてきたことと�
   await expect(screen.getByRole('heading', title, { exact: true })).toBeVisible();
   await browser.back();
   await expect(screen.getByRole('heading', '見えてきたこと', { exact: true })).toBeVisible();
+  await screen.getByRole('button', '編集', { exact: true }).click();
+  const edited = '迷った場所をどう確かめる？';
+  await screen.getByLabel('問い・気づき', { exact: true }).fill(edited);
+  await screen.getByRole('button', '変更を保存', { exact: true }).click();
+  await expect(screen.getByRole('heading', edited, { exact: true })).toBeVisible();
   const noteTab = screen.getByRole('tab', 'メモ', { exact: true });
   await noteTab.click();
   const note = '説明を短くする前に、最初の操作で迷う場所を見ておく。';
@@ -128,6 +133,7 @@ test('REFLECTION-001 振り返りの問いが届き、見えてきたことと�
   await screen.getByRole('button', '変更を保存', { exact: true }).click();
   await expect(screen.getByText('メモを保存しました。', { exact: true })).toBeVisible();
   await browser.reload();
+  await expect(screen.getByRole('heading', edited, { exact: true })).toBeVisible();
   await noteTab.click();
   await expect(input).toHaveValue(note);
   const result = await fixture.request(

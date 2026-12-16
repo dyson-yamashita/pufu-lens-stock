@@ -150,3 +150,18 @@ it('生成中にメモを変えたら古い結果を確定せず、新しいメ�
   await run('question', id);
   expect(await question(id)).toMatchObject({ status: 'ready', text: '新しいメモの問い？' });
 });
+
+it('旧AIの問いを本人が書き直した後は短文のメモを変更しても本文を保持する', async () => {
+  const id = await save();
+  const old = await question(id);
+  const path = `/api/v1/questions/${old.id}`;
+  const { question: current } = (await (await app.request(path)).json()) as { question: Question };
+  const text = '共同作業をどこから試す？';
+  const edited = await app.request(path, {
+    method: 'PATCH',
+    body: { text, version: current.mcp_version },
+  });
+  expect(edited.status).toBe(200);
+  expect((await note(id, '試す範囲を決めたい')).status).toBe(200);
+  expect(await question(id)).toMatchObject({ id: old.id, source: 'ai', status: 'ready', text });
+});

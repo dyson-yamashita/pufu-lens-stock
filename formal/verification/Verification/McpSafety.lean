@@ -135,6 +135,48 @@ theorem edit_requires_fresh_approval (item : Item) (version : Nat) (status : Sta
       released (replaceContent item version status) = false := by
   rcases risk with h | h <;> simp [replaceContent, released, h]
 
+-- 通常の問いの本文編集。再判定結果を status とし、版の更新と許可解除を同時に扱う。
+structure Question where
+  state : State
+  text : Nat
+  ready : Bool
+  edited : Bool
+  deriving DecidableEq
+
+def editQuestion (r : Auth.Request) (user expected value : Nat) (status : Status)
+    (q : Question) : Question :=
+  let s := q.state
+  if Auth.apiAllowed { r with method := .patch, route := .questionRead } &&
+      s.target.present && (user == s.owner) && q.ready && (expected == s.target.version) &&
+      (q.text != value || s.target.status != status) then
+    { q with text := value, edited := q.edited || q.text != value
+             state := { s with target := replaceContent s.target (s.target.version + 1) status } }
+  else q
+
+theorem invalid_question_edit_unchanged (r : Auth.Request) (user expected value : Nat)
+    (status : Status) (q : Question)
+    (invalid : Auth.apiAllowed { r with method := .patch, route := .questionRead } = false ∨
+      q.state.target.present = false ∨ user ≠ q.state.owner ∨ q.ready = false ∨
+      expected ≠ q.state.target.version) :
+    editQuestion r user expected value status q = q := by
+  rcases invalid with h | h | h | h | h <;> simp [editQuestion, h]
+
+theorem changed_question_resets_approval (r : Auth.Request) (value : Nat) (status : Status)
+    (q : Question) (access : Auth.apiAllowed { r with method := .patch, route := .questionRead } = true)
+    (present : q.state.target.present = true) (ready : q.ready = true) (changed : q.text ≠ value) :
+    editQuestion r q.state.owner q.state.target.version value status q =
+      { q with text := value, edited := true
+               state := { q.state with target := { q.state.target with
+                 version := q.state.target.version + 1, approved := none, status := status } } } := by
+  simp [editQuestion, replaceContent, access, present, ready, changed]
+
+-- 旧AIの問いの再生成条件のうち、本文編集で変わる部分。
+def queueAfterStockNote (eligible : Bool) (q : Question) : Bool := eligible && !q.edited
+
+theorem edited_question_preserved (eligible : Bool) (q : Question) (edited : q.edited = true) :
+    queueAfterStockNote eligible q = false := by
+  simp [queueAfterStockNote, edited]
+
 -- URL記事の取得・要約失敗は判定を確定しない。現在の版だけが結果を反映できる。
 def complete (item : Item) (generation job : Nat) (result : Option Status) : Item :=
   match result with
@@ -238,6 +280,14 @@ theorem revoked_approval_denied (memory source : McpVisibility.Row) (item : Item
 def web : Auth.Request := ⟨.session, true, true, true, true, .post, .other⟩
 def before : State := ⟨1, ⟨true, 7, .blocked, none⟩, ⟨true, 7, .blocked, none⟩, [],
   ⟨[], [], [7], [3], [5], 1⟩⟩
+
+theorem question_edit_reachable :
+    let q : Question := ⟨(change web 1 7 true before).2, 10, true, false⟩
+    let saved := editQuestion web 1 8 11 .review q
+    saved.text = 11 ∧ released saved.state.target = false ∧
+    queueAfterStockNote true q = true ∧ queueAfterStockNote true saved = false ∧
+    editQuestion web 1 7 11 .review q = q ∧
+    editQuestion { web with kind := .mcp } 1 8 11 .review q = q := by decide
 
 theorem approve_revoke_reachable :
     let after := (change web 1 7 true before).2

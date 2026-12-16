@@ -340,3 +340,31 @@ it('振り返りの問いでは安全確認 API を呼び出さない', async ()
   expect(document.querySelector('.mcp-safety')).toBeNull();
   expect(vi.mocked(api).mock.calls.map(([url]) => url)).not.toContain(safetyPath);
 });
+
+it('MCPの許可を取り消した直後に本文を編集すると、取消後の版で保存する', async () => {
+  Object.defineProperties(window.HTMLElement.prototype, {
+    showModal: { configurable: true, value() {} },
+    close: { configurable: true, value() {} },
+  });
+  mockSafety('approved', ['memory']);
+  await render();
+  const text = '詳しく書き直した問い';
+  vi.mocked(send)
+    .mockResolvedValueOnce({ status: 'review', reasons: ['memory'], version: 'v2' })
+    .mockResolvedValueOnce({ question: { ...question, text, mcp_version: 'v3' } });
+  mockSafety('review', ['memory'], 'v2');
+  await act(async () => document.querySelector<HTMLButtonElement>('.mcp-safety button')!.click());
+  await act(async () => document.querySelector<HTMLButtonElement>('.question-edit')!.click());
+  await input(text, '#question-text');
+  await act(async () =>
+    document
+      .querySelector('dialog form')!
+      .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
+  );
+  expect(send).toHaveBeenLastCalledWith(
+    '/api/v1/questions/question',
+    { text, version: 'v2' },
+    'PATCH',
+  );
+  expect(panel().textContent).toContain(text);
+});

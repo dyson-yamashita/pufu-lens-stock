@@ -90,6 +90,48 @@
       "old": "items.filter released",
       "new": "items.filter (fun _ => true)",
       "theorem": "denied_item_ignored"
+    },
+    {
+      "name": "B19-question-edit-session",
+      "old": "if Auth.apiAllowed { r with method := .patch, route := .questionRead } &&",
+      "new": "if true &&",
+      "theorem": "invalid_question_edit_unchanged"
+    },
+    {
+      "name": "B19-question-edit-owner",
+      "old": "(user == s.owner) && q.ready",
+      "new": "q.ready",
+      "theorem": "invalid_question_edit_unchanged"
+    },
+    {
+      "name": "B19-question-edit-present",
+      "old": "s.target.present && (user == s.owner)",
+      "new": "(user == s.owner)",
+      "theorem": "invalid_question_edit_unchanged"
+    },
+    {
+      "name": "B19-question-edit-ready",
+      "old": "&& q.ready &&",
+      "new": "&&",
+      "theorem": "invalid_question_edit_unchanged"
+    },
+    {
+      "name": "B19-question-edit-version",
+      "old": "(expected == s.target.version)",
+      "new": "true",
+      "theorem": "invalid_question_edit_unchanged"
+    },
+    {
+      "name": "B19-question-edit-mark",
+      "old": "edited := q.edited || q.text != value",
+      "new": "edited := q.edited",
+      "theorem": "changed_question_resets_approval"
+    },
+    {
+      "name": "B19-question-edit-regenerate",
+      "old": "eligible && !q.edited",
+      "new": "eligible",
+      "theorem": "edited_question_preserved"
     }
   ]
 }

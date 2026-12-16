@@ -159,7 +159,7 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await questions.last().click();
   await expect(screen.getByRole('tab', '本文')).toBeVisible();
   await verify();
-  await button('問いを編集').click();
+  await button('編集').click();
   const field = screen.getByLabel('問い・気づき', { exact: true });
   await expect(field).toHaveValue(original);
   await expect(browser.locator('#question-project')).toHaveCount(1);
@@ -229,7 +229,7 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await app.open('/en');
   await screen.getByRole('link', 'Try without signing in', { exact: true }).click();
   await questions.first().click();
-  await button('Edit question').click();
+  await button('Edit').click();
   await screen
     .getByLabel('Questions & insights', { exact: true })
     .fill('private-trial Time to think?');
@@ -359,7 +359,7 @@ signedInTest(
     await screen.getByRole('link', 'ログインなしで試す').click();
     await browser.locator('.question-open').last().click();
     const text = 'private-trial 自分で書き換えた問い';
-    await button('問いを編集').click();
+    await button('編集').click();
     await browser.locator('#question-text').fill(text);
     await button('変更を反映').click();
     await expect(screen.getByRole('heading', text, { exact: true })).toBeVisible();

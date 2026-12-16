@@ -386,6 +386,13 @@ describe('プロジェクトの自動振り返り', () => {
     expect(
       (await app.request(path, { method: 'PATCH', body: { project_id: 'alice-second' } })).status,
     ).toBe(400);
+    const edit = (generation: number, user = 'alice') =>
+      app.request(path, {
+        method: 'PATCH',
+        user,
+        body: { text: '次に何を試す？', previous_text: '以前の問い？', generation },
+      });
+    expect((await edit(1, 'bob')).status).toBe(404);
     const saveNote = (generation: number) =>
       app.request(path, {
         method: 'PATCH',
@@ -398,11 +405,21 @@ describe('プロジェクトの自動振り返り', () => {
       question: { note: '保存済みの回答', reflection_generation: 1 },
     });
     expect((await saveNote(2)).status).toBe(409);
+    expect((await edit(2)).status).toBe(409);
     await db.prepare("UPDATE reflections SET status='ready' WHERE id='old-answer'").run();
     expect((await saveNote(1)).status).toBe(409);
     expect(await (await app.request(path)).json()).toMatchObject({
       question: { note: '保存済みの回答', reflection_generation: 2 },
     });
+    expect((await edit(1)).status).toBe(409);
+    expect(await (await edit(2)).json()).toMatchObject({
+      question: {
+        text: '次に何を試す？',
+        note: '保存済みの回答',
+        discovery_context: legacyDiscovery,
+      },
+    });
+    expect((await edit(2)).status).toBe(409);
     const updated = await saveNote(2);
     expect(await updated.json()).toMatchObject({
       question: { note: '追記した回答', discovery_context: legacyDiscovery },

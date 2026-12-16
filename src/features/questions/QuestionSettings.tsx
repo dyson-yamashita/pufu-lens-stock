@@ -4,6 +4,13 @@ import { useState, type FormEvent } from 'react';
 import type { Project, QuestionDetail } from '../../../shared/domain';
 import { applicationError, t, useLanguage } from '../../i18n/i18n';
 import RelationPicker, { type RelationOption } from '../relations/RelationPicker';
+export type QuestionSettingsInput = {
+  note: string;
+  project_id?: string;
+  stock_ids?: string[];
+  generation?: number;
+};
+
 export default function QuestionSettings({
   question,
   projects,
@@ -13,12 +20,7 @@ export default function QuestionSettings({
   question: QuestionDetail;
   projects: Pick<Project, 'id' | 'name'>[];
   disabled: boolean;
-  onSave: (input: {
-    note: string;
-    project_id?: string;
-    stock_ids?: string[];
-    generation?: number;
-  }) => Promise<void>;
+  onSave: (input: QuestionSettingsInput) => Promise<void>;
 }) {
   useLanguage();
   const trial = useTrial();

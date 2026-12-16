@@ -2,7 +2,11 @@ import { assessment } from '../../features/mcp-safety/assessment';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { questionSettingsSchema, type QuestionDetail } from '../../../shared/domain';
+import {
+  questionSchema,
+  questionSettingsSchema,
+  type QuestionDetail,
+} from '../../../shared/domain';
 import { type PufuSummary } from '../../../shared/pufu';
 import { reflectionDiscoverySchema } from '../../../shared/reflections';
 import type { AppEnv, Env } from '../../env';
@@ -26,10 +30,24 @@ import { ownedProject, ownedQuestion } from '../context';
 import { pufuColumns, questionCardColumns, reflectionQuestionJoins } from '../queries';
 import { body } from '../validation';
 
-const reflectionNoteSchema = z.strictObject({
-  note: questionSettingsSchema.shape.note.unwrap(),
-  generation: z.number().int().positive(),
-});
+// 旧データの mcp_version は初回更新まで空文字。
+const questionPatchSchema = questionSettingsSchema.or(
+  questionSchema.extend({ version: z.string().max(64) }).strict(),
+);
+const reflectionGeneration = z.number().int().positive();
+const reflectionPatchSchema = z
+  .strictObject({
+    note: questionSettingsSchema.shape.note.unwrap(),
+    generation: reflectionGeneration,
+  })
+  .or(
+    questionSchema
+      .extend({
+        generation: reflectionGeneration,
+        previous_text: z.string().max(500),
+      })
+      .strict(),
+  );
 
 async function readReflectionCard(env: Env, reflectionId: string, userId: string) {
   const row = await env.DB.prepare(
@@ -107,24 +125,62 @@ export function registerQuestionDetailsRoutes(app: Hono<AppEnv>) {
     const { user } = principal;
     const reflectionId = reflectionIdForQuestion(principal, c.req.param('id'));
     if (reflectionId !== null) {
-      const data = await body(c, reflectionNoteSchema);
-      const result = await c.env.DB.prepare(
-        `UPDATE reflections SET answer=? WHERE ${ownedReflectionCard} AND generation=? AND status<>'queued'`,
-      )
-        .bind(data.note || null, reflectionId, user.id, data.generation)
-        .run();
+      const data = await body(c, reflectionPatchSchema);
+      const guard = `${ownedReflectionCard} AND generation=? AND status<>'queued'`;
+      const update =
+        'text' in data
+          ? c.env.DB.prepare(`UPDATE reflections SET text=? WHERE ${guard} AND text=?`).bind(
+              data.text,
+              reflectionId,
+              user.id,
+              data.generation,
+              data.previous_text,
+            )
+          : c.env.DB.prepare(`UPDATE reflections SET answer=? WHERE ${guard}`).bind(
+              data.note || null,
+              reflectionId,
+              user.id,
+              data.generation,
+            );
+      const result = await update.run();
       const { question } = await readReflectionCard(c.env, reflectionId, user.id);
       if (!result.meta.changes)
         throw new HTTPException(409, {
           message:
-            question.reflection_generation === data.generation
+            question.reflection_generation === data.generation &&
+            (!('text' in data) || question.text === data.previous_text)
               ? 'このプロジェクトの振り返りを作成中です。完了後にお試しください。'
               : '振り返りが更新されました。再読み込みしてお試しください。',
         });
       return c.json({ question });
     }
-    const data = await body(c, questionSettingsSchema);
+    const data = await body(c, questionPatchSchema);
     const question = await ownedQuestion(c);
+    if ('text' in data) {
+      const updated =
+        data.version === question.mcp_version &&
+        (await c.env.DB.prepare(
+          `UPDATE questions SET text_edited=CASE WHEN text IS NOT ? THEN 1 ELSE text_edited END,
+             text=?, updated_at=?, mcp_status=?, mcp_reasons=?
+           WHERE id=? AND status='ready' AND mcp_version=?
+           AND EXISTS (SELECT 1 FROM projects WHERE id=questions.project_id AND user_id=?)`,
+        )
+          .bind(
+            data.text,
+            data.text,
+            now(),
+            ...assessment(data.text, question.note),
+            question.id,
+            data.version,
+            user.id,
+          )
+          .run());
+      if (!updated || !updated.meta.changes)
+        throw new HTTPException(409, {
+          message: '本文が更新されています。入力内容を控えてからページを再読み込みしてください。',
+        });
+      return c.json({ question: await ownedQuestion(c) });
+    }
     const projectId = data.project_id ?? question.project_id;
     await ownedProject(c.env, user.id, projectId);
     if (question.stock_id && projectId !== question.project_id)

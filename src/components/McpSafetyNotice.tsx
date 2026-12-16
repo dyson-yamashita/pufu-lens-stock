@@ -8,6 +8,7 @@ type Props = {
   id: string;
   version: string;
   disabled: boolean;
+  onVersionChange?: (version: string) => void;
 };
 
 // 表示内容の版が変わったら、開いていた許可確認もリセットする。
@@ -21,7 +22,8 @@ function SafetyReview({
   path,
   version,
   disabled,
-}: Pick<Props, 'kind' | 'version' | 'disabled'> & { path: string }) {
+  onVersionChange,
+}: Pick<Props, 'kind' | 'version' | 'disabled' | 'onVersionChange'> & { path: string }) {
   useLanguage();
   const [safety, setSafety] = useState<McpSafety>();
   const [confirming, setConfirming] = useState(false);
@@ -48,7 +50,9 @@ function SafetyReview({
     setSaving(true);
     try {
       // 許可・取消のたびに版が進む。続けて操作する際は直前の応答の版を使う。
-      setSafety(await send<McpSafety>(path, { version: safety.version, allow }));
+      const updated = await send<McpSafety>(path, { version: safety.version, allow });
+      setSafety(updated);
+      onVersionChange?.(updated.version);
       setConfirming(false);
     } catch (e) {
       setError(

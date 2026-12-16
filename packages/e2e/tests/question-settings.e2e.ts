@@ -1,7 +1,7 @@
 import { expect } from 'e2e';
 import { test } from '../src/fixtures.ts';
 
-test('QUESTION-001 問いのメモと関連ストックを変更し再読込後も本文と設定を保持する', async ({
+test('QUESTION-001 問いの本文・メモ・関連ストックを編集し再読込後も保持する', async ({
   app,
   screen,
   browser,
@@ -66,8 +66,23 @@ test('QUESTION-001 問いのメモと関連ストックを変更し再読込後�
   await app.open(`/?trial=1#question/${question.id}`);
   await expect(screen.getByRole('heading', text, { exact: true })).toBeVisible();
   await expect(browser.locator('.trial-banner')).toHaveCount(0);
-  await expect(screen.getByRole('button', '問いを編集', { exact: true })).toHaveCount(0);
+  const edit = screen.getByRole('button', '編集', { exact: true });
+  await expect(browser.locator('.question-card-actions .lucide-pencil')).toBeVisible();
+  await edit.click();
+  const field = screen.getByLabel('問い・気づき', { exact: true });
+  await expect(field).toHaveValue(text);
+  const save = screen.getByRole('button', '変更を保存', { exact: true });
+  await field.fill('   ');
+  await expect(save).toBeDisabled();
+  const edited = '次にどの記事と比べたいか？';
+  await field.fill(edited);
+  await save.click();
+  await expect(screen.getByRole('heading', edited, { exact: true })).toBeVisible();
+  await browser.reload();
+  await expect(screen.getByRole('heading', edited, { exact: true })).toBeVisible();
+  await expect(browser.locator('.question-detail-source')).toHaveCount(2);
   await screen.getByRole('tab', 'メモ・保存先', { exact: true }).click();
+  await expect(screen.getByLabel('メモ', { exact: true })).toHaveValue(note);
   const signedNote = '試用URLでも本人のメモは通常どおり保存';
   await screen.getByLabel('メモ', { exact: true }).fill(signedNote);
   await screen.getByRole('button', '変更を保存', { exact: true }).click();
@@ -75,7 +90,7 @@ test('QUESTION-001 問いのメモと関連ストックを変更し再読込後�
     screen.getByRole('status').filter({ hasText: 'メモ・保存先・関連を保存しました。' }),
   ).toBeVisible();
   expect((await fixture.request(`/questions/${question.id}`)).question).toMatchObject({
-    text,
+    text: edited,
     note: signedNote,
   });
 });
