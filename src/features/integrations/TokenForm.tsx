@@ -10,6 +10,8 @@ export function TokenForm({ projects }: { projects: Project[] }) {
   useLanguage();
   const [name, setName] = useState('iPhone');
   const [project, setProject] = useState('');
+  // 空文字は全件許可なので、候補から消えた選択を空文字に置き換えない。
+  const missingProject = project !== '' && !projects.some((item) => item.id === project);
   const [days, setDays] = useState<number | null>(90);
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,6 +49,7 @@ export function TokenForm({ projects }: { projects: Project[] }) {
     <form
       onSubmit={async (event) => {
         event.preventDefault();
+        if (missingProject) return;
         setBusy(true);
         setError('');
         try {
@@ -77,6 +80,11 @@ export function TokenForm({ projects }: { projects: Project[] }) {
       />
       <label htmlFor="token-project">{t('ui.app.destination_restriction')}</label>
       <select id="token-project" value={project} onChange={(e) => setProject(e.target.value)}>
+        {missingProject && (
+          <option disabled value={project}>
+            {t('ui.app.select_a_project')}
+          </option>
+        )}
         <option value="">{t('ui.app.all_my_projects')}</option>
         {projects.map((item) => (
           <option key={item.id} value={item.id}>
@@ -97,7 +105,7 @@ export function TokenForm({ projects }: { projects: Project[] }) {
       </select>
       <FormError error={error} />
       <div className="form-actions">
-        <button className="button primary" disabled={busy}>
+        <button className="button primary" disabled={busy || missingProject}>
           {busy ? <Spinner /> : <KeyRound size={17} aria-hidden="true" />}
           {t('ui.app.create')}
         </button>
