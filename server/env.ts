@@ -64,6 +64,7 @@ export type Principal = {
   sessionHash?: string;
   tokenProjectId: string | null;
   tokenProjectIds?: string[] | null;
+  mcpAllProjects?: boolean;
 };
 export type AppEnv = { Bindings: Env; Variables: { principal: Principal } };
 export type Job = {

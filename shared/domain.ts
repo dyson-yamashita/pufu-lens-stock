@@ -162,6 +162,7 @@ export const onboardingSchema = z.strictObject({
   privacy_version: z.literal(legalVersions.privacy),
 });
 export type Project = {
+  archived?: boolean;
   id: string;
   name: string;
   description: string;

@@ -258,6 +258,19 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
       project_ids: [fixture.projectId, second.id],
       scopes: ['projects:read', 'offline_access'],
     });
+    await fixture.request(`/projects/${fixture.projectId}/archive`, 'PATCH', { archived: true });
+    await browser.reload();
+    await expect(row).toContainText('E2E追加プロジェクト');
+    await expect(row).not.toContainText(fixture.projectName);
+    await screen.getByRole('button', '編集', { exact: true }).click();
+    await expect(screen.getByLabel('E2E追加プロジェクト', { exact: true })).toBeChecked();
+    await expect(screen.getByLabel(fixture.projectName, { exact: true })).toHaveCount(0);
+    await screen.getByLabel('連携先の表示名').fill('アーカイブ中の変更');
+    await screen.getByRole('button', '保存', { exact: true }).click();
+    await expect(row).toContainText('アーカイブ中の変更');
+    await fixture.request(`/projects/${fixture.projectId}/archive`, 'PATCH', { archived: false });
+    await browser.reload();
+    await expect(row).toContainText(fixture.projectName);
     await fixture.request(`/mcp/connections/${connections[0].id}`, 'DELETE');
     await screen.getByRole('link', 'スキルのインストール方法').click();
     await expect(browser.locator('#skills')).toBeVisible();

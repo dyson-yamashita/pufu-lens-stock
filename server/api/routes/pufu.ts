@@ -16,7 +16,6 @@ import {
 import type { AppEnv } from '../../env';
 import { readSources } from '../../features/relations/read-sources';
 import {
-  allowedProjectIds,
   projectListFilter,
   projectScopeJson,
   resolveProjectId,
@@ -139,7 +138,7 @@ export function registerPufuRoutes(app: Hono<AppEnv>) {
     const page = Math.max(1, Math.min(5000, Math.trunc(Number(c.req.query('page')) || 1)));
     const sources = readSources(principal);
     const joins = `pufu_scores pf JOIN projects p ON p.id=pf.project_id LEFT JOIN ${sources.questions} q ON q.id=pf.question_id`;
-    const projects = projectListFilter(projectId, allowedProjectIds(principal));
+    const projects = projectListFilter(projectId, principal);
     const where =
       'pf.user_id=? AND p.user_id=? AND ' +
       projects.sql +

@@ -1,4 +1,4 @@
-import { Check, Copy } from 'lucide-react';
+import { Archive, ArchiveRestore, Check, Copy } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { Project } from '../../../shared/domain';
 import {
@@ -31,6 +31,7 @@ export function ProjectForm({
   footprints,
   onDone,
   onDelete,
+  onArchiveChange,
 }: {
   project?: Project;
   footprints?: {
@@ -40,6 +41,7 @@ export function ProjectForm({
   };
   onDone: (id: string, settings: ProjectSettings) => void;
   onDelete: () => void;
+  onArchiveChange?: (archived: boolean) => void;
 }) {
   useLanguage();
   const [name, setName] = useState(project?.name ?? '');
@@ -69,6 +71,7 @@ export function ProjectForm({
   const [backfillError, setBackfillError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [archiveError, setArchiveError] = useState('');
   const [idCopied, setIdCopied] = useState(false);
   const [idCopyError, setIdCopyError] = useState('');
   const generatingFootprints = footprints?.pending === true;
@@ -318,6 +321,43 @@ export function ProjectForm({
       </form>
       {project && (
         <>
+          {onArchiveChange && (
+            <section className="project-archive-settings">
+              <h2 className="section-title">{t('project.archive')}</h2>
+              <p className="project-memory-hint">
+                {t(project.archived ? 'project.restore_hint' : 'project.archive_hint')}
+              </p>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setArchiveError('');
+                  try {
+                    const { archived } = await send<{ archived: boolean }>(
+                      `/api/v1/projects/${project.id}/archive`,
+                      { archived: !project.archived },
+                      'PATCH',
+                    );
+                    onArchiveChange(archived);
+                  } catch (e) {
+                    setArchiveError(applicationError((e as Error).message));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {project.archived ? (
+                  <ArchiveRestore size={17} aria-hidden="true" />
+                ) : (
+                  <Archive size={17} aria-hidden="true" />
+                )}
+                {t(project.archived ? 'project.restore_action' : 'project.archive_action')}
+              </button>
+              <FormError error={archiveError} />
+            </section>
+          )}
           <ProjectPublicationSettings key={project.id} projectId={project.id} />
           <DeleteAction
             summary={t('ui.app.project_deletion')}

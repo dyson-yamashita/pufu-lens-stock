@@ -55,6 +55,7 @@ structure Settings where
 structure Project where
   id : Nat
   owner : Nat
+  archived : Bool
   deriving DecidableEq, Repr
 
 def lookup (rows : List Settings) (g : Grant) : Option Settings :=
@@ -80,8 +81,28 @@ structure Request where
 
 structure Access where
   scopes : List Scope
-  projects : Option (List Nat)
+  projects : List Nat
   deriving DecidableEq, Repr
+
+def eligible (owner : Nat) (selection : Option (List Nat)) (p : Project) : Bool :=
+  p.owner == owner && !p.archived && selection.all (fun ids => ids.contains p.id)
+
+def available (owner : Nat) (selection : Option (List Nat)) (projects : List Project) : List Nat :=
+  (projects.filter (eligible owner selection)).map Project.id
+
+theorem available_only_active_owned (owner id : Nat) (selection : Option (List Nat))
+    (projects : List Project) (h : id ∈ available owner selection projects) :
+    ∃ p ∈ projects, p.id = id ∧ p.owner = owner ∧ p.archived = false ∧
+      (selection = none ∨ ∃ ids, selection = some ids ∧ id ∈ ids) := by
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h
+  obtain ⟨member, ok⟩ := List.mem_filter.mp hp
+  cases selection with
+  | none =>
+    simp [eligible] at ok
+    exact ⟨p, member, rfl, ok.1, ok.2, Or.inl rfl⟩
+  | some ids =>
+    simp [eligible] at ok
+    exact ⟨p, member, rfl, ok.1.1, ok.1.2, Or.inr ⟨ids, rfl, ok.2⟩⟩
 
 def resolve (r : Request) (g : Grant) (rows : List Settings) (projects : List Project) :
     Option Access :=
@@ -90,11 +111,9 @@ def resolve (r : Request) (g : Grant) (rows : List Settings) (projects : List Pr
   else if revoked setting then none
   else
     let scopes := currentScopes g setting
-    match currentProjects g setting with
-    | none => some ⟨scopes, none⟩
-    | some permitted =>
-      let existing := projects.filter (fun p => p.owner == g.owner && permitted.contains p.id)
-      if existing.isEmpty then none else some ⟨scopes, some (existing.map Project.id)⟩
+    let selection := currentProjects g setting
+    let ids := available g.owner selection projects
+    if selection.isSome && ids.isEmpty then none else some ⟨scopes, ids⟩
 
 structure Manager where
   session : Bool
@@ -104,13 +123,31 @@ structure Manager where
   user : Nat
   deriving DecidableEq, Repr
 
-def managerAllowed (m : Manager) (g : Grant) : Bool :=
-  m.session && m.authenticated && m.sameOrigin && m.onboarded && m.user == g.owner
+def mayManage (m : Manager) (owner : Nat) : Bool :=
+  m.session && m.authenticated && m.sameOrigin && m.onboarded && m.user == owner
+
+def managerAllowed (m : Manager) (g : Grant) : Bool := mayManage m g.owner
+
+def setArchive (m : Manager) (p : Project) (value : Bool) : Project :=
+  if mayManage m p.owner then { p with archived := value } else p
+
+theorem archive_denied (m : Manager) (p : Project) (value : Bool)
+    (h : m.session = false ∨ m.authenticated = false ∨ m.sameOrigin = false ∨
+      m.onboarded = false ∨ m.user ≠ p.owner) : setArchive m p value = p := by
+  rcases h with h | h | h | h | h <;> simp [setArchive, mayManage, h]
+
+theorem archive_restore (m : Manager) (p : Project) (owner : Nat)
+    (selection : Option (List Nat)) (h : mayManage m p.owner = true)
+    (active : p.archived = false) :
+    eligible owner selection (setArchive m p true) = false ∧
+    setArchive m (setArchive m p true) false = p := by
+  cases p
+  simp_all [setArchive, eligible]
 
 def projectsOwned (owner : Nat) (selected : Option (List Nat)) (projects : List Project) : Bool :=
   match selected with
   | none => true
-  | some ids => !ids.isEmpty && ids.all (fun id => projects.any (fun p => p.id == id && p.owner == owner))
+  | some ids => !ids.isEmpty && ids.all (fun id => (available owner none projects).contains id)
 
 structure State where
   settings : List Settings
@@ -122,11 +159,19 @@ def replace (g : Grant) (setting : Settings) (rows : List Settings) : List Setti
   setting :: rows.filter (fun s => !(s.owner == g.owner && s.grant == g.id))
 
 def edit (m : Manager) (g : Grant) (scopes : List Scope) (selected : Option (List Nat))
-    (projects : List Project) (s : State) : State :=
+    (projects : List Project) (s : State) (keep : Bool := false) : State :=
   if managerAllowed m g && !revoked (lookup s.settings g) &&
-      scopes.all (fun scope => g.scopes.contains scope) && projectsOwned g.owner selected projects then
-    { s with settings := replace g ⟨g.id, g.owner, scopes, selected, false⟩ s.settings }
+      scopes.all (fun scope => g.scopes.contains scope) && (keep || projectsOwned g.owner selected projects) then
+    let ids := if keep then currentProjects g (lookup s.settings g) else selected
+    { s with settings := replace g ⟨g.id, g.owner, scopes, ids, false⟩ s.settings }
   else s
+
+theorem edit_preserves_selection (m : Manager) (g : Grant) (scopes : List Scope)
+    (projects : List Project) (s : State) :
+    currentProjects g (lookup (edit m g scopes none projects s true).settings g) =
+      currentProjects g (lookup s.settings g) := by
+  unfold edit
+  split <;> simp [lookup, replace, currentProjects]
 
 def revoke (m : Manager) (g : Grant) (s : State) : State :=
   if managerAllowed m g then
@@ -264,19 +309,28 @@ theorem missing_scope_preserves_business (required : Scope) (access : Access) (s
 def grant : Grant := ⟨7, 1, [.projectsRead, .offline], some [10]⟩
 def request : Request := ⟨true, true, true, 1⟩
 def manager : Manager := ⟨true, true, true, true, 1⟩
-def projects : List Project := [⟨10, 1⟩, ⟨20, 1⟩, ⟨30, 2⟩]
+def projects : List Project := [⟨10, 1, false⟩, ⟨20, 1, false⟩, ⟨30, 2, false⟩, ⟨40, 1, true⟩]
 def initial : State := ⟨[], 0, 9⟩
 def changed : State := edit manager grant [.projectsRead, .offline] (some [20]) projects initial
 
 theorem initial_success_example :
-    resolve request grant initial.settings projects = some ⟨[.projectsRead, .offline], some [10]⟩ := by decide
+    resolve request grant initial.settings projects = some ⟨[.projectsRead, .offline], [10]⟩ := by decide
 
 theorem project_change_beyond_initial_grant_example :
-    resolve request grant changed.settings projects = some ⟨[.projectsRead, .offline], some [20]⟩ := by decide
+    resolve request grant changed.settings projects = some ⟨[.projectsRead, .offline], [20]⟩ := by decide
 
 theorem all_projects_setting_example :
     resolve request grant (edit manager grant [.projectsRead] none projects changed).settings projects =
-      some ⟨[.projectsRead], none⟩ := by decide
+      some ⟨[.projectsRead], [10, 20]⟩ := by decide
+
+theorem archived_rejected_example :
+    resolve request grant [⟨7, 1, [.projectsRead], some [40], false⟩] projects = none ∧
+    edit manager grant [.projectsRead] (some [40]) projects initial = initial := by decide
+
+theorem restored_example :
+    let p := setArchive manager ⟨10, 1, false⟩ true
+    resolve request grant [] [p] = none ∧
+    resolve request grant [] [setArchive manager p false] = some ⟨grant.scopes, [10]⟩ := by decide
 
 theorem empty_is_not_all_example :
     resolve request grant [⟨7, 1, [.projectsRead], some [], false⟩] projects = none := by decide
@@ -286,7 +340,7 @@ theorem foreign_project_rejected_example :
 
 theorem foreign_settings_ignored_example :
     resolve request grant [⟨7, 2, [], none, true⟩] projects =
-      some ⟨[.projectsRead, .offline], some [10]⟩ := by decide
+      some ⟨[.projectsRead, .offline], [10]⟩ := by decide
 
 theorem ungranted_scope_removed_example :
     currentScopes grant (some ⟨7, 1, [.projectsRead, .stocksWrite], none, false⟩) =

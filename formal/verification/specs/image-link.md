@@ -20,6 +20,10 @@
 
 新規テストファイルは `tests/boundary-public-verification.test.ts`。既存 `testApp` のRequest/Response入口からルート、Miniflare D1・R2までを通す。描画・発行の重複を避けるため、匿名取得テストでは実スキーマにリンク行と最小のR2内容を用意する。PNG描画や発行の完全経路は既存pufu-image-links/MCPテストを再利用する。R2後の競合は実R2操作を完了した直後にDBで期限を変更し、後続の状態再照会を通す。
 
+## アーカイブ中の画像
+
+`currentMatches` は未アーカイブを要求する。`archived_unreadable` はアーカイブ中の読み取り拒否を示す。発行予約、ready化、GET/HEADのR2前後でこの条件を照合する。[画像リンクテスト](../../../tests/pufu-image-links.test.ts)で発行済みリンクがアーカイブ中に404となり、復元後も元の期限を超えて使えないことを確認する。公開ページの設定は変更しない。
+
 ## 判定時点と保護状態
 
 発行はINSERT時に現在の所有者・project・phase/revision・完成状態・問い関連・scopeと件数を判定する。pending行を先に残すため、R2保存に失敗しても掃除対象を失わない。ready化UPDATEでも期限とcurrentPufuを再評価する。発行失敗後のR2削除・退会時の再掃除、上限/障害時の `assertImageCurrent` による古いBase64拒否は既存テストの確認範囲であり、本モデルの定理には含めない。

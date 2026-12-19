@@ -60,7 +60,7 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
 
   const reload = () => setRefresh((value) => value + 1);
 
-  const applyProjectSettings = (id: string, settings: ProjectSettings) => {
+  const applyProjectSettings = (id: string, settings: ProjectSettings | { archived: boolean }) => {
     projectMutationVersion.current++;
     setProjects((current) =>
       current.map((project) => (project.id === id ? { ...project, ...settings } : project)),
@@ -89,7 +89,10 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
         const [projectData, stockData, memoryData, tokenData] = await Promise.all([
           trial
             ? trial.projects()
-            : api<{ projects: Project[] }>('/api/v1/projects?include_reflections=true', options),
+            : api<{ projects: Project[] }>(
+                '/api/v1/projects?include_reflections=true&include_archived=true',
+                options,
+              ),
           showStockList
             ? trial
               ? trial.stocks(params)

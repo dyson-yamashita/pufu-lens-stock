@@ -1,14 +1,21 @@
 # B03 MCP接続設定・失効・refresh
 
-対象モデルは [Connection.lean](../Verification/Connection.lean)。製品コードの仕様は変更しない。
+対象モデルは [Connection.lean](../Verification/Connection.lean)。
 
 ## 実装から確認した境界
 
-- [oauth.ts](../../../server/mcp/oauth.ts)の接続管理入口は本人セッション・onboarding・変更時のOrigin確認を要求し、本人のgrant一覧から対象を解決する。PATCHはscopeを元grantの部分集合に制限する。projectは本人所有のものを選び直せる。初回認可projectからの拡張禁止という制約はない。`null`は今後作成するものも含む全件、空配列の登録は400。
-- [handleMcp](../../../server/mcp/server.ts)はprops形式、OAuth認証、現在のユーザー存在/onboarding、unwrapToken結果とユーザー一致を確認する。[getMcpConnectionSettings](../../../server/mcp/connection-settings.ts)はuser/grant双方をキーに照会する。失効tombstoneなら401。scopeは認証scopeと最新設定の積集合。projectは最新設定を優先し、現在本人が所有するprojectだけに絞る。制限付き集合が空なら403とし、全件へ戻さない。
+- [oauth.ts](../../../server/mcp/oauth.ts)の接続管理入口は本人セッション・onboarding・変更時のOrigin確認を要求し、本人のgrant一覧から対象を解決する。PATCHはscopeを元grantの部分集合に制限する。projectは本人所有の未アーカイブのものを選び直せる。初回認可projectからの拡張禁止という制約はない。`null`は今後作成するものも含む全件、空配列の登録は400。
+- [handleMcp](../../../server/mcp/server.ts)はprops形式、OAuth認証、現在のユーザー存在/onboarding、unwrapToken結果とユーザー一致を確認する。[getMcpConnectionSettings](../../../server/mcp/connection-settings.ts)はuser/grant双方をキーに照会する。失効tombstoneなら401。scopeは認証scopeと最新設定の積集合。projectは最新設定を優先し、現在本人が所有する未アーカイブのprojectだけに絞る。制限付き集合が空なら403とし、全件へ戻さない。
 - [tool-context.run](../../../server/mcp/tool-context.ts)がツール別scopeを確認し、不足時は実API処理を呼ばず403を返す。API許可表や各所有者検査も別途適用される。
 - DELETEはDBにrevokedのtombstoneと空scopeを書いてからproviderのgrantを失効する。PATCHのUPSERTは既存tombstoneを復活させない。OAuthの`tokenExchangeCallback`も最新設定のrevokedを読み、refreshでは最新設定（設定なしなら元scope）にoffline_accessがなければ拒否する。callback自体は、設定ありの場合に元scopeのoffline_accessを再検査して拒否するわけではない。返す`refreshTokenTTL`は元scopeと最新設定の双方にoffline_accessがあるときだけ30日、それ以外は0。
 - `@cloudflare/workers-oauth-provider`の`handleAuthorizationCodeGrant`はcallbackに保存済みの`grantData.scope`を渡し、TTL=0ならrefresh tokenと`refreshTokenId`を発行・保存しない。`handleRefreshTokenGrant`は保存済みcurrent/previous tokenとの照合、client、期限、unwrapをcallbackより前に検証し、callbackの`scope`には保存grantのscopeを渡す。要求の`scope`から作る`requestedScope`は別引数であり、元grantを書き換えない。refresh時はcallbackのTTL=0だけで拒否されるわけではなく、元offlineなしの要求を入口で遮る根拠は、初回発行時に有効なrefresh credentialが作られないことにある。
+
+## アーカイブと復元
+
+- [アーカイブAPI](../../../server/api/routes/projects.ts)の `setArchive` はWebセッション・認証・Origin・登録完了とUPDATE時の所有者一致を条件に、指定の状態だけを保存する。`archive_denied` と `archive_restore` は拒否時の不変性、成功時の除外と復元を扱う。モデルではIDが一意な既存行と有効な真偽値を前提とする。
+- [activeMcpProjects](../../../server/mcp/connection-settings.ts) に対応する `available_only_active_owned` は、全件・選択の両方で、解決したIDに所有者・未アーカイブ・選択範囲を満たす行があることを示す。許可の保存値と各要求の実効IDを分ける。全件許可で実効IDが0件なら空の一覧、個別許可で0件なら403。`archived_rejected_example` と `restored_example` で拒否と復元の到達性を示す。
+- アーカイブ操作は接続設定を変更しない。`edit_preserves_selection` は名前・scopeだけの保存（`keep_projects`）で初回認可または直近設定の対象を維持することを示す。対象を明示的に選び直した場合はその設定に従う。MCPは各要求の許可先照会時に判定し、照会後の書込確定・応答までに状態が変わっても実行中要求の取消しは保証しない。画像リンクの再照会は[B07](image-link.md)を参照。
+- [実APIテスト](../../../tests/project-archive.test.ts)で本人の変更・再送、他人とトークンの拒否、全件と個別の検索・詳細・書き込みと復元を確認する。拒否でプロジェクトやストック、版・関連・履歴・接続設定を変更しない。認証利用記録と診断ログは保護対象外。個々の副作用すべての同値性は証明しない。[OAuth](../../../tests/mcp-oauth.test.ts)と[接続設定](../../../tests/mcp-connection-settings.test.ts)で候補表示・直接指定の拒否・空集合と設定保持を照合する。
 
 ## モデルと状態遷移
 

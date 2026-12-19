@@ -121,12 +121,14 @@ export default function McpConnections() {
                       <strong>{connection.client_name}</strong>
                       <p>
                         {connection.project_ids
-                          ? (
-                              connection.projects ??
-                              connection.project_ids.map((id) => ({ id, name: id }))
-                            )
-                              .map((project) => project.name)
-                              .join(t('ui.comments.separator'))
+                          ? connection.project_ids.length === 0
+                            ? t('ui.mcp_connections.no_projects')
+                            : (
+                                connection.projects ??
+                                connection.project_ids.map((id) => ({ id, name: id }))
+                              )
+                                .map((project) => project.name)
+                                .join(t('ui.comments.separator'))
                           : (connection.project_name ?? t('ui.app.all_projects'))}
                       </p>
                       <p>

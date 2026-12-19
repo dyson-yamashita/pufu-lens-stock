@@ -89,6 +89,19 @@
 .project-nav {
   font-size: 12px;
 }
+.project-archive summary {
+  cursor: pointer;
+  list-style: none;
+}
+.project-archive summary::-webkit-details-marker {
+  display: none;
+}
+.project-archive[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.project-archive .project-nav {
+  padding-left: 32px;
+}
 .project-dot {
   width: 8px;
   height: 8px;

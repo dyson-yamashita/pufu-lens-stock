@@ -99,6 +99,7 @@ it('編集のキャンセルと保存失敗後の再試行を扱い、保存結�
     id: 'edit-connection',
     client_name: 'ChatGPT',
     project_id: null,
+    project_ids: null,
     project_name: null,
     scopes: ['projects:read'],
     authorized_scopes: ['projects:read', 'stocks:read'],
@@ -159,7 +160,7 @@ it('編集のキャンセルと保存失敗後の再試行を扱い、保存結�
       method: 'PATCH',
       body: JSON.stringify({
         client_name: 'ChatGPT',
-        project_ids: null,
+        keep_projects: true,
         scopes: ['projects:read'],
       }),
     });

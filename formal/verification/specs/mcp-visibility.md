@@ -8,10 +8,12 @@
 - 詳細は [ownedStock / ownedQuestion / ownedPufu](../../../server/api/context.ts)、メモリは本人のプロジェクト取得、コメントは [targetQuery](../../../server/features/comments/comments.ts) で所有者と許可プロジェクトを調べる。コメント一覧・保存SQLは同じ対象条件を再利用する。
 - [project-access](../../../server/features/projects/project-access.ts) の `null` は本人の全プロジェクト、空配列は許可なし。選択済みの複数プロジェクトはそれぞれ集合の要素として扱う。
 - stocks/questions/pufusの一覧は所有者・許可プロジェクト・明示指定先・全体一覧表示設定を**ページ分割、総数、意味検索候補の前**に適用する。本人所有の非表示プロジェクトも明示指定または接続先選択があれば一覧対象になる。projects一覧は非表示先も含む。
-- [handleMcp](../../../server/mcp/server.ts) は接続設定読込時に許可先を本人所有の現存プロジェクトと照合し、現存する許可先が空ならHTTP403で入口を拒否する。認証後に接続が失効・範囲変更された実行中要求の強制取消しは証明しない。
+- [handleMcp](../../../server/mcp/server.ts) は接続設定読込時に許可先を[B03](connection.md)で解決する本人所有の未アーカイブのプロジェクトに絞り、個別許可で実効対象が空ならHTTP403で入口を拒否する。認証後に接続が失効・範囲変更された実行中要求の強制取消しは証明しない。
 - [問い一覧GET](../../../server/api/routes/question-collection.ts) と [問い詳細GET](../../../server/api/routes/question-details.ts) は、取得結果に基づいて `waitUntil` にジョブ処理を渡す直前に、OAuth認証後にサーバーが決定した `principal.kind` を参照する。MCPは保存済みの問い・関連プ譜と処理状態を返す。Webはこれまでどおり、一覧のページ内の問い、または詳細の問い・関連プ譜に `queued`／`generating` があれば [dispatchJobs](../../../server/infrastructure/jobs/jobs.ts) を呼ぶ。保存経路とCronの起動は別の入口で行う。
 
 ## モデルと保護状態
+
+B05ではB03のアーカイブ除外を通過した行を扱う。モデルの全件許可は実装の `mcpAllProjects` に対応し、実効IDが1件でも明示選択として扱わない。
 
 `Principal` は本人ID・scopeのリスト・任意の許可プロジェクトID集合を持つ。`Row` は所有者・プロジェクト・表示設定・私的データを持つ。`access` はscope包含、owner一致、project包含を独立に計算し、`detail` は通過した行のデータだけを返す。
 

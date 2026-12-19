@@ -115,7 +115,7 @@ export default function App({
   } = navigation;
   const {
     refresh,
-    projects,
+    projects: allProjects,
     applyProjectSettings,
     stocks,
     savingStockFavorites,
@@ -128,6 +128,9 @@ export default function App({
     renameStock,
     evidence,
   } = data;
+  const projects = allProjects.filter(
+    (project) => !project.archived || project.id === route.projectId,
+  );
   const firstStepsDone: [boolean, boolean, boolean] = [
     projects.length > 0,
     projects.some((project) => project.count > 0),
@@ -224,7 +227,7 @@ export default function App({
         />
       )}
       <AppSidebar
-        projects={projects}
+        projects={allProjects}
         mobileNav={mobileNav}
         sidebarOpen={sidebarOpen}
         isMobile={isMobile}
@@ -244,7 +247,7 @@ export default function App({
       />
       <main className="workspace" inert={isMobile && mobileNav}>
         <AppBreadcrumbs
-          projects={projects}
+          projects={allProjects}
           questionListContext={questionListContext}
           stockFlow={stockFlow}
           route={route}
@@ -405,7 +408,9 @@ export default function App({
                   <StockDetail
                     key={openedStock.id}
                     stock={openedStock}
-                    projects={projects}
+                    projects={allProjects.filter(
+                      (project) => !project.archived || project.id === openedStock.project_id,
+                    )}
                     initialTab={stockOrigin.tab}
                     refresh={refresh}
                     onArticleRetry={reload}
@@ -490,6 +495,14 @@ export default function App({
                     applyProjectSettings(id, settings);
                     completed(t('ui.app.project_settings_saved'));
                   }}
+                  onArchiveChange={(archived) => {
+                    applyProjectSettings(selected.id, { archived });
+                    completed(t(archived ? 'project.archived' : 'project.restored'));
+                    if (archived) {
+                      filterProject(null);
+                      navigate('stocks');
+                    }
+                  }}
                   onDelete={() => {
                     completed(t('ui.app.project_deleted'));
                     filterProject(null);
@@ -525,7 +538,7 @@ export default function App({
             <Integrations tab={integrationTab} onSelect={navigate}>
               <Shortcuts
                 baseUrl={config?.appUrl ?? window.location.origin}
-                projects={projects}
+                projects={allProjects}
                 tokens={tokens}
                 onCreate={() => setModal({ type: 'token' })}
                 onRevoke={async (id) => {

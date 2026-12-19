@@ -15,8 +15,8 @@
     },
     {
       "name": "B03-project-owner",
-      "old": "p.owner == g.owner && permitted.contains p.id",
-      "new": "permitted.contains p.id",
+      "old": "p.owner == owner && !p.archived",
+      "new": "!p.archived",
       "theorem": "foreign_project_rejected_example"
     },
     {
@@ -54,6 +54,24 @@
       "old": "old.grant.id != id)",
       "new": "false)",
       "theorem": "individual_revocation"
+    },
+    {
+      "name": "B03-project-archive",
+      "old": "p.owner == owner && !p.archived",
+      "new": "p.owner == owner",
+      "theorem": "archived_rejected_example"
+    },
+    {
+      "name": "B03-archive-owner",
+      "old": "if mayManage m p.owner then",
+      "new": "if m.session then",
+      "theorem": "archive_denied"
+    },
+    {
+      "name": "B03-keep-projects",
+      "old": "if keep then currentProjects g (lookup s.settings g) else selected",
+      "new": "selected",
+      "theorem": "edit_preserves_selection"
     }
   ]
 }

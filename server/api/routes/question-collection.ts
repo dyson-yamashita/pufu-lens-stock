@@ -11,7 +11,6 @@ import {
 import type { AppEnv } from '../../env';
 import { readSources } from '../../features/relations/read-sources';
 import {
-  allowedProjectIds,
   canAccessProject,
   projectListFilter,
   resolveProjectId,
@@ -55,7 +54,7 @@ export function registerQuestionCollectionRoutes(app: Hono<AppEnv>) {
     const favorite = c.req.query('favorite') ?? 'false';
     if (!['true', 'false'].includes(favorite)) throw new HTTPException(400);
     const page = Math.max(1, Math.min(5000, Math.trunc(Number(c.req.query('page')) || 1)));
-    const projects = projectListFilter(projectId, allowedProjectIds(principal));
+    const projects = projectListFilter(projectId, principal);
     const includeReflections = includesReflectionCards(
       principal,
       c.req.query('include_reflections'),

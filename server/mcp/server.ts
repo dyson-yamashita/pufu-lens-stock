@@ -4,7 +4,7 @@ import type { User } from '../../shared/domain';
 import { resolveLanguage, translate } from '../../shared/locale';
 import type { Env, Principal } from '../env';
 import { allowedProjectIds } from '../features/projects/project-access';
-import { getMcpConnectionSettings } from './connection-settings';
+import { activeMcpProjects, getMcpConnectionSettings } from './connection-settings';
 import type { McpContext } from './oauth';
 import { createToolContext } from './tool-context';
 import { id } from './tool-schemas';
@@ -76,16 +76,12 @@ export async function handleMcp(request: Request, env: Env, executionCtx: Execut
         : parsed.data.projectIds,
   };
   const permitted = allowedProjectIds(principal);
-  if (permitted !== null) {
-    const existing = await env.DB.prepare(
-      'SELECT id FROM projects WHERE user_id=? AND id IN (SELECT value FROM json_each(?))',
-    )
-      .bind(user.id, JSON.stringify(permitted))
-      .all<{ id: string }>();
-    if (!existing.results.length)
-      return new Response(t('許可されたプロジェクトが見つかりません。'), { status: 403 });
-    principal.tokenProjectIds = existing.results.map((project) => project.id);
-  }
+  const projects = await activeMcpProjects(env, user.id, permitted);
+  if (permitted !== null && !projects.length)
+    return new Response(t('許可されたプロジェクトが見つかりません。'), { status: 403 });
+  // 全件許可でも実際にアクセスできるIDを限定する。明示選択と区別して一覧設定を守る。
+  principal.mcpAllProjects = permitted === null;
+  principal.tokenProjectIds = projects.map((project) => project.id);
   const handler = createMcpHandler(() => createServer(env, ctx, principal), {
     corsOptions: false,
     allowedHostnames: [new URL(env.APP_URL).hostname],

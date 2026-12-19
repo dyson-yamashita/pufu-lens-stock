@@ -22,6 +22,8 @@ export default function McpConnectionEditor({
         : null
       : connection.project_ids,
   );
+  // 対象を操作するまで、アーカイブ中の選択や別画面の最新設定を維持する。
+  const keepProjects = projectIds === connection.project_ids;
   const [scopes, setScopes] = useState(connection.scopes);
   const [projects, setProjects] = useState<{ id: string; name: string }[] | null>(null);
   const [error, setError] = useState('');
@@ -51,7 +53,7 @@ export default function McpConnectionEditor({
               method: 'PATCH',
               body: JSON.stringify({
                 client_name: name.trim(),
-                project_ids: projectIds,
+                ...(keepProjects ? { keep_projects: true } : { project_ids: projectIds }),
                 scopes,
               }),
             },
@@ -97,18 +99,7 @@ export default function McpConnectionEditor({
           </label>
           {projectIds !== null && (
             <div className="mcp-project-options">
-              {[
-                ...(projects ?? []),
-                ...projectIds
-                  .filter((id) => !projects?.some((project) => project.id === id))
-                  .map((id) => ({
-                    id,
-                    name:
-                      connection.projects?.find((project) => project.id === id)?.name ??
-                      connection.project_name ??
-                      id,
-                  })),
-              ].map((project) => (
+              {projects?.map((project) => (
                 <label className="mcp-permission" key={project.id}>
                   <input
                     type="checkbox"
@@ -158,7 +149,9 @@ export default function McpConnectionEditor({
           <button
             type="submit"
             className="button primary"
-            disabled={!name.trim() || projects === null || projectIds?.length === 0}
+            disabled={
+              !name.trim() || projects === null || (!keepProjects && projectIds?.length === 0)
+            }
           >
             {t(saving ? 'ui.mcp_connections.saving' : 'ui.mcp_connections.save')}
           </button>
