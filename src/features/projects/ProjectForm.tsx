@@ -9,6 +9,7 @@ import {
 import { reflectionPeriods, type ReflectionPeriod } from '../../../shared/reflections';
 import DeleteAction from '../../components/DeleteAction';
 import { FormError } from '../../components/FormError';
+import { Modal } from '../../components/Modal';
 import { Spinner } from '../../components/Spinner';
 import { applicationError, t, useLanguage } from '../../i18n/i18n';
 import { api, send } from '../../lib/api';
@@ -71,11 +72,31 @@ export function ProjectForm({
   const [backfillError, setBackfillError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirmingArchive, setConfirmingArchive] = useState(false);
   const [archiveError, setArchiveError] = useState('');
   const [idCopied, setIdCopied] = useState(false);
   const [idCopyError, setIdCopyError] = useState('');
   const generatingFootprints = footprints?.pending === true;
   const backfillDisabled = busy || footprints?.submitting || footprints?.pending !== false;
+  async function changeArchive(archived: boolean) {
+    if (!project || !onArchiveChange || busy) return;
+    setConfirmingArchive(false);
+    setBusy(true);
+    setArchiveError('');
+    try {
+      const result = await send<{ archived: boolean }>(
+        `/api/v1/projects/${project.id}/archive`,
+        { archived },
+        'PATCH',
+      );
+      onArchiveChange(result.archived);
+    } catch (e) {
+      setArchiveError(applicationError((e as Error).message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const advancedToggles = [
     ['ui.app.advanced_all_lists', showInAllLists],
     ['ui.app.advanced_user_memory', includeInUserMemory],
@@ -332,21 +353,9 @@ export function ProjectForm({
                 type="button"
                 className="button primary"
                 disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setArchiveError('');
-                  try {
-                    const { archived } = await send<{ archived: boolean }>(
-                      `/api/v1/projects/${project.id}/archive`,
-                      { archived: !project.archived },
-                      'PATCH',
-                    );
-                    onArchiveChange(archived);
-                  } catch (e) {
-                    setArchiveError(applicationError((e as Error).message));
-                  } finally {
-                    setBusy(false);
-                  }
+                onClick={() => {
+                  if (project.archived) void changeArchive(false);
+                  else setConfirmingArchive(true);
                 }}
               >
                 {project.archived ? (
@@ -357,6 +366,32 @@ export function ProjectForm({
                 {t(project.archived ? 'project.restore_action' : 'project.archive_action')}
               </button>
               <FormError error={archiveError} />
+              {confirmingArchive && (
+                <Modal
+                  title={t('project.archive_confirm')}
+                  onClose={() => setConfirmingArchive(false)}
+                >
+                  <p className="project-archive-target">{project.name}</p>
+                  <p className="project-memory-hint">{t('project.archive_hint')}</p>
+                  <div className="form-actions">
+                    <button
+                      type="button"
+                      className="button secondary"
+                      onClick={() => setConfirmingArchive(false)}
+                    >
+                      {t('ui.app.cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      className="button primary"
+                      onClick={() => void changeArchive(true)}
+                    >
+                      <Archive size={17} aria-hidden="true" />
+                      {t('project.archive_action')}
+                    </button>
+                  </div>
+                </Modal>
+              )}
             </section>
           )}
           <DeleteAction

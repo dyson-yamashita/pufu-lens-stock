@@ -564,6 +564,7 @@ export const ja: Record<string, string> = {
   'ui.app.main_navigation': 'メインナビゲーション',
   'project.archive': 'アーカイブ',
   'project.archive_action': 'アーカイブする',
+  'project.archive_confirm': 'アーカイブしますか？',
   'project.restore_action': 'アーカイブから戻す',
   'project.archived': 'プロジェクトをアーカイブしました。',
   'project.restored': 'プロジェクトを一覧に戻しました。',
@@ -573,7 +574,7 @@ export const ja: Record<string, string> = {
     'プロジェクト一覧に戻すと、現在の連携設定で許可されているMCPから再びアクセスできます。',
   'manual.project_archive_heading': 'プロジェクトをアーカイブする・戻す',
   'manual.project_archive':
-    'プロジェクトの「設定」で「アーカイブする」を押すと、サイドメニューの「アーカイブ」に移り、MCPからは選択・閲覧・書き込みができなくなります。保存内容や公開設定、全体の一覧への表示設定は変わりません。',
+    'プロジェクトの「設定」で「アーカイブする」を押し、確認画面でプロジェクト名を確かめてから「アーカイブする」を押します。プロジェクトはサイドメニューの「アーカイブ」に移り、MCPからは選択・閲覧・書き込みができなくなります。保存内容や公開設定、全体の一覧への表示設定は変わりません。',
   'manual.project_restore':
     '戻すには「アーカイブ」を開き、プロジェクトの「設定」で「アーカイブから戻す」を押します。現在の連携設定で許可されたMCPから再び利用できます。アーカイブが空になると、メニューから「アーカイブ」が消えます。',
   'ui.mcp_connections.no_projects': '対象プロジェクトなし',
