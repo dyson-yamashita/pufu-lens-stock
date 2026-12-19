@@ -321,6 +321,7 @@ export function ProjectForm({
       </form>
       {project && (
         <>
+          <ProjectPublicationSettings key={project.id} projectId={project.id} />
           {onArchiveChange && (
             <section className="project-archive-settings">
               <h2 className="section-title">{t('project.archive')}</h2>
@@ -329,7 +330,7 @@ export function ProjectForm({
               </p>
               <button
                 type="button"
-                className="button secondary"
+                className="button primary"
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
@@ -358,7 +359,6 @@ export function ProjectForm({
               <FormError error={archiveError} />
             </section>
           )}
-          <ProjectPublicationSettings key={project.id} projectId={project.id} />
           <DeleteAction
             summary={t('ui.app.project_deletion')}
             label={t('ui.app.delete_project')}

@@ -2,9 +2,12 @@
   max-width: 680px;
 }
 .project-archive-settings {
-  margin-top: 20px;
+  margin-top: 24px;
 }
 .project-archive-settings .button {
+  --button: #ff672a;
+  --button-hover: #ff7d48;
+  --on-button: #15252d;
   margin-top: 12px;
 }
 .project-settings > form,
