@@ -126,6 +126,7 @@ export async function testApp(
   if (!migrations.includes('0046_stock_images.sql')) migrations.push('0046_stock_images.sql');
   if (!migrations.includes('0059_project_footprints.sql'))
     migrations.push('0059_project_footprints.sql');
+  if (!migrations.includes('0070_project_archive.sql')) migrations.push('0070_project_archive.sql');
   try {
     // 各ファイルのトランザクションは維持し、各SQLのprepareを同期RPCで往復させない。
     const plan = await Promise.all(
@@ -314,8 +315,6 @@ export async function upgradeRelationsSchema(DB: D1Database) {
   if (!(await columns('pufu_scores')).includes('title'))
     await applyMigration(DB, '0040_pufu_titles.sql');
   if (!(await columns('users')).includes('language')) await applyMigration(DB, '0036_language.sql');
-  if (!(await columns('projects')).includes('archived'))
-    await applyMigration(DB, '0070_project_archive.sql');
   const articleColumns = await columns('articles');
   if (!articleColumns.includes('mcp_status')) await applyMigration(DB, '0068_mcp_safety.sql');
   if (!(await columns('questions')).includes('text_edited'))

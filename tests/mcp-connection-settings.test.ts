@@ -5,7 +5,8 @@ import { testApp, applyMigration } from './helpers';
 import { readdir } from 'node:fs/promises';
 import { searchBindings, searchStock } from './search-helpers';
 import { syncSearchIndex } from '../server/infrastructure/ai/search-index';
-import { mcpTokens } from './mcp-helpers';
+import * as settings from '../server/mcp/connection-settings';
+import { callMcpTool, mcpTokens } from './mcp-helpers';
 
 let app: Awaited<ReturnType<typeof testApp>>;
 beforeEach(async () => {
@@ -453,4 +454,39 @@ it('対象がすべてアーカイブされても全件許可に広げず、復�
   expect((await call(access_token, 'list_projects')).structuredContent.projects).toMatchObject([
     { id: 'alice-project' },
   ]);
+});
+
+it('接続設定の照会後に別の対象に変更し旧対象を復元しても、旧許可と復元後の状態を混ぜない', async () => {
+  const { access_token } = await mcpTokens(app, 'alice-project', ['projects:read']);
+  const id = (await list()).connections[0].id;
+  const change = (archived: boolean) =>
+    app.request('/api/v1/projects/alice-project/archive', { method: 'PATCH', body: { archived } });
+  expect((await change(true)).status).toBe(200);
+  const read = settings.getMcpConnectionSettings;
+  const spy = vi
+    .spyOn(settings, 'getMcpConnectionSettings')
+    .mockImplementationOnce(async (...args) => {
+      const current = await read(...args);
+      expect(
+        (
+          await update(id, {
+            client_name: 'Test',
+            project_ids: ['alice-second'],
+            scopes: ['projects:read'],
+          })
+        ).status,
+      ).toBe(200);
+      expect((await change(false)).status).toBe(200);
+      return current;
+    });
+  try {
+    await expect(callMcpTool(app, access_token, 'list_projects')).rejects.toThrow(
+      '許可されたプロジェクトが見つかりません',
+    );
+    expect((await call(access_token, 'list_projects')).structuredContent.projects).toMatchObject([
+      { id: 'alice-second' },
+    ]);
+  } finally {
+    spy.mockRestore();
+  }
 });

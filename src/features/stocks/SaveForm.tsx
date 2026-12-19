@@ -27,7 +27,8 @@ export function SaveForm({
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
-  const [target, setTarget] = useState(projectId ?? projects[0]?.id ?? '');
+  const [selectedId, setTarget] = useState(projectId ?? projects[0]?.id ?? '');
+  const target = projects.some((item) => item.id === selectedId) ? selectedId : '';
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

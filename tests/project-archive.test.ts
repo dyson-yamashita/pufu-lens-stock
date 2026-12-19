@@ -38,6 +38,13 @@ it('本人だけが状態を変更でき、再送・通常の設定保存・復�
       })
     ).status,
   ).toBe(403);
+  const shortcutProjects = async () => {
+    const response = await app.request('/api/v1/projects?include_archived=true', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { projects: Project[] }).projects.map((p) => p.id);
+  };
   expect(await projects()).toEqual(original);
   for (let i = 0; i < 2; i++) expect((await archive(true)).status).toBe(200);
   expect(
@@ -48,6 +55,7 @@ it('本人だけが状態を変更でき、再送・通常の設定保存・復�
       })
     ).status,
   ).toBe(200);
+  expect(await shortcutProjects()).toEqual(['alice-second']);
   expect((await projects()).map((p) => p.id)).toEqual(['alice-second']);
   expect(await projects('?include_archived=true')).toEqual(
     expect.arrayContaining([
@@ -57,6 +65,7 @@ it('本人だけが状態を変更でき、再送・通常の設定保存・復�
   );
   expect((await archive(false)).status).toBe(200);
   expect(await projects()).toEqual(original);
+  expect(await shortcutProjects()).toEqual(original.map((p) => p.id));
 });
 
 it.each([{ selection: null }, { selection: ['alice-project', 'alice-second'] }])(
@@ -88,6 +97,12 @@ it.each([{ selection: null }, { selection: ['alice-project', 'alice-second'] }])
         "SELECT COUNT(*) FROM stocks WHERE project_id='alice-project'",
       ).first('COUNT(*)'),
     ).toBe(1);
+    if (selection === null) {
+      expect((await archive(true, 'alice-second')).status).toBe(200);
+      expect((await call('list_projects')).structuredContent).toMatchObject({ projects: [] });
+      expect((await call('list_stocks')).structuredContent?.total).toBe(0);
+      expect((await archive(false, 'alice-second')).status).toBe(200);
+    }
     expect((await archive(false)).status).toBe(200);
     expect((await call('list_projects')).structuredContent?.projects).toHaveLength(2);
     expect((await call('get_stock', { stock_id })).isError).not.toBe(true);

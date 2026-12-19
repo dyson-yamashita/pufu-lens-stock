@@ -303,11 +303,14 @@ test('FOOTPRINT-001 保存した間隔で足あとを作り、プロジェクト
   const pendingProjectReads = new Promise<void>((resolve) => {
     releaseProjectReads = resolve;
   });
-  await browser.route(`${fixture.url}/api/v1/projects?include_reflections=true`, async (route) => {
-    delayedProjectReads++;
-    await pendingProjectReads;
-    await route.continue();
-  });
+  await browser.route(
+    `${fixture.url}/api/v1/projects?include_reflections=true&include_archived=true`,
+    async (route) => {
+      delayedProjectReads++;
+      await pendingProjectReads;
+      await route.continue();
+    },
+  );
   try {
     for (const enabled of [false, true]) {
       await app.open(`/#settings/${id}`);

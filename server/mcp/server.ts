@@ -4,7 +4,7 @@ import type { User } from '../../shared/domain';
 import { resolveLanguage, translate } from '../../shared/locale';
 import type { Env, Principal } from '../env';
 import { allowedProjectIds } from '../features/projects/project-access';
-import { activeMcpProjects, getMcpConnectionSettings } from './connection-settings';
+import { getMcpConnectionSettings, selectMcpProjects } from './connection-settings';
 import type { McpContext } from './oauth';
 import { createToolContext } from './tool-context';
 import { id } from './tool-schemas';
@@ -53,7 +53,8 @@ export async function handleMcp(request: Request, env: Env, executionCtx: Execut
   const token = await env.OAUTH_PROVIDER?.unwrapToken(ctx.auth.token);
   if (!token || token.userId !== user.id)
     return new Response(t('認証が必要です。'), { status: 401 });
-  const settings = await getMcpConnectionSettings(env, user.id, token.grantId);
+  const current = await getMcpConnectionSettings(env, user.id, [token.grantId]);
+  const settings = current.byGrant.get(token.grantId);
   if (settings?.revoked) return new Response(t('認証が必要です。'), { status: 401 });
   if (settings) {
     const allowed = JSON.parse(settings.scopes) as string[];
@@ -76,7 +77,7 @@ export async function handleMcp(request: Request, env: Env, executionCtx: Execut
         : parsed.data.projectIds,
   };
   const permitted = allowedProjectIds(principal);
-  const projects = await activeMcpProjects(env, user.id, permitted);
+  const projects = selectMcpProjects(current.projects, permitted);
   if (permitted !== null && !projects.length)
     return new Response(t('許可されたプロジェクトが見つかりません。'), { status: 403 });
   // 全件許可でも実際にアクセスできるIDを限定する。明示選択と区別して一覧設定を守る。

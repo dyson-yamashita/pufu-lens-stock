@@ -22,7 +22,8 @@ export default function PufuForm({
   onDone: (id: string) => void;
 }) {
   useLanguage();
-  const [project, setProject] = useState(projectId ?? projects[0]?.id ?? '');
+  const [selectedId, setProject] = useState(projectId ?? projects[0]?.id ?? '');
+  const project = questionId || projects.some((item) => item.id === selectedId) ? selectedId : '';
   const [title, setTitle] = useState('');
   const [task, setTask] = useState('');
   const [details, setDetails] = useState('');

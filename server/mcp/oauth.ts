@@ -15,7 +15,12 @@ import type { AppEnv, Env } from '../env';
 import { cleanupIfAccountDeleted } from '../features/auth/account';
 import { authenticate } from '../features/auth/auth';
 import { hash } from '../infrastructure/security';
-import { activeMcpProjects, getMcpConnectionSettings } from './connection-settings';
+import {
+  activeMcpProjects,
+  getMcpConnectionSettings,
+  getMcpTokenSettings,
+  selectMcpProjects,
+} from './connection-settings';
 import { mcpConsentStyle } from './consent-style';
 import { rememberMcpLogin } from './login';
 
@@ -230,11 +235,12 @@ function authorizationApp() {
     } while (cursor);
     return result;
   };
-  const connection = async (
+  const connection = (
     c: import('hono').Context<AppEnv>,
     grant: GrantSummary,
-  ): Promise<McpConnection> => {
-    const settings = await getMcpConnectionSettings(c.env, c.get('principal').user.id, grant.id);
+    current: Awaited<ReturnType<typeof getMcpConnectionSettings>>,
+  ): McpConnection => {
+    const settings = current.byGrant.get(grant.id);
     const projectIds: string[] | null = settings
       ? settings.project_ids === null
         ? settings.project_id
@@ -242,10 +248,7 @@ function authorizationApp() {
           : null
         : (JSON.parse(settings.project_ids) as string[])
       : grantProjectIds(grant);
-    const projects =
-      projectIds === null
-        ? []
-        : await activeMcpProjects(c.env, c.get('principal').user.id, projectIds);
+    const projects = projectIds === null ? [] : selectMcpProjects(current.projects, projectIds);
     const projectId = projects.length === 1 ? projects[0].id : null;
     return {
       id: grant.id,
@@ -265,15 +268,23 @@ function authorizationApp() {
       expires_at: grant.expiresAt ? new Date(grant.expiresAt * 1000).toISOString() : null,
     };
   };
-  app.get('/api/v1/mcp/connections', async (c) =>
-    c.json({
-      enabled: !!c.env.OAUTH_PROVIDER,
-      url: `${c.env.APP_URL}/mcp`,
-      connections: await Promise.all(
-        (c.env.OAUTH_PROVIDER ? await grants(c) : []).map((grant) => connection(c, grant)),
-      ),
-    }),
-  );
+  app.get('/api/v1/mcp/connections', async (c) => {
+    const enabled = !!c.env.OAUTH_PROVIDER;
+    const url = `${c.env.APP_URL}/mcp`;
+    if (!enabled) return c.json({ enabled, url, connections: [] });
+    const items = await grants(c);
+    const current = await getMcpConnectionSettings(
+      c.env,
+      c.get('principal').user.id,
+      items.map((grant) => grant.id),
+    );
+    return c.json({
+      enabled,
+      url,
+      connections: items.map((grant) => connection(c, grant, current)),
+      projects: c.req.query('include_projects') === 'true' ? current.projects : undefined,
+    });
+  });
   app.patch('/api/v1/mcp/connections/:id', async (c) => {
     const grant = (await grants(c)).find((grant) => grant.id === c.req.param('id'));
     if (!grant) throw new HTTPException(404);
@@ -339,7 +350,8 @@ function authorizationApp() {
       )
       .run();
     if (!saved.meta.changes) throw new HTTPException(404);
-    return c.json({ connection: await connection(c, grant) });
+    const current = await getMcpConnectionSettings(c.env, userId, [grant.id]);
+    return c.json({ connection: connection(c, grant, current) });
   });
   app.delete('/api/v1/mcp/connections/:id', async (c) => {
     const id = c.req.param('id');
@@ -447,7 +459,7 @@ export function createMcpOAuthProvider(
         refreshTokenTTL: 30 * 86400,
         tokenExchangeCallback: async ({ scope, userId, grantId, grantType }) => {
           exchangeUserId = userId;
-          const settings = await getMcpConnectionSettings(bindings, userId, grantId);
+          const settings = await getMcpTokenSettings(bindings, userId, grantId);
           if (settings?.revoked)
             throw new OAuthError('invalid_grant', { description: 'Connection revoked.' });
           const allowed = settings ? (JSON.parse(settings.scopes) as string[]) : scope;

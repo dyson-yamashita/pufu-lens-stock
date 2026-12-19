@@ -1,6 +1,6 @@
 # B02 ショートカットトークンと保存
 
-対象モデルは [Shortcut.lean](../Verification/Shortcut.lean)。製品コードの仕様は変更しない。
+トークンと保存先のモデルは [Shortcut.lean](../Verification/Shortcut.lean)。プロジェクト一覧の抽出には [Connection.lean](../Verification/Connection.lean) の共通の条件を適用する。
 
 ## 実装から確認した境界
 
@@ -8,6 +8,12 @@
 - [authenticate](../../../server/features/auth/auth.ts)のDB照会はusersとのJOIN、`revoked_at IS NULL`、`expires_at IS NULL OR expires_at > now`を同時に要求する。期限ちょうどは拒否。有効なトークンでも後続拒否時に`last_used_at`が変わり得る。
 - [project-access](../../../server/features/projects/project-access.ts)はトークン単一保存先と要求先の一致を確認し、指定省略時に単一保存先を補う。[stock-collection](../../../server/api/routes/stock-collection.ts)は指定された保存先を本人所有で照会する。全プロジェクト許可かつ指定省略なら、一覧表示フラグによらず本人の全プロジェクトへ保存する。保存先が存在しない場合は拒否。
 - `Idempotency-Key`は任意。指定時だけ、ユーザーとキーで記録を探し、request_hash一致・stock_id存続なら元のIDを返す。異なる内容・削除済み結果は409。キーなしの同内容再保存にもcanonical article/stockの重複回避があるが、新しい本人プロジェクトがあれば関連を追加できる。
+
+## プロジェクト一覧
+
+[GET /api/v1/projects](../../../server/api/routes/projects.ts) は認証済みトークンのユーザーを owner、保存先制限なしを none、単一保存先を some [id] として `Connection.available` の条件に対応させる。IDの一意性を前提に、`available_only_active_owned` は一覧に含まれる各IDが本人所有・未アーカイブ・指定範囲内であることを示す。復元は `archive_restore` の対象。認証の成否とSQLの実行はこの定理の外にある。
+
+[実APIテスト](../../../tests/project-archive.test.ts) はトークンによる変更の拒否、`include_archived=true` でも一覧から除外されること、復元後の再表示を照合する。一覧はSELECT時に判定し、照会後の応答取消しは保証しない。認証の利用記録以外の内容・関連・履歴を変更しない。POSTの保存先解決は従来どおり。
 
 ## モデルと保護状態
 

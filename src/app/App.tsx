@@ -132,13 +132,18 @@ export default function App({
     (project) => !project.archived || project.id === route.projectId,
   );
   const firstStepsDone: [boolean, boolean, boolean] = [
-    projects.length > 0,
-    projects.some((project) => project.count > 0),
-    projects.some((project) => project.user_question_count > 0),
+    allProjects.length > 0,
+    allProjects.some((project) => project.count > 0),
+    allProjects.some((project) => project.user_question_count > 0),
   ];
 
   const showFirstSteps =
-    !loading && !error && !search && stockSource === 'all' && firstStepsDone.some((done) => !done);
+    !loading &&
+    !error &&
+    !search &&
+    stockSource === 'all' &&
+    (!allProjects.length || projects.length > 0) &&
+    firstStepsDone.some((done) => !done);
 
   const selected = projects.find((project) => project.id === route.projectId);
   const showLibraryTabs =
@@ -358,7 +363,8 @@ export default function App({
                 refresh={refresh}
                 onQuestion={openQuestion}
                 onScope={(id) => {
-                  if (libraryView) filterProject(id);
+                  if (libraryView && projects.some((project) => project.id === id))
+                    filterProject(id);
                   else navigate('questions', id);
                 }}
                 onOpen={async (id, tab = 'question') => {

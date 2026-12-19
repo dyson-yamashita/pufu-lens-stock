@@ -112,7 +112,12 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
         if (projectVersion === projectMutationVersion.current) {
           setProjects(projectData.projects);
           const scope = route.projectId ?? listProjectId;
-          if (scope && !projectData.projects.some((project) => project.id === scope)) {
+          if (
+            scope &&
+            !projectData.projects.some(
+              (project) => project.id === scope && (route.projectId || !project.archived),
+            )
+          ) {
             if (route.projectId) navigate('stocks');
             else if (scope === libraryProjectId) filterProject(null);
           }

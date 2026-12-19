@@ -79,7 +79,9 @@ B06の公開足あとでは、公開ID・公開状態・メモリ更新設定・
 | B11 / P1    | 利用枠の予約 → AI呼出し → 完了/再試行              | 予約なしの呼出し、同一操作の重複予約、並行要求での上限超過を防ぐ条件を調べる。待機・失敗・再試行を含む遷移と窓時間を定義する。利用記録や予約は拒否時にも変化し得るため、全DB不変ではなく残高・件数・操作状態の性質を選ぶ                                                                                                                                                                      | [利用枠](../server/features/usage/usage.ts)、[AIアクセス](../server/infrastructure/ai/ai-access.ts)、[usage-limits](../tests/usage-limits.test.ts)、[ai-neurons](../tests/ai-neurons.test.ts)                                                                                     |
 | B12 / P0    | SNS連携（現行はX）: 資格情報の登録・削除・外部取得 | 本人のセッションだけで連携状態の取得・資格情報の登録/更新/削除を許可し、MCP・ショートカット用トークンでは管理できない。保存・復号・外部取得で同じユーザーの資格情報を使い、平文を状態API応答・エラーへ返さない。未登録・削除済みの状態では資格情報の新たな読込を拒否する。Xの認証/閲覧権限エラーを取得成功と扱わず、外部リダイレクトを追跡して資格情報を転送しない                            | [integrations API](../server/api/routes/integrations.ts)、[API許可表](../server/api/middleware/authentication.ts)、[X取得・資格情報](../server/features/integrations/x.ts)、[x-integrationテスト](../tests/x-integration.test.ts)                                                 |
 
-B03・B05のプロジェクトアーカイブでは、本人のWebセッションだけが状態を変更できる。MCPは要求ごとに所有者・最新の許可範囲・未アーカイブの積集合を解決する。解決後の実行中要求は取り消さない。拒否でプロジェクト内容・版・関連・履歴・接続設定を変更しない。認証利用記録は対象外。[モデル・前提](../formal/verification/specs/connection.md) · [実API照合](../tests/project-archive.test.ts)
+B02の一覧は所有者・トークンの指定先・未アーカイブで絞り込み、`include_archived` を無視する。B03の `Connection.available_only_active_owned` を一覧の抽出にも適用する。[対応と前提](../formal/verification/specs/shortcut.md) · [実API照合](../tests/project-archive.test.ts)
+
+B03・B05のプロジェクトアーカイブでは、本人のWebセッションだけが状態を変更できる。MCPは要求ごとに同じD1バッチで接続設定と未アーカイブの所有プロジェクトを読み、その時点の許可範囲との積集合を解決する。解決後の実行中要求は取り消さない。拒否でプロジェクト内容・版・関連・履歴・接続設定を変更しない。認証利用記録は対象外。[モデル・前提](../formal/verification/specs/connection.md) · [実API照合](../tests/project-archive.test.ts)
 
 B03では同じユーザーのCIMD認可の共存、登録済みクライアントの置換条件、grant IDによる個別解除を検証する。[認可単位の仕様と照合範囲](../formal/verification/specs/connection.md#同じ利用者による複数の認可)
 

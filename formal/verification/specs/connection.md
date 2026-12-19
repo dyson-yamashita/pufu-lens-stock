@@ -13,9 +13,9 @@
 ## アーカイブと復元
 
 - [アーカイブAPI](../../../server/api/routes/projects.ts)の `setArchive` はWebセッション・認証・Origin・登録完了とUPDATE時の所有者一致を条件に、指定の状態だけを保存する。`archive_denied` と `archive_restore` は拒否時の不変性、成功時の除外と復元を扱う。モデルではIDが一意な既存行と有効な真偽値を前提とする。
-- [activeMcpProjects](../../../server/mcp/connection-settings.ts) に対応する `available_only_active_owned` は、全件・選択の両方で、解決したIDに所有者・未アーカイブ・選択範囲を満たす行があることを示す。許可の保存値と各要求の実効IDを分ける。全件許可で実効IDが0件なら空の一覧、個別許可で0件なら403。`archived_rejected_example` と `restored_example` で拒否と復元の到達性を示す。
-- アーカイブ操作は接続設定を変更しない。`edit_preserves_selection` は名前・scopeだけの保存（`keep_projects`）で初回認可または直近設定の対象を維持することを示す。対象を明示的に選び直した場合はその設定に従う。MCPは各要求の許可先照会時に判定し、照会後の書込確定・応答までに状態が変わっても実行中要求の取消しは保証しない。画像リンクの再照会は[B07](image-link.md)を参照。
-- [実APIテスト](../../../tests/project-archive.test.ts)で本人の変更・再送、他人とトークンの拒否、全件と個別の検索・詳細・書き込みと復元を確認する。拒否でプロジェクトやストック、版・関連・履歴・接続設定を変更しない。認証利用記録と診断ログは保護対象外。個々の副作用すべての同値性は証明しない。[OAuth](../../../tests/mcp-oauth.test.ts)と[接続設定](../../../tests/mcp-connection-settings.test.ts)で候補表示・直接指定の拒否・空集合と設定保持を照合する。
+- [activeMcpProjects・selectMcpProjects](../../../server/mcp/connection-settings.ts) に対応する `available_only_active_owned` は、全件・選択の両方で、解決したIDに所有者・未アーカイブ・選択範囲を満たす行があることを示す。許可の保存値と各要求の実効IDを分ける。全件許可で実効IDが0件なら空の一覧、個別許可で0件なら403。`archived_rejected_example` と `restored_example` で拒否と復元の到達性を示す。
+- アーカイブ操作は接続設定を変更しない。`edit_preserves_selection` は名前・scopeだけの保存（`keep_projects`）で初回認可または直近設定の対象を維持することを示す。対象を明示的に選び直した場合はその設定に従う。`getMcpConnectionSettings` はD1の同一トランザクションで接続設定と未アーカイブの所有プロジェクトを読む。Leanの `resolve` はこの単一の状態を入力に取る。D1のバッチが異なる時点の値を混ぜないことは実行環境の前提。MCPは各要求の許可先照会時に判定し、照会後の書込確定・応答までに状態が変わっても実行中要求の取消しは保証しない。画像リンクの再照会は[B07](image-link.md)を参照。
+- [実APIテスト](../../../tests/project-archive.test.ts)で本人の変更・再送、他人とトークンの拒否、全件と個別の検索・詳細・書き込みと復元を確認する。拒否でプロジェクトやストック、版・関連・履歴・接続設定を変更しない。認証利用記録と診断ログは保護対象外。個々の副作用すべての同値性は証明しない。[OAuth](../../../tests/mcp-oauth.test.ts)と[接続設定](../../../tests/mcp-connection-settings.test.ts)で候補表示・直接指定の拒否・空集合と設定保持を照合する。設定照会直後に別プロジェクトへの変更と旧対象の復元を挟んでも、旧許可を復活させないことを実要求で確認する。
 
 ## モデルと状態遷移
 
