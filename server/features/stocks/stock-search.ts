@@ -3,12 +3,11 @@ import type { Env, Principal } from '../../env';
 import { readSources } from '../relations/read-sources';
 import { embedSearchText, SearchError, searchTimeout } from '../../infrastructure/ai/search-ai';
 import { observeOperation } from '../../infrastructure/diagnostics';
-import { projectListFilter } from '../projects/project-access';
+import { allowedProjectIds, projectListFilter } from '../projects/project-access';
 
 export type StockSearch = {
   principal: Principal;
   projectId: string | null;
-  projectIds?: string[] | null;
   q: string;
   status: string;
   source: string;
@@ -27,7 +26,7 @@ const match =
   '(instr(lower(COALESCE(s.title,a.title)),lower(?))>0 OR instr(lower(a.summary_json),lower(?))>0 OR instr(lower(s.note),lower(?))>0)';
 const queryParams = (q: string) => [q, q, q];
 function filter(options: StockSearch) {
-  const projects = projectListFilter(options.projectId, options.projectIds);
+  const projects = projectListFilter(options.projectId, options.principal);
   return {
     joins: `${readSources(options.principal).stocks} s JOIN articles a ON a.id=s.article_id JOIN projects p ON p.id=s.project_id`,
     where:
@@ -156,7 +155,9 @@ async function semantic(env: Env, options: StockSearch) {
   if (coverage!.indexed) {
     const values = await embedSearchText(env, options.principal.user.id, options.q, 'query');
     try {
-      const selected = options.projectId ? [options.projectId] : options.projectIds;
+      const selected = options.projectId
+        ? [options.projectId]
+        : allowedProjectIds(options.principal);
       // Keep each metadata filter bounded, then rank the union across selected projects.
       const groups: (string[] | null)[] = selected == null ? [null] : [];
       if (selected)
@@ -282,7 +283,7 @@ async function semantic(env: Env, options: StockSearch) {
       candidate_limit: candidateLimit,
       candidates_truncated:
         lexical.length > candidateLimit ||
-        (options.projectIds == null && options.principal.kind !== 'mcp'
+        (allowedProjectIds(options.principal) === null && options.principal.kind !== 'mcp'
           ? matches.length === candidateLimit
           : semanticRank.length === candidateLimit),
       total_scope: 'candidates',

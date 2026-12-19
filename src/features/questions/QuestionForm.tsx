@@ -26,7 +26,8 @@ export default function QuestionForm({
   useLanguage();
   const trial = useTrial();
   const projectFieldId = initialQuestion ? 'edit-question-project' : 'question-project';
-  const [project, setProject] = useState(projectId ?? projects[0]?.id ?? '');
+  const [selectedId, setProject] = useState(projectId ?? projects[0]?.id ?? '');
+  const project = projects.some((item) => item.id === selectedId) ? selectedId : '';
   const [stocks, setStocks] = useState<RelationOption[]>(
     () =>
       initialQuestion?.stocks?.map(({ id, title }) => ({ id, label: title })) ??

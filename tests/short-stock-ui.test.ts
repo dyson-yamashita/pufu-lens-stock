@@ -696,3 +696,46 @@ it('警告中も原文を閲覧でき、制限の維持・確認後の許可・�
   expect(send).toHaveBeenLastCalledWith(path, { version: 'v2', allow: false });
   expect(warning()).toContain('制限中');
 });
+
+it('別タブでアーカイブされた移動先にストックを保存しない', async () => {
+  Object.defineProperty(document, 'visibilityState', { value: 'visible' });
+  const original = vi.mocked(api).getMockImplementation()!;
+  let archived = false;
+  vi.mocked(api).mockImplementation((path, options) =>
+    path.startsWith('/api/v1/projects?')
+      ? Promise.resolve({
+          projects: [
+            {
+              id: stock.project_id,
+              name: stock.project_name,
+              count: 1,
+              question_count: 0,
+              pufu_count: 0,
+            },
+            { id: 'other', name: '移動先', archived, count: 0, question_count: 0, pufu_count: 0 },
+          ],
+        })
+      : original(path, options),
+  );
+  await openStock();
+  await act(async () =>
+    [...document.querySelectorAll<HTMLButtonElement>('.detail-tabs button')]
+      .find((button) => button.textContent === 'メモ・保存先')!
+      .click(),
+  );
+  const select = document.querySelector('#edit-project')!;
+  const other = select.querySelector<HTMLOptionElement>('option[value="other"]')!;
+  await act(async () => {
+    other.selected = true;
+    select.dispatchEvent(new window.Event('change', { bubbles: true }));
+  });
+  expect(other.selected).toBe(true);
+  archived = true;
+  await act(async () => window.dispatchEvent(new window.Event('focus')));
+  const form = select.closest('form')!;
+  await act(async () =>
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
+  );
+  expect(send).not.toHaveBeenCalled();
+  expect(form.querySelector<HTMLButtonElement>('.form-actions button')!.disabled).toBe(true);
+});

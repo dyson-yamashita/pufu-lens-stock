@@ -55,6 +55,7 @@ export function StockDetail({
   const [tab, setTab] = useState<string>(youtube ? 'summary' : initialTab);
   const [note, setNote] = useState(stock.note);
   const [projectId, setProjectId] = useState(stock.project_id);
+  const missingProject = !projects.some((project) => project.id === projectId);
   const [content, setContent] = useState<StockContent>();
   const [contentDraft, setContentDraft] = useState<{ text: string; version: string } | null>(null);
   const [contentError, setContentError] = useState('');
@@ -508,6 +509,7 @@ export function StockDetail({
         <form
           onSubmit={async (event) => {
             event.preventDefault();
+            if (missingProject) return;
             setBusy(true);
             setError('');
             try {
@@ -552,6 +554,11 @@ export function StockDetail({
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
           >
+            {missingProject && (
+              <option disabled value={projectId}>
+                {t('ui.app.select_a_project')}
+              </option>
+            )}
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}
@@ -559,7 +566,7 @@ export function StockDetail({
             ))}
           </select>
           <div className="form-actions">
-            <button className="button primary" disabled={busy}>
+            <button className="button primary" disabled={busy || missingProject}>
               {busy && <Spinner />}
               {trial ? t('trial.apply') : t('ui.app.save_changes')}
             </button>

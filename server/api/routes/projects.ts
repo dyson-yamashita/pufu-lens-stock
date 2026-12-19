@@ -53,25 +53,33 @@ export function registerProjectsRoutes(app: Hono<AppEnv>) {
     const principal = c.get('principal');
     const { user } = principal;
     const { stocks, questions } = readSources(principal);
+    const includeArchived =
+      principal.kind === 'session' && c.req.query('include_archived') === 'true';
     const reflectionCount = includesReflectionCards(principal, c.req.query('include_reflections'))
       ? `+ (SELECT COUNT(*) FROM reflections r WHERE r.project_id=p.id AND ${visibleReflection('r')})`
       : '';
     const result = await c.env.DB.prepare(
-      `SELECT p.id,p.name,p.description,p.show_in_all_lists,p.include_in_user_memory,
+      `SELECT p.id,p.name,p.description,p.archived,p.show_in_all_lists,p.include_in_user_memory,
         p.auto_generate_questions,p.reflection_period,p.footprints_enabled,p.footprint_interval,p.created_at,COUNT(s.id) AS count,
         COALESCE(SUM(a.status='ready'),0) AS ready_count,
         (SELECT COUNT(*) FROM ${questions} q WHERE q.project_id=p.id) ${reflectionCount} AS question_count,
         (SELECT COUNT(*) FROM ${questions} q WHERE q.project_id=p.id AND q.source='user') AS user_question_count,
         (SELECT COUNT(*) FROM pufu_scores pf WHERE pf.project_id=p.id AND pf.user_id=p.user_id) AS pufu_count
       FROM projects p LEFT JOIN ${stocks} s ON s.project_id=p.id LEFT JOIN articles a ON a.id=s.article_id
-      WHERE p.user_id=? AND (? IS NULL OR p.id IN (SELECT value FROM json_each(?)))
+      WHERE p.user_id=? AND (? OR p.archived=0) AND (? IS NULL OR p.id IN (SELECT value FROM json_each(?)))
       GROUP BY p.id ORDER BY p.created_at,p.id`,
     )
-      .bind(user.id, projectScopeJson(principal), projectScopeJson(principal))
+      .bind(
+        user.id,
+        Number(includeArchived),
+        projectScopeJson(principal),
+        projectScopeJson(principal),
+      )
       .all();
     return c.json({
       projects: result.results.map((project) => ({
         ...project,
+        archived: Boolean(project.archived),
         show_in_all_lists: Boolean(project.show_in_all_lists),
         include_in_user_memory: Boolean(project.include_in_user_memory),
         auto_generate_questions: Boolean(project.auto_generate_questions),
@@ -110,6 +118,16 @@ export function registerProjectsRoutes(app: Hono<AppEnv>) {
       observeOperation('background', 'dispatch_jobs', () => dispatchJobs(c.env)),
     );
     return c.json({ id }, 201);
+  });
+
+  app.patch('/api/v1/projects/:id/archive', async (c) => {
+    const { user } = c.get('principal');
+    const { archived } = await body(c, z.strictObject({ archived: z.boolean() }));
+    const result = await c.env.DB.prepare('UPDATE projects SET archived=? WHERE id=? AND user_id=?')
+      .bind(Number(archived), c.req.param('id'), user.id)
+      .run();
+    if (!result.meta.changes) throw new HTTPException(404);
+    return c.json({ archived });
   });
 
   app.patch('/api/v1/projects/:id', async (c) => {

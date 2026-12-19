@@ -62,6 +62,11 @@ const sections = (tr: typeof t) => [
             </p>
           </details>
           <details>
+            <summary>{tr('manual.project_archive_heading')}</summary>
+            <p>{tr('manual.project_archive')}</p>
+            <p>{tr('manual.project_restore')}</p>
+          </details>
+          <details>
             <summary>{tr('manual.stock_delete_heading')}</summary>
             <p>{tr('ui.user_manual.to_delete_a_stock_open_other_actions_at_the')}</p>
             <p>{tr('ui.user_manual.to_delete_a_whole_project_open_project_deletion_at')}</p>

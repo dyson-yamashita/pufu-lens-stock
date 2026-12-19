@@ -12,7 +12,10 @@ export default function McpConnections() {
   const [url, setUrl] = useState(() => `${window.location.origin}/mcp`);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{
+    id: string;
+    projects: { id: string; name: string }[];
+  } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -121,12 +124,14 @@ export default function McpConnections() {
                       <strong>{connection.client_name}</strong>
                       <p>
                         {connection.project_ids
-                          ? (
-                              connection.projects ??
-                              connection.project_ids.map((id) => ({ id, name: id }))
-                            )
-                              .map((project) => project.name)
-                              .join(t('ui.comments.separator'))
+                          ? connection.project_ids.length === 0
+                            ? t('ui.mcp_connections.no_projects')
+                            : (
+                                connection.projects ??
+                                connection.project_ids.map((id) => ({ id, name: id }))
+                              )
+                                .map((project) => project.name)
+                                .join(t('ui.comments.separator'))
                           : (connection.project_name ?? t('ui.app.all_projects'))}
                       </p>
                       <p>
@@ -149,9 +154,10 @@ export default function McpConnections() {
                           })}
                       </small>
                     </div>
-                    {editing === connection.id ? (
+                    {editing?.id === connection.id ? (
                       <McpConnectionEditor
                         connection={connection}
+                        projects={editing.projects}
                         onCancel={() => setEditing(null)}
                         onSave={(updated) => {
                           setConnections((items) =>
@@ -166,10 +172,23 @@ export default function McpConnections() {
                         <button
                           className="button secondary"
                           disabled={busy !== null || editing !== null}
-                          onClick={() => {
-                            setEditing(connection.id);
+                          onClick={async () => {
+                            setBusy(connection.id);
                             setNotice('');
                             setError('');
+                            try {
+                              const current = await api<{
+                                connections: McpConnection[];
+                                projects: { id: string; name: string }[];
+                              }>('/api/v1/mcp/connections?include_projects=true');
+                              setConnections(current.connections);
+                              if (current.connections.some((item) => item.id === connection.id))
+                                setEditing({ id: connection.id, projects: current.projects });
+                            } catch (error) {
+                              setError(applicationError((error as Error).message));
+                            } finally {
+                              setBusy(null);
+                            }
                           }}
                         >
                           <Pencil size={16} aria-hidden="true" />

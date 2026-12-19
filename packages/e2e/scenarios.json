@@ -535,6 +535,7 @@
       "MCP連携内に接続中サービスを表示し、その後にスキル概要と導入・配布リンクを縦リストで表示",
       "外部連携に問い・対話によるプ譜作成支援の2つのスキルを表示し、導入手順でdeepen-questionsとsupport-pufuの限定パスのコマンドと配布先を確認。両画面幅のlight/darkを撮影",
       "連携先の表示名・参照プロジェクト・権限を変更",
+      "アーカイブ中は連携先と選択候補から除外し、復元後に再表示",
       "プロジェクトメモリ閲覧権限の初回同意・解除・再読込後の保持",
       "再読込後も設定を保持",
       "キャンセル時に変更を保存しない",
@@ -570,6 +571,26 @@
       "過去版表示中は再生成を無効化",
       "再読込後もR2の履歴を取得",
       "要約・問い・メモリの既定モデルをGemma 4へ移行。JSON Schema・最終回答の検証はVitest、画面の保存・再表示はAIなしのデモで検証"
+    ]
+  },
+  {
+    "id": "ARCHIVE-001",
+    "estimatedSeconds": 8,
+    "title": "プロジェクトのアーカイブと復元",
+    "sources": [
+      "src/app/App.tsx",
+      "src/app/AppSidebar.tsx",
+      "src/app/AppPageHeader.tsx",
+      "src/app/useAppData.ts",
+      "src/features/projects/ProjectForm.tsx",
+      "src/features/settings/settings.css",
+      "src/styles/layout.css",
+      "server/api/routes/projects.ts"
+    ],
+    "aspects": [
+      "設定でアーカイブし、再読込後は通常一覧・絞り込みに表示せずサイドバーで一段下に格納",
+      "全体の問いのプロジェクト名から個別画面を開き、追加先の表示と保存先が一致する",
+      "展開して設定から復元し、最後の1件が戻るとアーカイブの入口を表示しない"
     ]
   },
   {

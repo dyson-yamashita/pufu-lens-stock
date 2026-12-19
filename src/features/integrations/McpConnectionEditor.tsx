@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { translate } from '../../../shared/locale';
 import { mcpScopes, type McpConnection } from '../../../shared/mcp';
 import { applicationError, t, useLanguage } from '../../i18n/i18n';
@@ -6,10 +6,12 @@ import { api } from '../../lib/api';
 
 export default function McpConnectionEditor({
   connection,
+  projects,
   onSave,
   onCancel,
 }: {
   connection: McpConnection;
+  projects: { id: string; name: string }[];
   onSave: (connection: McpConnection) => void;
   onCancel: () => void;
 }) {
@@ -22,21 +24,11 @@ export default function McpConnectionEditor({
         : null
       : connection.project_ids,
   );
+  // 対象を操作するまで、アーカイブ中の選択や別画面の最新設定を維持する。
+  const keepProjects = projectIds === connection.project_ids;
   const [scopes, setScopes] = useState(connection.scopes);
-  const [projects, setProjects] = useState<{ id: string; name: string }[] | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    api<{ projects: { id: string; name: string }[] }>('/api/v1/projects', {
-      signal: controller.signal,
-    })
-      .then((data) => setProjects(data.projects))
-      .catch((error) => {
-        if (!controller.signal.aborted) setError(applicationError((error as Error).message));
-      });
-    return () => controller.abort();
-  }, []);
   return (
     <form
       className="mcp-connection-editor"
@@ -51,7 +43,7 @@ export default function McpConnectionEditor({
               method: 'PATCH',
               body: JSON.stringify({
                 client_name: name.trim(),
-                project_ids: projectIds,
+                ...(keepProjects ? { keep_projects: true } : { project_ids: projectIds }),
                 scopes,
               }),
             },
@@ -75,7 +67,7 @@ export default function McpConnectionEditor({
             maxLength={100}
           />
         </label>
-        <fieldset disabled={projects === null}>
+        <fieldset>
           <legend>{t('ui.mcp_connections.project')}</legend>
           <label className="mcp-permission">
             <input
@@ -97,18 +89,7 @@ export default function McpConnectionEditor({
           </label>
           {projectIds !== null && (
             <div className="mcp-project-options">
-              {[
-                ...(projects ?? []),
-                ...projectIds
-                  .filter((id) => !projects?.some((project) => project.id === id))
-                  .map((id) => ({
-                    id,
-                    name:
-                      connection.projects?.find((project) => project.id === id)?.name ??
-                      connection.project_name ??
-                      id,
-                  })),
-              ].map((project) => (
+              {projects.map((project) => (
                 <label className="mcp-permission" key={project.id}>
                   <input
                     type="checkbox"
@@ -158,7 +139,7 @@ export default function McpConnectionEditor({
           <button
             type="submit"
             className="button primary"
-            disabled={!name.trim() || projects === null || projectIds?.length === 0}
+            disabled={!name.trim() || (!keepProjects && projectIds?.length === 0)}
           >
             {t(saving ? 'ui.mcp_connections.saving' : 'ui.mcp_connections.save')}
           </button>

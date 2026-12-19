@@ -41,17 +41,19 @@ export default function QuestionSettings({
         : []);
   const note = noteDraft?.text ?? question.note;
   const projectId = projectDraft ?? question.project_id;
+  const missingProject =
+    projectId !== question.project_id && !projects.some((project) => project.id === projectId);
   const savedStockCount = question.stocks?.length ?? (question.stock_id ? 1 : 0);
   const projectLocked =
     savedStockCount > 0 ||
-    stocks.length > 0 ||
+    (stocks.length > 0 && !missingProject) ||
     (question.source === 'ai' && Boolean(question.stock_id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (busy || disabled) return;
+    if (busy || disabled || missingProject) return;
     setBusy(true);
     setError('');
     setSaved(false);
@@ -103,10 +105,16 @@ export default function QuestionSettings({
             disabled={busy || disabled || projectLocked}
             aria-describedby={projectLocked ? 'question-project-help' : undefined}
             onChange={(event) => {
+              if (missingProject) setStocks([]);
               setProjectId(event.target.value);
               setSaved(false);
             }}
           >
+            {missingProject && (
+              <option disabled value={projectId}>
+                {t('ui.app.select_a_project')}
+              </option>
+            )}
             {!projects.some((project) => project.id === question.project_id) && (
               <option value={question.project_id}>{question.project_name}</option>
             )}
@@ -128,7 +136,7 @@ export default function QuestionSettings({
           <RelationPicker
             key={projectId}
             kind="stocks"
-            projectId={projectId}
+            projectId={missingProject ? '' : projectId}
             value={stocks}
             disabled={busy || disabled}
             onChange={(value) => {
@@ -155,7 +163,7 @@ export default function QuestionSettings({
         </p>
       )}
       <div className="form-actions">
-        <button className="button primary" disabled={busy || disabled}>
+        <button className="button primary" disabled={busy || disabled || missingProject}>
           {busy && <LoaderCircle className="spin" size={18} aria-hidden="true" />}
           {trial ? t('trial.apply') : busy ? t('ui.app.saving') : t('ui.app.save_changes')}
         </button>
