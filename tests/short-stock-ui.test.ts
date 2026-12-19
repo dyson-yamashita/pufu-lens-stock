@@ -723,12 +723,13 @@ it('別タブでアーカイブされた移動先にストックを保存しな�
       .find((button) => button.textContent === 'メモ・保存先')!
       .click(),
   );
-  const select = document.querySelector<HTMLSelectElement>('#edit-project')!;
+  const select = document.querySelector('#edit-project')!;
+  const other = select.querySelector<HTMLOptionElement>('option[value="other"]')!;
   await act(async () => {
-    select.querySelector<HTMLOptionElement>('option[value="other"]')!.selected = true;
+    other.selected = true;
     select.dispatchEvent(new window.Event('change', { bubbles: true }));
   });
-  expect(select.value).toBe('other');
+  expect(other.selected).toBe(true);
   archived = true;
   await act(async () => window.dispatchEvent(new window.Event('focus')));
   const form = select.closest('form')!;
