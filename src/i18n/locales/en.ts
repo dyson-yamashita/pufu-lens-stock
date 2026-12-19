@@ -575,6 +575,7 @@ export const en: Record<string, string> = {
   'ui.app.main_navigation': 'Main navigation',
   'project.archive': 'Archive',
   'project.archive_action': 'Archive project',
+  'project.archive_confirm': 'Archive this project?',
   'project.restore_action': 'Restore project',
   'project.archived': 'Project archived.',
   'project.restored': 'Project restored.',
@@ -584,7 +585,7 @@ export const en: Record<string, string> = {
     'Restoring this project returns it to the project list and resumes access for authorized MCP connections.',
   'manual.project_archive_heading': 'Archive or restore a project',
   'manual.project_archive':
-    'In project Settings, choose “Archive project” to move it to Archive in the sidebar. MCP clients can no longer select, read, or write to this project. Saved content, publication settings, and visibility in combined lists stay the same.',
+    'In project Settings, choose “Archive project”. Check the project name in the dialog and choose “Archive project” again to move it to Archive in the sidebar. MCP clients can no longer select, read, or write to this project. Saved content, publication settings, and visibility in combined lists stay the same.',
   'manual.project_restore':
     'Open Archive, select the project, and choose “Restore project” in Settings. Authorized MCP connections regain access. Archive disappears from the sidebar when empty.',
   'ui.mcp_connections.no_projects': 'No available projects',

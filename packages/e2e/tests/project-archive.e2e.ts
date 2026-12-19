@@ -31,8 +31,30 @@ test('ARCHIVE-001 プロジェクトのアーカイブと復元を再読込後�
   await expect(archive).toHaveCount(0);
   await project.click();
   await settings.click();
-  await screen.getByRole('button', 'アーカイブする', { exact: true }).click();
+  let archiveRequests = 0;
+  await browser.route(
+    `${fixture.url}/api/v1/projects/${fixture.projectId}/archive`,
+    async (route) => {
+      if (route.request.method === 'PATCH') archiveRequests++;
+      await route.continue();
+    },
+  );
+  const archiveButton = screen.getByRole('button', 'アーカイブする', { exact: true });
+  const confirmation = screen.getByRole('dialog', 'アーカイブしますか？', { exact: true });
+  await archiveButton.click();
+  await expect(confirmation).toContainText(fixture.projectName);
+  await expect(confirmation).toContainText('MCP');
+  await confirmation.getByRole('button', 'キャンセル').click();
+  await expect(archiveButton).toBeFocused();
+  await archiveButton.click();
+  await expect(confirmation).toBeVisible();
+  await browser.keyboard.press('Escape');
+  await expect(confirmation).toHaveCount(0);
+  expect(archiveRequests).toBe(0);
+  await archiveButton.click();
+  await confirmation.getByRole('button', 'アーカイブする', { exact: true }).click();
   await expect(screen.getByText('プロジェクトをアーカイブしました。')).toBeVisible();
+  expect(archiveRequests).toBe(1);
   await browser.reload();
   await expect(screen.getByRole('heading', 'すべてのストック')).toBeVisible();
   await expect(
@@ -68,6 +90,7 @@ test('ARCHIVE-001 プロジェクトのアーカイブと復元を再読込後�
   await settings.click();
   await screen.getByRole('button', 'アーカイブから戻す', { exact: true }).click();
   await expect(screen.getByText('プロジェクトを一覧に戻しました。')).toBeVisible();
+  expect(archiveRequests).toBe(2);
   await browser.reload();
   await expect(screen.getByRole('button', 'アーカイブする', { exact: true })).toBeVisible();
   await showSidebar();

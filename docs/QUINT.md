@@ -6,7 +6,7 @@
 
 リポジトリのルートで `pnpm install --frozen-lockfile` を実行する。Quintは開発依存に固定している。
 
-- `pnpm run quint:check` で3モデルの型と計8つの具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
+- `pnpm run quint:check` で3モデルの型と計9つの具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
 - `pnpm run test tests/quint-stock-move.test.ts` で下記の反例と対照例を再生する。通常のCIでも実行し、Javaや反例ファイルは不要。
 - `pnpm run quint:verify` で現行の移動判定を最大4操作までモデル検査する。`pnpm run quint:compare` は本文を直接比較する場合を同じ条件で検査する。どちらもこの範囲で `noDuplicate` の違反なし。モデル検査にはJava 21を用意する。Quint 0.35.0とApalache 0.62.4で確認した。初回はQuintがGitHubから検査ツールをダウンロードする。
 
@@ -19,6 +19,8 @@
 ## プロジェクトのアーカイブ
 
 [ProjectArchive.qnt](../tests/models/ProjectArchive.qnt) は本人の2件、他人の1件について、アーカイブ・復元（同じ操作の再送を含む）と全件許可・1件の個別許可への変更を組み合わせる。保存された許可から都度計算した対象が、操作ごとに除外・復帰させた期待集合と一致し、アーカイブ中や許可外のIDが混ざらないことを検査する。
+
+確認ダイアログを開いてキャンセルした場合は対象が変わらず、確定すると選んだプロジェクトだけが除外される例も検査する。実画面のキャンセル・Esc・確定時のリクエスト数は [ARCHIVE-001](../packages/e2e/tests/project-archive.e2e.ts) で確認する。
 
 `pnpm exec quint verify tests/models/ProjectArchive.qnt --backend=apalache --invariant=safeArchive --max-steps=6` で6操作まで検査する。各操作を直列に扱い、[WebとMCPの実経路](../tests/project-archive.test.ts)と[設定保存](../tests/mcp-connection-settings.test.ts)はVitestで照合する。
 
