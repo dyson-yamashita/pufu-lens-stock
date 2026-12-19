@@ -5,7 +5,8 @@ import { testApp, applyMigration } from './helpers';
 import { readdir } from 'node:fs/promises';
 import { searchBindings, searchStock } from './search-helpers';
 import { syncSearchIndex } from '../server/infrastructure/ai/search-index';
-import { mcpTokens } from './mcp-helpers';
+import * as settings from '../server/mcp/connection-settings';
+import { callMcpTool, mcpTokens } from './mcp-helpers';
 
 let app: Awaited<ReturnType<typeof testApp>>;
 beforeEach(async () => {
@@ -78,6 +79,14 @@ it('保存した名前・対象・権限を一覧と既存/更新トークンに
   };
   expect((await update(id, body)).status).toBe(200);
   expect((await list()).connections[0]).toMatchObject(body);
+  // 全件許可のときに開いた別画面で、対象を触らず名前だけ変更する。
+  expect(
+    (await update(id, { client_name: 'Renamed', keep_projects: true, scopes: body.scopes })).status,
+  ).toBe(200);
+  expect((await list()).connections[0]).toMatchObject({
+    client_name: 'Renamed',
+    project_ids: ['alice-project'],
+  });
   const result = await call(tokens.access_token, 'list_projects');
   expect(result.structuredContent.projects.map((project: { id: string }) => project.id)).toEqual([
     'alice-project',
@@ -388,4 +397,96 @@ it('旧単一プロジェクト設定を移行し、全件と解除済みの状�
     { grant_id: 'revoked', project_ids: '["alice-project"]', revoked: 1 },
     { grant_id: 'single', project_ids: '["alice-project"]', revoked: 0 },
   ]);
+});
+
+it('対象がすべてアーカイブされても全件許可に広げず、復元後に元の対象を再表示する', async () => {
+  const { access_token } = await mcpTokens(app, 'alice-project', ['projects:read']);
+  const id = (await list()).connections[0].id;
+  const change = (archived: boolean) =>
+    app.request('/api/v1/projects/alice-project/archive', { method: 'PATCH', body: { archived } });
+  await change(true);
+  expect((await list()).connections[0]).toMatchObject({
+    project_id: null,
+    project_ids: [],
+    projects: [],
+    project_name: null,
+  });
+  expect(
+    (
+      await update(id, {
+        client_name: 'Test',
+        project_ids: ['alice-project'],
+        scopes: ['projects:read'],
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await request('/mcp', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${access_token}`,
+          Host: new URL(app.env.APP_URL).host,
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'list_projects', arguments: {} },
+        }),
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await update(id, {
+        client_name: 'Renamed',
+        keep_projects: true,
+        scopes: ['projects:read'],
+      })
+    ).status,
+  ).toBe(200);
+  expect((await list()).connections[0]).toMatchObject({ client_name: 'Renamed', project_ids: [] });
+  await change(false);
+  expect((await list()).connections[0].project_ids).toEqual(['alice-project']);
+  expect((await call(access_token, 'list_projects')).structuredContent.projects).toMatchObject([
+    { id: 'alice-project' },
+  ]);
+});
+
+it('接続設定の照会後に別の対象に変更し旧対象を復元しても、旧許可と復元後の状態を混ぜない', async () => {
+  const { access_token } = await mcpTokens(app, 'alice-project', ['projects:read']);
+  const id = (await list()).connections[0].id;
+  const change = (archived: boolean) =>
+    app.request('/api/v1/projects/alice-project/archive', { method: 'PATCH', body: { archived } });
+  expect((await change(true)).status).toBe(200);
+  const read = settings.getMcpConnectionSettings;
+  const spy = vi
+    .spyOn(settings, 'getMcpConnectionSettings')
+    .mockImplementationOnce(async (...args) => {
+      const current = await read(...args);
+      expect(
+        (
+          await update(id, {
+            client_name: 'Test',
+            project_ids: ['alice-second'],
+            scopes: ['projects:read'],
+          })
+        ).status,
+      ).toBe(200);
+      expect((await change(false)).status).toBe(200);
+      return current;
+    });
+  try {
+    await expect(callMcpTool(app, access_token, 'list_projects')).rejects.toThrow(
+      '許可されたプロジェクトが見つかりません',
+    );
+    expect((await call(access_token, 'list_projects')).structuredContent.projects).toMatchObject([
+      { id: 'alice-second' },
+    ]);
+  } finally {
+    spy.mockRestore();
+  }
 });

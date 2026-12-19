@@ -23,6 +23,7 @@ structure Current where
   phase : Nat
   revision : Nat
   questionRelated : Bool
+  archived : Bool
   deriving DecidableEq, Repr
 
 structure Snapshot where
@@ -39,7 +40,7 @@ def currentMatches (l : Link) (c : Current) : Prop :=
   c.present = true ∧ c.pufu = l.pufu ∧ c.pufuOwner = l.owner ∧
     c.projectOwner = l.owner ∧ c.project = l.project ∧ c.ready = true ∧
     c.phase = l.phase ∧ c.revision = l.revision ∧
-    (l.question = none ∨ c.questionRelated = true)
+    (l.question = none ∨ c.questionRelated = true) ∧ c.archived = false
 
 instance (l : Link) (c : Current) : Decidable (currentMatches l c) := by
   unfold currentMatches
@@ -107,7 +108,10 @@ theorem readable_requires_revision (s : Snapshot) (now : Nat) (h : readable s no
     s.current.revision = s.link.revision := h.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem readable_requires_relation (s : Snapshot) (now : Nat) (h : readable s now) :
-    s.link.question = none ∨ s.current.questionRelated = true := h.2.2.2.2.2.2.2.2.2.2.2.2
+    s.link.question = none ∨ s.current.questionRelated = true := h.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+theorem archived_unreadable (s : Snapshot) (now : Nat) (h : s.current.archived = true) :
+    ¬ readable s now := by simp [readable, currentMatches, h]
 
 theorem read_preserves_state (first final : Snapshot) (before after : Nat) (objectExists : Bool) :
     (read first final before after objectExists).1 = final := rfl
@@ -197,7 +201,7 @@ theorem publicity_independent (s : Snapshot) (now : Nat) (visibility : Bool) :
     readable { s with projectPublic := visibility } now ↔ readable s now := Iff.rfl
 
 def exampleLink : Link := ⟨true, true, true, 100, 1, 2, 3, 1, 4, none⟩
-def exampleCurrent : Current := ⟨true, 3, 1, 1, 2, true, 1, 4, false⟩
+def exampleCurrent : Current := ⟨true, 3, 1, 1, 2, true, 1, 4, false, false⟩
 def exampleSnapshot : Snapshot := ⟨exampleLink, exampleCurrent, false, 7, 8, 9⟩
 def exampleIssuer : Issuer := ⟨1, true, true, 0⟩
 

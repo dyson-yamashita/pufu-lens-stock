@@ -6,7 +6,7 @@
 
 リポジトリのルートで `pnpm install --frozen-lockfile` を実行する。Quintは開発依存に固定している。
 
-- `pnpm run quint:check` で両モデルの型と計6つの具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
+- `pnpm run quint:check` で3モデルの型と計8つの具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
 - `pnpm run test tests/quint-stock-move.test.ts` で下記の反例と対照例を再生する。通常のCIでも実行し、Javaや反例ファイルは不要。
 - `pnpm run quint:verify` で現行の移動判定を最大4操作までモデル検査する。`pnpm run quint:compare` は本文を直接比較する場合を同じ条件で検査する。どちらもこの範囲で `noDuplicate` の違反なし。モデル検査にはJava 21を用意する。Quint 0.35.0とApalache 0.62.4で確認した。初回はQuintがGitHubから検査ツールをダウンロードする。
 
@@ -15,6 +15,12 @@
 [問いの編集モデル](../tests/models/QuestionEdit.qnt)は、通常の問いと振り返りで、編集開始・保存・別画面での編集・MCP許可の切替・再生成の開始と完了を組み合わせる。本文は3種類で、版の衝突はないと仮定する。本人の操作に限定し、同じ本文の再送は省く。
 
 `pnpm exec quint verify tests/models/QuestionEdit.qnt --backend=apalache --invariant=safeEdit --max-steps=5` で、保存できるのは表示時の版または世代と本文が一致し、生成待ちでない場合に限ること、変更後に許可を引き継がないこと、手で編集した通常の問いを再生成しないことを検査する。実装では[版の照合](../tests/question-notes.test.ts)、[振り返りの世代と本文](../tests/reflections.test.ts)、[旧AIの問いの保持](../tests/short-stocks.test.ts)を確認する。
+
+## プロジェクトのアーカイブ
+
+[ProjectArchive.qnt](../tests/models/ProjectArchive.qnt) は本人の2件、他人の1件について、アーカイブ・復元（同じ操作の再送を含む）と全件許可・1件の個別許可への変更を組み合わせる。保存された許可から都度計算した対象が、操作ごとに除外・復帰させた期待集合と一致し、アーカイブ中や許可外のIDが混ざらないことを検査する。
+
+`pnpm exec quint verify tests/models/ProjectArchive.qnt --backend=apalache --invariant=safeArchive --max-steps=6` で6操作まで検査する。各操作を直列に扱い、[WebとMCPの実経路](../tests/project-archive.test.ts)と[設定保存](../tests/mcp-connection-settings.test.ts)はVitestで照合する。
 
 ## 修正前の反例を再生成する
 

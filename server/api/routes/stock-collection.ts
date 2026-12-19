@@ -57,7 +57,6 @@ export function registerStockCollectionRoutes(app: Hono<AppEnv>) {
         await listStocks(c.env, {
           ...options.data,
           principal,
-          projectIds: allowedProjectIds(principal),
           projectId,
           q: (c.req.query('q') ?? '').slice(0, 200),
           status,

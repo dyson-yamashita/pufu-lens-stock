@@ -1,6 +1,8 @@
 import {
+  Archive,
   Bell,
   BookOpen,
+  ChevronRight,
   CircleHelp,
   Layers,
   LogOut,
@@ -75,6 +77,18 @@ export function AppSidebar({
   setError,
 }: Props) {
   const trialLock = !user && <LockKeyhole size={16} aria-hidden="true" />;
+  const archived = projects.filter((project) => project.archived);
+  const projectButton = (project: Project, index: number) => (
+    <button
+      key={project.id}
+      className={`nav-item project-nav ${route.projectId === project.id ? 'active' : ''}`}
+      onClick={() => navigate('stocks', project.id)}
+    >
+      <span className={`project-dot tone-${index % 4}`} />
+      <span className="truncate">{project.name}</span>
+      <span className="nav-count">{project.count}</span>
+    </button>
+  );
   const listedProjects = projects.filter((project) => project.show_in_all_lists !== false);
   const allCount = listedProjects.reduce((count, project) => count + project.count, 0);
   const allQuestionCount = listedProjects.reduce(
@@ -169,17 +183,21 @@ export function AppSidebar({
               {trialLock || <Plus size={17} />}
             </button>
           </div>
-          {projects.map((project, index) => (
-            <button
-              key={project.id}
-              className={`nav-item project-nav ${route.projectId === project.id ? 'active' : ''}`}
-              onClick={() => navigate('stocks', project.id)}
+          {projects.filter((project) => !project.archived).map(projectButton)}
+          {archived.length > 0 && (
+            <details
+              className="project-archive"
+              open={archived.some((project) => project.id === route.projectId)}
             >
-              <span className={`project-dot tone-${index % 4}`} />
-              <span className="truncate">{project.name}</span>
-              <span className="nav-count">{project.count}</span>
-            </button>
-          ))}
+              <summary className="nav-item">
+                <Archive size={18} aria-hidden="true" />
+                <span>{t('project.archive')}</span>
+                <span className="nav-count">{archived.length}</span>
+                <ChevronRight size={15} aria-hidden="true" />
+              </summary>
+              {archived.map(projectButton)}
+            </details>
+          )}
           {!projects.length && (
             <p className="sidebar-empty">
               {t('ui.app.create_your')}

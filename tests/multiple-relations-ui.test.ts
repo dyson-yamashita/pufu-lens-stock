@@ -3,6 +3,7 @@ import { act, createElement, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import QuestionForm from '../src/features/questions/QuestionForm';
+import { TokenForm } from '../src/features/integrations/TokenForm';
 import QuestionSettings from '../src/features/questions/QuestionSettings';
 import PufuPage from '../src/features/pufu/PufuPage';
 import { api, send } from '../src/lib/api';
@@ -354,4 +355,35 @@ it('タイトル未設定時の見出しは第一局面の保存直後に獲得�
   expect(document.querySelector('.pufu-title-row h2')?.textContent).toBe(
     '保存直後の第一局面の目標',
   );
+});
+
+it.each(['問い', 'トークン'])('%sの保存先が候補から消えたら再選択まで送信しない', async (kind) => {
+  const onSave = vi.fn();
+  const render = async (projects: Project[]) =>
+    act(async () =>
+      root.render(
+        kind === '問い'
+          ? createElement(QuestionSettings, { question, projects, disabled: false, onSave })
+          : createElement(TokenForm, { projects }),
+      ),
+    );
+  await render([project, { ...project, id: 'other', name: '別の保存先' }]);
+  const select = document.querySelector('select')!;
+  const chooseProject = async (id: string) =>
+    act(async () => {
+      select.querySelector<HTMLOptionElement>(`option[value="${id}"]`)!.selected = true;
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+  await chooseProject('other');
+  expect(select.value).toBe('other');
+  await render([project]);
+  await submit();
+  expect(send).not.toHaveBeenCalled();
+  expect(onSave).not.toHaveBeenCalled();
+  expect(document.querySelector<HTMLButtonElement>('.form-actions button')!.disabled).toBe(true);
+  await chooseProject(project.id);
+  await submit();
+  const expected = expect.objectContaining({ project_id: project.id });
+  if (kind === '問い') expect(onSave).toHaveBeenCalledWith(expected);
+  else expect(send).toHaveBeenCalledWith('/api/v1/tokens', expected);
 });

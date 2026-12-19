@@ -15,7 +15,12 @@ import type { AppEnv, Env } from '../env';
 import { cleanupIfAccountDeleted } from '../features/auth/account';
 import { authenticate } from '../features/auth/auth';
 import { hash } from '../infrastructure/security';
-import { getMcpConnectionSettings } from './connection-settings';
+import {
+  activeMcpProjects,
+  getMcpConnectionSettings,
+  getMcpTokenSettings,
+  selectMcpProjects,
+} from './connection-settings';
 import { mcpConsentStyle } from './consent-style';
 import { rememberMcpLogin } from './login';
 
@@ -26,6 +31,12 @@ export type McpGrantProps = {
 };
 export type McpContext = OAuthResourceContext<McpGrantProps>;
 const escape = (value: string) => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+function grantProjectIds(grant: GrantSummary): string[] | null {
+  return (
+    grant.metadata?.project_ids ?? (grant.metadata?.project_id ? [grant.metadata.project_id] : null)
+  );
+}
 
 function authorizationApp() {
   const app = new Hono<AppEnv>();
@@ -65,18 +76,14 @@ function authorizationApp() {
     await c.env.OAUTH_KV!.put(`mcp-consent-user:${await hash(consent.handle)}`, principal.user.id, {
       expirationTtl: 600,
     });
-    const projects = await c.env.DB.prepare(
-      'SELECT id,name FROM projects WHERE user_id=? ORDER BY name,id',
-    )
-      .bind(principal.user.id)
-      .all<{ id: string; name: string }>();
+    const projects = await activeMcpProjects(c.env, principal.user.id, null);
     const scopes = Object.entries(mcpScopes)
       .map(
         ([scope, label]) =>
           `<label class="permission"><input type="checkbox" name="scope" value="${scope}"${details.scope.includes(scope) ? ' checked' : ''}><span>${escape(t(label))}</span></label>`,
       )
       .join('');
-    const projectOptions = projects.results
+    const projectOptions = projects
       .map(
         (project) =>
           `<label class="permission"><input type="checkbox" name="project_id" value="${escape(project.id)}"><span>${escape(project.name)}</span></label>`,
@@ -179,15 +186,7 @@ function authorizationApp() {
       });
     const projectIds = parsedProjects.data === null ? null : [...new Set(parsedProjects.data)];
     const projects =
-      projectIds === null
-        ? []
-        : (
-            await c.env.DB.prepare(
-              'SELECT id,name FROM projects WHERE user_id=? AND id IN (SELECT value FROM json_each(?))',
-            )
-              .bind(principal.user.id, JSON.stringify(projectIds))
-              .all<{ id: string; name: string }>()
-          ).results;
+      projectIds === null ? [] : await activeMcpProjects(c.env, principal.user.id, projectIds);
     if (projectIds !== null && projects.length !== projectIds.length)
       throw new HTTPException(404, { message: 'プロジェクトが見つかりません。' });
     const projectId = projectIds?.length === 1 ? projectIds[0] : null;
@@ -236,35 +235,21 @@ function authorizationApp() {
     } while (cursor);
     return result;
   };
-  const connection = async (
+  const connection = (
     c: import('hono').Context<AppEnv>,
     grant: GrantSummary,
-  ): Promise<McpConnection> => {
-    const settings = await getMcpConnectionSettings(c.env, c.get('principal').user.id, grant.id);
+    current: Awaited<ReturnType<typeof getMcpConnectionSettings>>,
+  ): McpConnection => {
+    const settings = current.byGrant.get(grant.id);
     const projectIds: string[] | null = settings
       ? settings.project_ids === null
         ? settings.project_id
           ? [settings.project_id]
           : null
         : (JSON.parse(settings.project_ids) as string[])
-      : (grant.metadata?.project_ids ??
-        (grant.metadata?.project_id ? [grant.metadata.project_id] : null));
-    const rows =
-      projectIds === null
-        ? []
-        : (
-            await c.env.DB.prepare(
-              'SELECT id,name FROM projects WHERE user_id=? AND id IN (SELECT value FROM json_each(?))',
-            )
-              .bind(c.get('principal').user.id, JSON.stringify(projectIds))
-              .all<{ id: string; name: string }>()
-          ).results;
-    const projects =
-      projectIds?.map((id) => ({
-        id,
-        name: rows.find((project) => project.id === id)?.name ?? id,
-      })) ?? [];
-    const projectId = projectIds?.length === 1 ? projectIds[0] : null;
+      : grantProjectIds(grant);
+    const projects = projectIds === null ? [] : selectMcpProjects(current.projects, projectIds);
+    const projectId = projects.length === 1 ? projects[0].id : null;
     return {
       id: grant.id,
       client_name:
@@ -273,7 +258,7 @@ function authorizationApp() {
         translate(resolveLanguage(c.get('principal').user.language), 'MCPクライアント'),
       project_id: projectId,
       project_name: projectId ? projects[0].name : null,
-      project_ids: projectIds,
+      project_ids: projectIds === null ? null : projects.map((project) => project.id),
       projects,
       scopes: settings
         ? grant.scope.filter((scope) => (JSON.parse(settings.scopes) as string[]).includes(scope))
@@ -283,21 +268,30 @@ function authorizationApp() {
       expires_at: grant.expiresAt ? new Date(grant.expiresAt * 1000).toISOString() : null,
     };
   };
-  app.get('/api/v1/mcp/connections', async (c) =>
-    c.json({
-      enabled: !!c.env.OAUTH_PROVIDER,
-      url: `${c.env.APP_URL}/mcp`,
-      connections: await Promise.all(
-        (c.env.OAUTH_PROVIDER ? await grants(c) : []).map((grant) => connection(c, grant)),
-      ),
-    }),
-  );
+  app.get('/api/v1/mcp/connections', async (c) => {
+    const enabled = !!c.env.OAUTH_PROVIDER;
+    const url = `${c.env.APP_URL}/mcp`;
+    if (!enabled) return c.json({ enabled, url, connections: [] });
+    const items = await grants(c);
+    const current = await getMcpConnectionSettings(
+      c.env,
+      c.get('principal').user.id,
+      items.map((grant) => grant.id),
+    );
+    return c.json({
+      enabled,
+      url,
+      connections: items.map((grant) => connection(c, grant, current)),
+      projects: c.req.query('include_projects') === 'true' ? current.projects : undefined,
+    });
+  });
   app.patch('/api/v1/mcp/connections/:id', async (c) => {
     const grant = (await grants(c)).find((grant) => grant.id === c.req.param('id'));
     if (!grant) throw new HTTPException(404);
     const parsed = z
       .object({
         client_name: z.string().trim().min(1).max(100),
+        keep_projects: z.literal(true).optional(),
         project_id: z.string().min(1).max(200).nullable().optional(),
         project_ids: z.array(z.string().min(1).max(200)).min(1).max(100).nullable().optional(),
         scopes: z
@@ -309,7 +303,12 @@ function authorizationApp() {
           .max(Object.keys(mcpScopes).length),
       })
       .strict()
-      .refine((value) => (value.project_id !== undefined) !== (value.project_ids !== undefined))
+      .refine(
+        (value) =>
+          [value.project_id, value.project_ids, value.keep_projects].filter(
+            (field) => field !== undefined,
+          ).length === 1,
+      )
       .safeParse(await c.req.json().catch(() => null));
     if (!parsed.success)
       throw new HTTPException(400, { message: '連携の設定を確認してください。' });
@@ -319,26 +318,27 @@ function authorizationApp() {
         message: '権限を追加するには、接続先から連携をやり直してください。',
       });
     const userId = c.get('principal').user.id;
-    const projectIds =
-      data.project_ids === undefined
-        ? data.project_id
-          ? [data.project_id]
-          : null
-        : data.project_ids === null
+    // 名前・権限だけの編集では、アーカイブ中の選択も含めて保持する。
+    // 初回保存は元の認可を継承し、既存設定は同じUPSERTで対象列の上書きを避ける。
+    const projectIds = data.keep_projects
+      ? grantProjectIds(grant)
+      : data.project_ids !== undefined
+        ? data.project_ids === null
           ? null
-          : [...new Set(data.project_ids)];
-    if (projectIds !== null) {
-      const projects = await c.env.DB.prepare(
-        'SELECT id FROM projects WHERE user_id=? AND id IN (SELECT value FROM json_each(?))',
-      )
-        .bind(userId, JSON.stringify(projectIds))
-        .all();
-      if (projects.results.length !== projectIds.length)
+          : [...new Set(data.project_ids)]
+        : data.project_id
+          ? [data.project_id]
+          : null;
+    if (!data.keep_projects && projectIds !== null) {
+      const projects = await activeMcpProjects(c.env, userId, projectIds);
+      if (projects.length !== projectIds.length)
         throw new HTTPException(404, { message: 'プロジェクトが見つかりません。' });
     }
     const saved = await c.env.DB.prepare(
       `INSERT INTO mcp_connection_settings (user_id,grant_id,client_name,project_id,scopes,project_ids) VALUES (?,?,?,?,?,?)
-      ON CONFLICT(user_id,grant_id) DO UPDATE SET client_name=excluded.client_name,project_id=excluded.project_id,scopes=excluded.scopes,project_ids=excluded.project_ids WHERE mcp_connection_settings.revoked=0`,
+      ON CONFLICT(user_id,grant_id) DO UPDATE SET client_name=excluded.client_name,scopes=excluded.scopes
+      ${data.keep_projects ? '' : ', project_id=excluded.project_id, project_ids=excluded.project_ids'}
+      WHERE mcp_connection_settings.revoked=0`,
     )
       .bind(
         userId,
@@ -350,7 +350,8 @@ function authorizationApp() {
       )
       .run();
     if (!saved.meta.changes) throw new HTTPException(404);
-    return c.json({ connection: await connection(c, grant) });
+    const current = await getMcpConnectionSettings(c.env, userId, [grant.id]);
+    return c.json({ connection: connection(c, grant, current) });
   });
   app.delete('/api/v1/mcp/connections/:id', async (c) => {
     const id = c.req.param('id');
@@ -458,7 +459,7 @@ export function createMcpOAuthProvider(
         refreshTokenTTL: 30 * 86400,
         tokenExchangeCallback: async ({ scope, userId, grantId, grantType }) => {
           exchangeUserId = userId;
-          const settings = await getMcpConnectionSettings(bindings, userId, grantId);
+          const settings = await getMcpTokenSettings(bindings, userId, grantId);
           if (settings?.revoked)
             throw new OAuthError('invalid_grant', { description: 'Connection revoked.' });
           const allowed = settings ? (JSON.parse(settings.scopes) as string[]) : scope;

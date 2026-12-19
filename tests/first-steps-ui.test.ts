@@ -15,6 +15,13 @@ vi.mock('../src/lib/api', async (original) => ({
 let root: Root;
 let document: Document;
 let projects: Project[];
+let questions: {
+  id: string;
+  project_id: string;
+  project_name: string;
+  text: string;
+  created_at: string;
+}[];
 let accountLanguage: 'ja' | 'en';
 const project = (id = 'first'): Project => ({
   id,
@@ -54,6 +61,7 @@ beforeEach(() => {
   const theme = { preference: 'dark' as const, theme: 'dark' as const };
   window.pufuTheme = { getSnapshot: () => theme, subscribe: () => () => {}, setPreference() {} };
   projects = [];
+  questions = [];
   accountLanguage = 'ja';
   setLanguage('ja');
   vi.mocked(api).mockImplementation(async (path) => {
@@ -73,7 +81,7 @@ beforeEach(() => {
     if (url.pathname === '/api/v1/projects') return { projects };
     if (url.pathname === '/api/v1/memory') return { memory: null, pending: false, error: null };
     if (url.pathname === '/api/v1/stocks') return { stocks: [], total: 0 };
-    if (url.pathname === '/api/v1/questions') return { questions: [], total: 0 };
+    if (url.pathname === '/api/v1/questions') return { questions, total: questions.length };
     throw new Error('想定外の取得先: ' + path);
   });
   root = createRoot(document.getElementById('root')!);
@@ -151,3 +159,26 @@ it.each([true, false])(
     expect(document.querySelector('#question-text')).not.toBeNull();
   },
 );
+
+it('アーカイブだけが残っても初回案内を再表示しない', async () => {
+  projects = [{ ...project(), archived: true, count: 1, user_question_count: 1 }];
+  await render();
+  expect(document.querySelector('.first-steps')).toBeNull();
+});
+
+it('全体の問いからアーカイブしたプロジェクトを開くと、通常の絞り込みに残さず個別画面に移る', async () => {
+  projects = [project(), { ...project('old'), archived: true }];
+  questions = [
+    {
+      id: 'q',
+      project_id: 'old',
+      project_name: 'old',
+      text: '以前の問い',
+      created_at: '2026-11-05',
+    },
+  ];
+  window.location.hash = '#questions';
+  await render();
+  await click('.question-project');
+  expect(window.location.hash).toMatch(/#?questions\/old$/);
+});

@@ -18,6 +18,12 @@
       "old": "c.phase = l.phase ∧ c.revision = l.revision ∧",
       "new": "c.phase = l.phase ∧ True ∧",
       "theorem": "readable_requires_revision"
+    },
+    {
+      "name": "B07-archive",
+      "old": "∧ c.archived = false",
+      "new": "∧ True",
+      "theorem": "archived_unreadable"
     }
   ]
 }

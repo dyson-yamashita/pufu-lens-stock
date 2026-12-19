@@ -58,6 +58,21 @@ describe('MCP画像の期限付きリンク', () => {
   const expire = () =>
     app.env.DB.prepare("UPDATE pufu_image_links SET expires_at='2000-01-01T00:00:00.000Z'").run();
 
+  it('MCPで発行したリンクもアーカイブ中は使えず、復元後は有効期限内だけ使える', async () => {
+    const link = await issue();
+    const change = (archived: boolean) =>
+      app.request('/api/v1/projects/alice-project/archive', {
+        method: 'PATCH',
+        body: { archived },
+      });
+    await change(true);
+    expect((await open(link.path)).status).toBe(404);
+    expect((await open(link.path, 'HEAD')).status).toBe(404);
+    await change(false);
+    expect((await open(link.path, 'HEAD')).status).toBe(200);
+    await expire();
+    expect((await open(link.path)).status).toBe(404);
+  });
   it('認証ヘッダーなしで同じPNGを返し、HEAD・ダウンロードも描画やAIを起動しない', async () => {
     const link = await issue();
     const render = vi.spyOn(renderer, 'renderSavedPufu');

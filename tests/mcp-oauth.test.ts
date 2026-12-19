@@ -405,6 +405,17 @@ describe('MCP OAuth連携', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).not.toHaveProperty('refresh_token');
   });
+  it('アーカイブ済みの候補を表示せず、IDを直接送信しても認可しない', async () => {
+    await app.request('/api/v1/projects/alice-project/archive', {
+      method: 'PATCH',
+      body: { archived: true },
+    });
+    const auth = await authorize({ projects: ['alice-project'] });
+    const { document } = parseHTML(auth.html);
+    expect(document.querySelector('input[value="alice-project"]')).toBeNull();
+    expect(document.querySelector('input[value="alice-second"]')).not.toBeNull();
+    expect(auth.approve.status).toBe(404);
+  });
   it('初回の複数選択で空選択・他人のプロジェクトを拒否し本人の選択を保存する', async () => {
     expect((await authorize({ projects: [] })).approve.status).toBe(400);
     expect((await authorize({ projects: ['alice-project', 'bob-project'] })).approve.status).toBe(

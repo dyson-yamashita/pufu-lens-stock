@@ -99,6 +99,7 @@ it('編集のキャンセルと保存失敗後の再試行を扱い、保存結�
     id: 'edit-connection',
     client_name: 'ChatGPT',
     project_id: null,
+    project_ids: [] as string[],
     project_name: null,
     scopes: ['projects:read'],
     authorized_scopes: ['projects:read', 'stocks:read'],
@@ -111,9 +112,13 @@ it('編集のキャンセルと保存失敗後の再試行を扱い、保存結�
       if (fail) throw new Error('保存できませんでした。');
       return { connection: { ...connection, client_name: '保存した名前' } };
     }
-    if (path === '/api/v1/mcp/connections')
-      return { enabled: true, url: 'https://lens.example.com/mcp', connections: [connection] };
-    if (path === '/api/v1/projects') return { projects: [{ id: 'p1', name: 'プロジェクト' }] };
+    if (path.startsWith('/api/v1/mcp/connections'))
+      return {
+        enabled: true,
+        url: 'https://lens.example.com/mcp',
+        connections: [{ ...connection, project_ids: [...connection.project_ids] }],
+        projects: [{ id: 'p1', name: 'プロジェクト' }],
+      };
     return { configured: false, available: true };
   });
   const root = createRoot(dom.document.getElementById('root')!);
@@ -132,11 +137,14 @@ it('編集のキャンセルと保存失敗後の再試行を扱い、保存結�
     });
   try {
     await act(async () => root.render(createElement(McpConnections)));
+    // 連携一覧を開いた後、別タブで対象のアーカイブが解除された。
+    connection.project_ids = ['p1'];
     await click('編集');
     const permission = (label: string) =>
       [...dom.document.querySelectorAll('.mcp-permission')]
         .find((node) => node.textContent === label)!
         .querySelector('input') as HTMLInputElement;
+    expect(permission('プロジェクト').checked).toBe(true);
     expect(permission('ストックを検索・閲覧（本文・コメントを含む）').disabled).toBe(false);
     expect(permission('ストックとコメントを追加').disabled).toBe(true);
     expect(permission('プロジェクトのメモリを閲覧').disabled).toBe(true);
@@ -159,7 +167,7 @@ it('編集のキャンセルと保存失敗後の再試行を扱い、保存結�
       method: 'PATCH',
       body: JSON.stringify({
         client_name: 'ChatGPT',
-        project_ids: null,
+        keep_projects: true,
         scopes: ['projects:read'],
       }),
     });

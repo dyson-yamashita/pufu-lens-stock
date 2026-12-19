@@ -65,7 +65,7 @@ test('FEEDBACK-007 無反応のコントロールを全画面共通で検知す�
       screen.getByRole('heading', `${fixture.projectName}のストック`, { exact: true }),
     ).toBeVisible();
     await browser.route(
-      `${fixture.url}/api/v1/projects?include_reflections=true`,
+      `${fixture.url}/api/v1/projects?include_reflections=true&include_archived=true`,
       async (route) => {
         await refresh;
         await route.continue();

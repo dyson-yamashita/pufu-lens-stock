@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { languages, resolveLanguage, translate } from '../../shared/locale';
 import { createApp } from '../api/app';
 import type { Env, Principal } from '../env';
-import { allowedProjectIds, canAccessProject } from '../features/projects/project-access';
+import { canAccessProject, resolveProjectId } from '../features/projects/project-access';
 import { logDiagnosticError } from '../infrastructure/diagnostics';
 import type { McpContext } from './oauth';
 import { registerPufuViewer } from './pufu-viewer';
@@ -135,10 +135,12 @@ export function createToolContext(env: Env, ctx: McpContext, principal: Principa
   }
 
   const project = (requested?: string): string | undefined => {
-    if (requested && !canAccessProject(principal, requested))
+    if (!requested) return resolveProjectId(principal, null) ?? undefined;
+    if (!canAccessProject(principal, requested)) {
+      if (principal.mcpAllProjects) throw new ToolError('プロジェクトが見つかりません。', 404);
       throw new ToolError('このプロジェクトへのアクセスは許可されていません。', 403);
-    const ids = allowedProjectIds(principal);
-    return requested ?? (ids?.length === 1 ? ids[0] : undefined);
+    }
+    return requested;
   };
 
   async function invoke(
