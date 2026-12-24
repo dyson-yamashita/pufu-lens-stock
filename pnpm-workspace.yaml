@@ -4,7 +4,7 @@ packages:
 
 # 固定・検証済みのバージョンに限り、公開後24時間の待機を除外する。
 minimumReleaseAgeExclude:
-  - '@goto-lab/pufu-editor@0.9.20'
+  - '@goto-lab/pufu-editor@0.9.21'
   - '@napi-rs/canvas@1.0.13'
   - '@napi-rs/canvas-android-arm64@1.0.13'
   - '@napi-rs/canvas-darwin-arm64@1.0.13'
