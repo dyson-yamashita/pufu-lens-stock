@@ -32,6 +32,8 @@ overrides:
   ws@8: ^8.23.1
   # GHSA-ghv9-86vm-4v8m: use a patched release of the existing 7.x dependency.
   cross-spawn@7: ^7.1.2
+  # htmlparser2 10 は修正版のない domutils 3 系を要求するため、4 系を使う。
+  htmlparser2@10>domutils: 4.1.2
 
 allowBuilds:
   core-js-pure: false
