@@ -319,14 +319,16 @@ test('TRIAL-002 試用中のメモ、コメント、関連、局面などの変�
   await browser.locator('.pufu-title-form input').fill('private-trial 匿名案');
   await button('変更を反映').click();
   await expect(browser.locator('.pufu-title-row')).toContainText('private-trial 匿名案');
-  await browser.locator('.pufu-relations summary').click();
+  await browser.locator('.pufu-relations > summary').click();
+  await browser.locator('.pufu-relations .relation-picker summary').click();
   await browser.locator('.pufu-relations input[value="time"]').click();
   await browser.locator('.pufu-relations input[value="summary"]').click();
   await browser.locator('.pufu-relations .primary').click();
   await expect(browser.locator('.pufu-related-questions')).toContainText('先に考える時間');
-  await browser.locator('.pufu-related-stocks > summary').click();
-  await expect(browser.locator('.pufu-related-stocks')).toContainText('話し合う前に');
-  await browser.locator('.pufu-relations summary').click();
+  await expect(browser.locator('.pufu-relations .relation-selected').last()).toContainText(
+    '話し合う前に',
+  );
+  await browser.locator('.pufu-relations > summary').click();
   await button('局面を追加').click();
   await expect(browser.locator('.pufu-phase-number')).toHaveText('第2局面');
   await button('編集する').click();
