@@ -248,6 +248,50 @@ it('問いの保存先は関連解除を保存してから変更できる', asyn
   expect(document.querySelector('select')!.disabled).toBe(false);
 });
 
+it('プ譜の候補を絞り込み、ページを移動しても既存の複数関連を全件表示・保存する', async () => {
+  vi.mocked(api).mockResolvedValueOnce({
+    pufu: {
+      ...pufu,
+      questions: [...pufu.questions, { id: 'older', text: '以前の問い' }],
+      stocks: [...pufu.stocks, { id: 'stock-old', title: '以前の記事' }],
+    },
+  });
+  await act(async () =>
+    root.render(
+      createElement(PufuPage, {
+        onDeleted: vi.fn(),
+        id: 'pufu',
+        onQuestion: vi.fn(),
+        onBack: vi.fn(),
+        onGuard: vi.fn(),
+      }),
+    ),
+  );
+  const [questions, stocks] = document.querySelectorAll('.pufu-relations fieldset');
+  const filters = questions.querySelector('details');
+  expect(filters?.hasAttribute('open')).toBe(false);
+  expect(filters?.querySelector('input[type="search"]')).toBeTruthy();
+  expect(filters?.querySelector('.relation-selected')).toBeNull();
+  await click('次へ');
+  expect(stocks.querySelector('.relation-options')?.textContent).toContain('記事B');
+  const search = stocks.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(async () => {
+    search.value = 'C';
+    search.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(250);
+  });
+  expect(stocks.querySelector('.relation-options')?.textContent).toContain('記事C');
+  expect(
+    [...document.querySelectorAll('.relation-selected label')].map((item) => item.textContent),
+  ).toEqual(['問い', '以前の問い', '記事A', '以前の記事']);
+  await submit();
+  expect(send).toHaveBeenCalledWith(
+    '/api/v1/pufus/pufu/relations',
+    { revision: 1, question_ids: ['question', 'older'], stock_ids: ['stock-a', 'stock-old'] },
+    'PATCH',
+  );
+});
+
 it('プ譜の関連を選び直すと各1件に置き換えて送り、新revisionで再表示する', async () => {
   await act(async () =>
     root.render(

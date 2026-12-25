@@ -153,6 +153,42 @@
   font-size: 13px;
   cursor: pointer;
 }
+.pufu-relations > form .relation-picker {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.pufu-relations > form .relation-picker legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pufu-relations > form .relation-selected {
+  max-height: none;
+  overflow: visible;
+}
+.pufu-relations > form .relation-selected .field-hint {
+  margin: 4px 0;
+}
+.pufu-relations > form .relation-picker summary,
+.pufu-relations > form .relation-picker label[for] {
+  margin: 10px 0 6px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.pufu-relations > form .relation-picker summary {
+  padding-block: 6px;
+  cursor: pointer;
+}
+.pufu-relations > form input[type='search'] {
+  max-width: 28rem;
+  min-height: 38px;
+  padding: 7px 10px;
+}
+.pufu-relations > form .relation-options {
+  margin-top: 6px;
+}
 .pufu-related {
   margin-top: 12px;
   font-size: 13px;

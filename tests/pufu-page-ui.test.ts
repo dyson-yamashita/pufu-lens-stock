@@ -211,7 +211,7 @@ it('問いなしのプ譜でも課題を表示し、プ譜一覧への戻り先�
   expect(document.querySelector('.pufu-context-questions')).toBeNull();
 });
 
-it('関連するストックの下に問い・気づきを閉じたトグルで表示する', async () => {
+it('詳細上部には問い・気づきのリンクを残し、ストックは関連編集欄だけに表示する', async () => {
   const questions = [
     { id: 'question', text: '保存した問い' },
     { id: 'question-2', text: '別の気づき' },
@@ -228,9 +228,12 @@ it('関連するストックの下に問い・気づきを閉じたトグルで�
   ).toHaveLength(0);
   const sections = [...context.querySelectorAll('details')];
   expect(sections.map((section) => section.querySelector('summary')?.textContent)).toEqual([
-    '関連するストック',
     '関連する問い・気づき',
   ]);
+  expect(context.textContent).not.toContain('関連する記事');
+  expect(
+    document.querySelector('.pufu-relations .relation-selected input[value="stock"]'),
+  ).toBeTruthy();
   expect(sections.every((section) => !section.hasAttribute('open'))).toBe(true);
   expect(
     [...context.querySelectorAll('.pufu-context-questions li')].map((li) => li.textContent),

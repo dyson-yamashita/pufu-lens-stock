@@ -1257,7 +1257,7 @@ export const ja: Record<string, string> = {
   'ui.pufu_relations.edit_related_questions_insights_and_stocks':
     '問い・気づきとストックの関連を編集',
   'ui.pufu_relations.select_multiple_questions_insights_and_stocks_in_the_same':
-    '同じプロジェクトの問い・気づきとストックを、それぞれ1件まで選べます。関連を変更しても、保存済みのプ譜や生成時に参照した情報は変わりません。',
+    '同じプロジェクトの候補を選ぶと、その種類の関連が選んだ1件に置き換わります。保存済みのプ譜や生成時に参照した情報は変わりません。',
   'ui.pufu_relations.save_and_close_the_pufu_editor_before_saving_relations':
     'プ譜の編集を保存して閉じてから、関連を保存してください。',
   'ui.pufu_relations.relations_saved_please_reload_the_pufu':
@@ -1469,7 +1469,7 @@ export const ja: Record<string, string> = {
   'ui.user_manual.when_the_editor_is_narrow_tap_or_drag_its':
     '編集画面の横幅が狭い場合は、全体マップをタップ・ドラッグして表示位置を移動できます。',
   'ui.user_manual.open_edit_related_questions_insights_and_stocks_on_a':
-    'プ譜の画面で「問い・気づきとストックの関連を編集」を開くと、同じプロジェクトの問いとストックを複数選び、「関連を保存」で確定できます。チェックを外すと関連を解除できます。プ譜を編集中の場合は、編集を保存して閉じてから関連を保存してください。問いから新しく作成する場合は、その問い1つを関連付けます。',
+    'プ譜の「問い・気づきとストックの関連を編集」で、選択済みの項目を確認できます。問い・気づきの候補は「問い・気づきの候補を絞り込む」を開いて探します。同じプロジェクトの候補を選ぶと、その種類の関連が選んだ1件に置き換わります。解除するにはチェックを外し、「関連を保存」で変更を確定します。プ譜を編集中の場合は、先に編集を保存して閉じてください。問いから新しく作成したプ譜には、その問いが関連付けられます。',
   'ui.user_manual.record_your_thinking_with_comments': 'コメントで考えの変化を残す',
   'ui.user_manual.use_the_comments_tab_in_stock_or_question_details':
     'ストックや問いの詳細の「コメント」タブで、判断の理由や気づきを追記できます。プ譜では、表示中の局面の下にあるコメント欄を使います。局面を切り替えると、その局面の履歴を表示します。',
@@ -1841,6 +1841,8 @@ export const ja: Record<string, string> = {
   'pagination.page_total': '{{page}} / {{total}}ページ',
   'relation.related': '関連する{{label}}',
   'relation.search': '{{label}}を検索',
+  'relation.filter_candidates': '{{label}}の候補を絞り込む',
+  'relation.page_selected': 'このページの候補はすべて選択済みです。',
   'error.unknown': '処理に失敗しました。時間をおいて再度お試しください。',
   'error.the_generation_language_changed_rebuild_memory_from_all_articles':
     '生成言語が変更されたため、全件更新が必要です。',

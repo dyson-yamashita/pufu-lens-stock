@@ -1272,7 +1272,7 @@ export const en: Record<string, string> = {
   'ui.pufu_relations.edit_related_questions_insights_and_stocks':
     'Edit related questions, insights and stocks',
   'ui.pufu_relations.select_multiple_questions_insights_and_stocks_in_the_same':
-    'Choose up to one question or insight and one stock in the same project. Changing relations does not change saved Pufu or the information used for generation.',
+    'Choosing a question, insight or stock from the same project replaces the current selection of that type with one item. This leaves the saved Pufu and its original sources unchanged.',
   'ui.pufu_relations.save_and_close_the_pufu_editor_before_saving_relations':
     'Save and close the Pufu editor before saving relations.',
   'ui.pufu_relations.relations_saved_please_reload_the_pufu':
@@ -1492,7 +1492,7 @@ export const en: Record<string, string> = {
   'ui.user_manual.when_the_editor_is_narrow_tap_or_drag_its':
     'When the editor is narrow, tap or drag its overview map to move around.',
   'ui.user_manual.open_edit_related_questions_insights_and_stocks_on_a':
-    'Open Edit related questions, insights and stocks on a Pufu screen to select up to one question and one stock in the same project, then choose Save relations. Uncheck items to unlink them. If editing the Pufu, save and close the editor before saving relations. Creating a new Pufu from a question initially links that one question.',
+    'Open Edit related questions, insights and stocks on a Pufu to see all selected items. Expand Filter Questions & insights to find a question or insight. Choosing a new item from the same project replaces the selection of that type with one item. Uncheck an item to unlink it. Choose Save relations to confirm. If you are editing the Pufu, save and close the editor first. A Pufu created from a question starts with that question linked.',
   'ui.user_manual.record_your_thinking_with_comments': 'Record your thinking with comments',
   'ui.user_manual.use_the_comments_tab_in_stock_or_question_details':
     "Use the Comments tab in stock or question details to record decisions and insights. For Pufu, use the comments below the displayed phase. Switching phases shows that phase's history.",
@@ -1869,6 +1869,8 @@ export const en: Record<string, string> = {
   'pagination.page_total': 'Page {{page}} of {{total}}',
   'relation.related': 'Related {{label}}',
   'relation.search': 'Search {{label}}',
+  'relation.filter_candidates': 'Filter {{label}}',
+  'relation.page_selected': 'All items on this page are selected.',
   'error.unknown':
     'The operation could not be completed. Please try again or check the integration settings.',
   'error.the_generation_language_changed_rebuild_memory_from_all_articles':

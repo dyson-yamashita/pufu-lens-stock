@@ -497,37 +497,91 @@ test('PUFU-001 プ譜を編集保存し新局面と過去局面を保持して�
     stock_ids: [stock.id, secondStock.id],
     score,
   })) as { pufu: { id: string } };
-  await fixture.request(`/pufus/${pufu.id}/relations`, 'PATCH', {
+  const linkedQuestions = [question.id, secondQuestion.id];
+  // 選択済みの7件は旧表示の高さを超え、未選択の34件はどちらのページでもスクロールが必要。
+  for (let i = 0; i < 39; i++) {
+    const { question: extra } = (await fixture.request('/questions', 'POST', {
+      project_id: fixture.projectId,
+      text: i < 5 ? `追加の関連する問い ${i}` : `候補ページの確認用 ${i}`,
+    })) as { question: { id: string } };
+    if (i < 5) linkedQuestions.push(extra.id);
+  }
+  const { revision } = await fixture.request(`/pufus/${pufu.id}/relations`, 'PATCH', {
     revision: 1,
-    question_ids: [question.id, secondQuestion.id],
+    question_ids: linkedQuestions,
     stock_ids: [stock.id, secondStock.id],
   });
   await app.open('/#pufus');
   await screen.getByRole('button', /E2Eプ譜の目標/).click();
   await expect(screen.getByRole('button', '編集する')).toBeVisible();
-  const stocksToggle = browser.locator('.pufu-related-stocks > summary');
+  await expect(browser.locator('.pufu-context .pufu-related-stocks')).toHaveCount(0);
   const questionsToggle = browser.locator('.pufu-related-questions > summary');
-  const stockList = browser.locator('.pufu-related-stocks ul');
   const questionLink = browser
     .locator('.pufu-related-questions')
     .getByRole('button', 'E2Eプ譜の関連する問い');
-  await expect(stockList).toBeHidden();
-  await expect(questionLink).toBeHidden();
-  await stocksToggle.click();
-  await expect(stockList).toBeVisible();
-  await expect(stockList).toContainText('E2Eプ譜の関連するストック');
-  await expect(stockList).toContainText('E2E選び直すストック');
   await expect(questionLink).toBeHidden();
   await questionsToggle.click();
   await expect(questionLink).toBeVisible();
   await expect(
     browser.locator('.pufu-related-questions').getByRole('button', 'E2E選び直す問い'),
   ).toBeVisible();
-  await stocksToggle.click();
-  await expect(stockList).toBeHidden();
-  await expect(questionLink).toBeVisible();
   await questionsToggle.click();
   await expect(questionLink).toBeHidden();
+
+  const editorToggle = browser.locator('.pufu-relations > summary');
+  await editorToggle.click();
+  const selected = browser.locator('.pufu-relations .relation-selected');
+  await expect(selected.first()).toContainText('E2Eプ譜の関連する問い');
+  await expect(selected.first()).toContainText('E2E選び直す問い');
+  await expect(selected.first().getByRole('checkbox')).toHaveCount(7);
+  expect(
+    await browser.evaluate(() => {
+      const list = document.querySelector('.pufu-relations .relation-selected')!;
+      return list.scrollHeight <= list.clientHeight;
+    }),
+  ).toBe(true);
+  await expect(selected.last()).toContainText('E2Eプ譜の関連するストック');
+  await expect(selected.last()).toContainText('E2E選び直すストック');
+  const filter = browser.locator('.pufu-relations .relation-picker details');
+  const filterToggle = browser.locator('.pufu-relations details > summary');
+  const search = browser.locator('.pufu-relations details input[type="search"]');
+  await expect(search).toBeHidden();
+  await expect(screen.getByLabel('ストックの候補を絞り込む')).toBeVisible();
+  await browser.evaluate(() => {
+    document.querySelector('.pufu-relations')!.scrollIntoView({ block: 'center' });
+    return null;
+  });
+  await app.screenshot('pufu-relations');
+  await filterToggle.click();
+  const options = browser.locator('.pufu-relations details .relation-option');
+  await search.fill('候補ページの確認用 33');
+  await browser.keyboard.press('Enter');
+  await expect(options).toHaveCount(1);
+  await search.fill('候補ページ');
+  const previous = filter.getByRole('button', '前へ');
+  const next = filter.getByRole('button', '次へ');
+  await expect(options).toHaveCount(24);
+  await expect(previous).toBeDisabled();
+  const scrollOptions = (toBottom: boolean) =>
+    browser.evaluate((bottom) => {
+      const list = document.querySelector('.pufu-relations details .relation-options')!;
+      if (bottom) list.scrollTop = list.scrollHeight;
+      return list.scrollTop;
+    }, toBottom);
+  expect(await scrollOptions(true)).toBeGreaterThan(0);
+  await next.click();
+  await expect(options).toHaveCount(10);
+  await expect(next).toBeDisabled();
+  expect(await scrollOptions(false)).toBe(0);
+  expect(await scrollOptions(true)).toBeGreaterThan(0);
+  await previous.click();
+  await expect(options).toHaveCount(24);
+  expect(await scrollOptions(false)).toBe(0);
+  await filterToggle.click();
+  await expect(search).toBeHidden();
+  await expect(browser.locator('.pufu-relations .relation-selected input:checked')).toHaveCount(9);
+  expect(await fixture.request(`/pufus/${pufu.id}`)).toMatchObject({ pufu: { revision } });
+  await editorToggle.click();
   await agent.act(goals.editor);
   await expect(screen.getByRole('dialog', '第1局面のプ譜を編集')).toBeVisible();
   await browser
@@ -560,7 +614,7 @@ test('PUFU-001 プ譜を編集保存し新局面と過去局面を保持して�
   const savedRelations = (await fixture.request(`/pufus/${pufu.id}`)) as {
     pufu: { question_ids: string[]; stock_ids: string[] };
   };
-  expect(savedRelations.pufu.question_ids).toHaveLength(2);
+  expect(savedRelations.pufu.question_ids.sort()).toEqual(linkedQuestions.sort());
   expect(savedRelations.pufu.stock_ids).toHaveLength(2);
   await app.open(`/#pufu/${pufu.id}/1`);
   await expect(browser.locator('.pufu-phase-number')).toHaveText('第1局面');

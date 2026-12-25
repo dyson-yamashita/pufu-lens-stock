@@ -105,6 +105,7 @@ export default function PufuRelations({
         </p>
         <RelationPicker
           kind="questions"
+          candidateFilter="collapsible"
           single
           projectId={pufu.project_id}
           value={questions}
@@ -116,6 +117,7 @@ export default function PufuRelations({
         />
         <RelationPicker
           kind="stocks"
+          candidateFilter="inline"
           single
           projectId={pufu.project_id}
           value={stocks}

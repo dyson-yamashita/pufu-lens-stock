@@ -199,16 +199,6 @@ export default function PufuPage({
             <p>{pufu.task}</p>
           </div>
           <span className="field-hint">{pufu.context.project.name}</span>
-          {(pufu.stocks ?? (pufu.context.stock ? [pufu.context.stock] : [])).length > 0 && (
-            <details className="pufu-related pufu-related-stocks">
-              <summary>{t('ui.public_projects.related_stocks')}</summary>
-              <ul>
-                {(pufu.stocks ?? [pufu.context.stock!]).map((stock) => (
-                  <li key={stock.id}>{stock.title}</li>
-                ))}
-              </ul>
-            </details>
-          )}
           {questions.length > 0 && (
             <details
               className="pufu-related pufu-related-questions"
