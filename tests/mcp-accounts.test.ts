@@ -133,6 +133,27 @@ it('許可画面にない、同意時にログアウト済み、本人の追加�
   ).toBe(403);
   expect((await (await consent()).submit('alice-second')).status).toBe(403);
 });
+it('Web の主アカウントだけログアウトしても MCP の追加許可と対象一覧は維持する', async () => {
+  const { access_token } = await (await consent()).connect();
+  const list = async () =>
+    (await callMcpTool(app, access_token, 'list_accounts')).structuredContent;
+  const before = await list();
+  expect(before).toMatchObject({ accounts: [expect.anything(), expect.anything()] });
+  expect(
+    (await app.request('/api/v1/logout', { method: 'POST', headers: { Cookie: both } })).status,
+  ).toBe(200);
+  expect(await list()).toEqual(before);
+  expect(
+    (
+      await app.request('/api/auth/switch', {
+        method: 'POST',
+        headers: { Cookie: 'stock_accounts=bob-standby' },
+        body: { account_id: 'bob' },
+      })
+    ).status,
+  ).toBe(200);
+});
+
 it('再連携で追加許可の保存に失敗しても元の接続を使える', async () => {
   const client = await mcpAuthorizationRequest(app);
   const { access_token } = await (await consent(both, allMcpScopes, client)).connect();

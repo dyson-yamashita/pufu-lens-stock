@@ -106,7 +106,7 @@ export async function googleCallback(c: Context<AppEnv>) {
     )
       .bind(payload.sub)
       .first<{ id: string; onboarding_completed_at: string | null }>();
-    await activate(c, user!.id, { login: true, previousHash, signOut: !previousHash });
+    await activate(c, user!.id, { login: true, previousHash });
     return c.redirect(user!.onboarding_completed_at ? ((await consumeMcpLogin(c)) ?? '/') : '/');
   } catch {
     return c.redirect('/?login_error=1');
@@ -128,7 +128,7 @@ export async function demoLogin(c: Context<AppEnv>) {
   const demo = await seedDemo(c.env);
   if (demo.created)
     await c.env.DB.batch(dirtyMemoryStatements(c.env, demo.userId, demo.projectIds));
-  await activate(c, demo.userId, { login: true, signOut: true });
+  await activate(c, demo.userId, { login: true });
   return c.json({ ok: true });
 }
 export async function authenticate(c: Context<AppEnv>): Promise<Principal> {
@@ -184,7 +184,25 @@ export async function authenticate(c: Context<AppEnv>): Promise<Principal> {
   return { user, kind: 'session', tokenProjectId: null, sessionHash: await hash(cookie!) };
 }
 export async function logout(c: Context<AppEnv>) {
-  await signOutBrowser(c);
+  const scope = c.req.query('scope') ?? 'current';
+  if (scope === 'all') {
+    await signOutBrowser(c);
+  } else if (scope === 'current') {
+    const { sessionHash } = c.get('principal');
+    if (!sessionHash) throw new HTTPException(403);
+    // 別タブで先に切り替わっていたら新しい Cookie も待機セッションも変更しない。
+    const result = await c.env.DB.prepare(
+      'DELETE FROM sessions WHERE token_hash=? AND expires_at>?',
+    )
+      .bind(sessionHash, now())
+      .run();
+    if (!result.meta.changes)
+      throw new HTTPException(409, {
+        message: 'アカウントが切り替わりました。ページを再読み込みしてください。',
+      });
+  } else {
+    throw new HTTPException(400);
+  }
   clearSessionCookies(c);
   await consumeMcpLogin(c);
   return c.json({ ok: true });

@@ -5,7 +5,6 @@ import {
   ChevronRight,
   CircleHelp,
   Layers,
-  LogOut,
   LockKeyhole,
   Network,
   Plug,
@@ -16,8 +15,8 @@ import {
 import type { Dispatch, SetStateAction } from 'react';
 import type { Config, Project, User } from '../../shared/domain';
 import { Brand } from '../components/Brand';
-import { applicationError, manualHref, t } from '../i18n/i18n';
-import { send } from '../lib/api';
+import LogoutButton from '../features/auth/LogoutButton';
+import { manualHref, t } from '../i18n/i18n';
 import type { Route } from './navigation';
 import type { ModalState } from './types';
 
@@ -264,26 +263,13 @@ export function AppSidebar({
                   {config.demo && <span id="sidebar-demo-label">{t('ui.app.local_demo')}</span>}
                 </span>
               </button>
-              <button
-                className="icon-button"
-                aria-label={t(config.hasSavedAccounts ? 'accounts.signOutAll' : 'ui.app.sign_out')}
-                title={t(config.hasSavedAccounts ? 'accounts.signOutAll' : 'ui.app.sign_out')}
-                onClick={async () => {
-                  try {
-                    if (config.hasSavedAccounts && !window.confirm(t('accounts.confirm'))) return;
-                    await send('/api/v1/logout');
-                    if (config.hasSavedAccounts) {
-                      window.location.replace('/');
-                      return;
-                    }
-                    setUser(null);
-                  } catch (e) {
-                    setError(applicationError((e as Error).message));
-                  }
-                }}
-              >
-                <LogOut size={17} />
-              </button>
+              <LogoutButton
+                user={user}
+                multiple={!!config.hasSavedAccounts}
+                onLogout={() => setUser(null)}
+                onError={setError}
+                icon
+              />
             </div>
           )}
         </div>

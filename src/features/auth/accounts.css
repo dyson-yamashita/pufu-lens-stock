@@ -23,15 +23,22 @@
 .account-switcher .button svg {
   flex-shrink: 0;
 }
-.account-switcher label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 400;
-  margin: 0;
+.logout-options {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
 }
-.account-switcher input[type='checkbox'] {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
+.logout-options p {
+  color: var(--muted);
+  line-height: 1.7;
+  font-size: 14px;
+}
+.logout-options strong {
+  color: var(--text);
+}
+.logout-options .button {
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
 }

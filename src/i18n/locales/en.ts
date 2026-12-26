@@ -1,6 +1,6 @@
 export const en: Record<string, string> = {
   'manual.accountSwitch':
-    'In your profile, select “Add a Google account” to sign in to up to five accounts in this browser. Select a name under “Switch accounts”. Check the box first to sign out of just the account you leave. Signing out from the sidebar signs out all accounts in this browser.',
+    'In your profile, select “Add a Google account” to sign in to up to five accounts in this browser. Switching accounts keeps you signed in. Select “Sign out” in the sidebar to sign out of the current account or all accounts in this browser. You can choose any remaining account on the sign-in screen.',
   'manual.accountMcp':
     'Choose an account on the consent screen. To use more than one with this connection, check projects from other accounts. The same permissions apply and nicknames are shared with the client. Specify a nickname in chat, for example “Switch to my Work account.”',
   'manual.accountUnlink':
@@ -20,9 +20,11 @@ export const en: Record<string, string> = {
   'accounts.limit': 'You can sign in to five accounts in this browser.',
   'accounts.hint':
     'Anyone using this browser can switch accounts. Avoid adding accounts on shared devices. Switching turns off push notifications for the account you leave.',
-  'accounts.signOutCurrent': 'Sign out of the current account when switching to one listed above',
+  'accounts.choose': 'Choose an account',
+  'accounts.signOutCurrent': 'Sign out of this account',
+  'accounts.logoutHint':
+    'If you sign out of just this account, you can choose a remaining account on the sign-in screen.',
   'accounts.signOutAll': 'Sign out of all accounts',
-  'accounts.confirm': 'Sign out of all accounts in this browser?',
   'accounts.unsaved': 'Save or undo your profile changes before switching.',
   'accounts.stale': 'The account has changed. Reload this page.',
   'footprints.title': 'Project footprints',

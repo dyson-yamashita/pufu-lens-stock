@@ -60,7 +60,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
       const user = (data as { user?: { id?: string } })?.user;
       if (user?.id) pageAccount ??= user.id;
     }
-    if (path === '/api/v1/logout') pageAccount = undefined;
+    if (path === '/api/v1/logout' || path === '/api/v1/logout?scope=all') pageAccount = undefined;
     finish('success');
     return data as T;
   } catch (error) {

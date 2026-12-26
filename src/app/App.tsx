@@ -198,6 +198,7 @@ export default function App({
   if (user && !user.onboarding_completed_at)
     return (
       <Onboarding
+        user={user}
         config={config}
         onComplete={(savedUser) => {
           applyAccountLanguage(savedUser);

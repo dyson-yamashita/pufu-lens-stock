@@ -85,7 +85,7 @@ function writeSaved(c: Browser, saved: { token: string; expires_at: string }[]) 
 export async function activate(
   c: Browser,
   id: string,
-  options: { login?: boolean; previousHash?: string; signOut?: boolean } = {},
+  options: { login?: boolean; previousHash?: string } = {},
 ) {
   const { current, saved } = await browserLogins(c);
   checkPageAccount(c, current?.id);
@@ -117,7 +117,8 @@ export async function activate(
           )
           .bind(digest, previous!.token_hash, stamp, source, source, stamp),
   ];
-  if (current && current.id !== id && !options.signOut) {
+  // 切り替えと明示した追加ログインでは必ず元のセッションを残す。
+  if (current && current.id !== id && (!options.login || options.previousHash)) {
     if (remaining.length >= maxSaved) throw new HTTPException(409);
     statements.push(
       db

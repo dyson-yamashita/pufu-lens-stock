@@ -9,14 +9,15 @@ type Account = { id: string; name: string };
 export default function AccountSwitcher({
   config,
   profile = false,
+  choosing = false,
   disabled = false,
 }: {
   config: Config;
   profile?: boolean;
+  choosing?: boolean;
   disabled?: boolean;
 }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [signOut, setSignOut] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -41,7 +42,6 @@ export default function AccountSwitcher({
       if (id) {
         const { redirect_to } = await send<{ redirect_to: string | null }>('/api/auth/switch', {
           account_id: id,
-          sign_out: signOut,
         });
         window.location.replace(redirect_to ?? '/');
       } else {
@@ -55,9 +55,10 @@ export default function AccountSwitcher({
   }
   const add = profile && config.googleConfigured;
   if (!accounts.length && !add && !error) return null;
+  const title = t(choosing ? 'accounts.choose' : 'accounts.title');
   return (
-    <section className="account-switcher" aria-label={t('accounts.title')}>
-      <h3>{t('accounts.title')}</h3>
+    <section className="account-switcher" aria-label={title}>
+      <h3>{title}</h3>
       {accounts.map(({ id, name }) => (
         <button
           type="button"
@@ -72,17 +73,6 @@ export default function AccountSwitcher({
           </span>
         </button>
       ))}
-      {profile && accounts.length > 0 && (
-        <label>
-          <input
-            type="checkbox"
-            checked={signOut}
-            disabled={busy || disabled}
-            onChange={(e) => setSignOut(e.target.checked)}
-          />
-          {t('accounts.signOutCurrent')}
-        </label>
-      )}
       {add &&
         (accounts.length < 4 ? (
           <button

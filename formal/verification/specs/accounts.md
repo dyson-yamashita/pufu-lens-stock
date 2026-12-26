@@ -4,6 +4,7 @@
 
 - web_switch、web_rejected、missing_session は [activate](../../../server/features/auth/browser-accounts.ts) での対象選択を表す。同じブラウザーが提示した Cookie のハッシュで検索したセッションを候補とし、同一 Origin・Bearer なし・画面の本人指定と現在の一致（指定があるとき）・所有者一致・有効期限内を要求する。拒否は現在の選択を変えない。通常の Google ログインは従来の OIDC を前提にする。
 - sign_out_both は全件ログアウト時にこのブラウザーの提示した各トークンの使用中・待機中の両方のキーを取り除き、他端末のキーを残すことを表す。入れ替えは同じトークンの状態だけを変更する。別タブで切り替えを挟んだ全件終了を HTTP と D1 で照合する。
+- current_only、current_stale、current_examples は [logout](../../../server/features/auth/auth.ts) の個別ログアウトを表す。B01 の本人・同一 Origin 照合を前提に、有効なセッションのうち認証した使用中のキーのみを DELETE 時点で削除し、待機キーをそのまま残す。対象が待機に移った場合や期限切れは 409 で Cookie を消さない。成功時は使用中 Cookie を消す。次の選択まで Web の利用者が未確定であること、全件指定との区別、確定済みの MCP 許可の維持を HTTP と D1 で照合する。DB と Cookie の同時更新や画面描画は Lean の対象外。
 - consent_iff は [selectedAccounts](../../../server/mcp/accounts.ts) で表示済み、選択済み、有効な追加セッション、登録完了、所有一致、未アーカイブの全条件を要求する。主アカウントのセッション、ハンドル、認可要求の検証を前提にする。
 - no_fallback は [handleMcp](../../../server/mcp/server.ts) と [register](../../../server/mcp/tool-context.ts) の対象解決を表す。有効な OAuth 主体と接続単位の識別子で求めた対応表を入力とする。複数許可した場合の指定省略、対応表にない識別子、単独接続での別アカウント指定を拒否する。
 - write_exactly と unavailable は、許可済み対象と保存先所有者・許可先・操作権限・失効状態による保存の可否を証明する。変更の列は業務データ、関連、履歴、版、利用記録への作用をまとめた抽象で、個々の SQL は証明しない。reachable は成功例と拒否例を含む。

@@ -8,6 +8,18 @@
       "theorem": "sign_out_both"
     },
     {
+      "name": "B21-overbroad-logout",
+      "old": "k != (token, false)",
+      "new": "false",
+      "theorem": "current_only"
+    },
+    {
+      "name": "B21-stale-logout",
+      "old": "if (token, false) ∈ ss then",
+      "new": "if (token, false) ∈ ss ∨ (token, true) ∈ ss then",
+      "theorem": "current_stale"
+    },
+    {
       "name": "B21-expired",
       "old": "now < s.expires",
       "new": "now ≤ s.expires",

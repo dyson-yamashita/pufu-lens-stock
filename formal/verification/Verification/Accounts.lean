@@ -40,6 +40,28 @@ theorem sign_out_both (ts : List Nat) (ss : List (Nat × Bool)) (key : Nat × Bo
     key ∈ signOut ts ss ↔ key ∈ ss ∧ key.1 ∉ ts := by
   simp [signOut]
 
+-- false denotes an active key, true a standby key. Only unexpired rows are modeled.
+-- DELETE must still match the authenticated active key at commit time.
+def signOutCurrent (token : Nat) (ss : List (Nat × Bool)) :
+    Option (List (Nat × Bool)) :=
+  if (token, false) ∈ ss then some (ss.filter (fun k => k != (token, false))) else none
+
+theorem current_only (token : Nat) (ss : List (Nat × Bool)) (key : Nat × Bool)
+    (h : (token, false) ∈ ss) :
+    ∃ after, signOutCurrent token ss = some after ∧
+      (key ∈ after ↔ key ∈ ss ∧ key ≠ (token, false)) := by
+  simp [signOutCurrent, h]
+
+theorem current_stale (token : Nat) (ss : List (Nat × Bool))
+    (h : (token, false) ∉ ss) : signOutCurrent token ss = none := by
+  simp [signOutCurrent, h]
+
+-- The remaining account stays in standby. A late request cannot sign out a switched session.
+theorem current_examples :
+    signOutCurrent 1 [(1,false),(2,true)] = some [(2,true)] ∧
+    signOutCurrent 1 [(1,true),(2,false)] = none ∧
+    signOutCurrent 2 [(2,false)] = some [] := by decide
+
 -- For an extra account, intersect the rendered choices with fresh browser and project checks.
 def consent (shown selected live registered owned active : Bool) : Bool :=
   shown && selected && live && registered && owned && active

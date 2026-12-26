@@ -6,13 +6,16 @@ import BrandLogo from '../../components/BrandLogo';
 import { applicationError, legalHref, setLanguage, t, useLanguage } from '../../i18n/i18n';
 import LanguageSelect from '../../i18n/LanguageSelect';
 import AccountSwitcher from './AccountSwitcher';
+import LogoutButton from './LogoutButton';
 import { send } from '../../lib/api';
 export default function Onboarding({
   config,
+  user,
   onComplete,
   onLogout,
 }: {
   config: Config;
+  user: User;
   onComplete: (user: User) => void;
   onLogout: () => void;
 }) {
@@ -139,23 +142,13 @@ export default function Onboarding({
           </button>
         </form>
         <AccountSwitcher config={config} disabled={busy} />
-        <button
-          className="text-button onboarding-logout"
+        <LogoutButton
+          user={user}
+          multiple={!!config.hasSavedAccounts}
           disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError('');
-            try {
-              await send('/api/v1/logout');
-              onLogout();
-            } catch (caught) {
-              setError(applicationError((caught as Error).message));
-              setBusy(false);
-            }
-          }}
-        >
-          {t(config.hasSavedAccounts ? 'accounts.signOutAll' : 'ui.app.sign_out')}
-        </button>
+          onLogout={onLogout}
+          onError={setError}
+        />
       </main>
     </div>
   );
