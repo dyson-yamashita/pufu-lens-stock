@@ -2,13 +2,13 @@ export const en: Record<string, string> = {
   'manual.accountSwitch':
     'In your profile, open “How do I switch to another account?” and select a name or “Add a Google account”. You can stay signed in to up to five accounts in this browser. Switching keeps you signed in. Use “Sign out” in the sidebar to sign out of the current account or all accounts. Choose any remaining account on the sign-in screen.',
   'manual.accountMcp':
-    'Each new MCP connection uses only the account selected on the consent screen. Check the name and projects shown. To connect a different account, open “How do I switch to another account?” and choose a name before approving.',
+    'When you connect or reconnect via MCP, only the account selected on the consent screen is included. Permissions for previously added accounts do not carry over when you reconnect. Check the name and projects shown. To connect a different account, open “How do I switch to another account?” and choose a name before approving.',
   'manual.accountUnlink':
     'Switching accounts or signing out on the web leaves the connection unchanged. For an existing multi-account connection, an additional account can remove its own access under Integrations → MCP. Disconnecting from the main account removes the whole connection.',
   'accounts.multi':
     'Multi-account connection. Project edits apply only to this account. Permission changes and disconnection apply to all accounts.',
   'accounts.mcpHint':
-    'Each new connection uses only the account selected on the consent screen. To connect another account, open “How do I switch to another account?” and choose a name.',
+    'When you connect or reconnect, only the account selected on the consent screen is included. To connect another account, open “How do I switch to another account?” and choose a name.',
   'accounts.linked': 'Access granted to another account’s connection',
   'accounts.linkedHint':
     'These are the operations originally approved and currently active projects. Access may have been reduced or expired.',
