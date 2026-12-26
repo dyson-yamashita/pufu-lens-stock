@@ -389,6 +389,8 @@ describe('実D1を使うハイブリッド検索と索引同期', () => {
       app.request('/api/v1/stocks?q=別の関連&mode=semantic'),
     ]);
     expect(results.map((item) => item.status).sort()).toEqual([200, 429]);
+    const limited = results.find((item) => item.status === 429)!;
+    expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(86000);
     const fallback = await data('q=レビュー&mode=hybrid');
     expect(fallback.search).toMatchObject({ mode: 'keyword', fallback_reason: 'rate_limited' });
     expect(bindings.run).toHaveBeenCalledOnce();

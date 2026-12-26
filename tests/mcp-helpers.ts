@@ -8,11 +8,9 @@ export const allMcpScopes = [
   'questions:read',
   'questions:write',
 ];
-export async function mcpTokens(
+export async function mcpAuthorizationRequest(
   app: Awaited<ReturnType<typeof testApp>>,
-  projectId: string | string[] | null = null,
   scopes = allMcpScopes,
-  user = 'alice',
 ) {
   const request = (path: string, init: RequestInit = {}) =>
     worker.fetch(new Request(`${app.env.APP_URL}${path}`, init), app.env, app.ctx);
@@ -40,6 +38,16 @@ export async function mcpTokens(
     resource: `${app.env.APP_URL}/mcp`,
     scope: scopes.join(' '),
   });
+  return { request, client_id, verifier, params };
+}
+
+export async function mcpTokens(
+  app: Awaited<ReturnType<typeof testApp>>,
+  projectId: string | string[] | null = null,
+  scopes = allMcpScopes,
+  user = 'alice',
+) {
+  const { request, client_id, verifier, params } = await mcpAuthorizationRequest(app, scopes);
   const page = await request(`/oauth/authorize?${params}`, {
     headers: { Cookie: `stock_session=${user}-session` },
   });

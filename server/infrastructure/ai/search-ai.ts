@@ -1,5 +1,5 @@
 import type { EmbeddingAI, Env } from '../../env';
-import { limits } from '../../features/usage/usage';
+import { limits, retryAt } from '../../features/usage/usage';
 import { requireRegisteredAiUser } from './ai-access';
 import { neuronMicros, saveAiUsage } from './ai-neurons';
 
@@ -40,6 +40,24 @@ const maximum = (value: string | undefined, fallback: number) =>
     ? Number(value)
     : fallback;
 
+const queryLimit = (env: Env) => maximum(env.AI_SEARCH_DAILY_LIMIT, 100);
+
+// 日次検索枠と全AI呼び出し枠の両方が空くまで待つ。同時実行だけなら1分後が目安。
+export async function searchRetryAfter(env: Env, userId: string) {
+  const [callsAt, query] = await Promise.all([
+    retryAt(env, userId, 'calls'),
+    env.DB.prepare(
+      `SELECT a.created_at FROM ai_calls c JOIN ai_attempts a ON a.id=c.id
+       WHERE c.user_id=? AND c.job_id='search-query' AND a.created_at>?
+       ORDER BY a.created_at DESC LIMIT 1 OFFSET ?`,
+    )
+      .bind(userId, new Date(Date.now() - 86400000).toISOString(), queryLimit(env) - 1)
+      .first<{ created_at: string }>(),
+  ]);
+  const at = Math.max(Date.parse(callsAt), query ? Date.parse(query.created_at) + 86400001 : 0);
+  return String(Math.max(1, Math.ceil((at - Date.now()) / 1000)));
+}
+
 export async function embedSearchText(
   env: Env,
   userId: string,
@@ -52,10 +70,7 @@ export async function embedSearchText(
   const category = 'search-' + kind;
   const window = new Date(Date.now() - 86400000).toISOString();
   const budget = limits(env);
-  const daily = maximum(
-    kind === 'query' ? env.AI_SEARCH_DAILY_LIMIT : env.AI_INDEX_DAILY_LIMIT,
-    kind === 'query' ? 100 : 200,
-  );
+  const daily = kind === 'query' ? queryLimit(env) : maximum(env.AI_INDEX_DAILY_LIMIT, 200);
   const [reserved] = await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO ai_calls(id,job_id,user_id,status)

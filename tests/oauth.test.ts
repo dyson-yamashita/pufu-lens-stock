@@ -2,7 +2,7 @@ import { legalVersions } from '../shared/legal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testApp } from './helpers';
 import type { User } from '../shared/domain';
-import { hash } from '../server/infrastructure/security';
+import { mcpAuthorizationRequest } from './mcp-helpers';
 
 const base64url = (value: Uint8Array) => Buffer.from(value).toString('base64url');
 describe('Google OIDCのstate・nonce・署名検証（模擬Google応答）', () => {
@@ -93,8 +93,8 @@ describe('Google OIDCのstate・nonce・署名検証（模擬Google応答）', (
     vi.unstubAllGlobals();
     await app.dispose();
   });
-  async function login() {
-    const response = await app.request('/api/auth/google');
+  async function login(cookie = '') {
+    const response = await app.request('/api/auth/google', { headers: { Cookie: cookie } });
     expect(response.status).toBe(302);
     const url = new URL(response.headers.get('Location')!);
     const state = url.searchParams.get('state')!;
@@ -135,30 +135,61 @@ describe('Google OIDCのstate・nonce・署名検証（模擬Google応答）', (
       response.headers.getSetCookie().some((cookie) => cookie.startsWith('stock_session=')),
     ).toBe(false);
   });
-  it('MCPから開始したログインは保存した認可要求に一度だけ復帰する', async () => {
-    const target = `${app.env.APP_URL}/oauth/authorize?client_id=registered-client&state=mcp-state`;
-    await app.env.OAUTH_KV!.put(`mcp-login:${await hash('browser-bound-handle')}`, target, {
-      expirationTtl: 600,
-    });
-    const { state, headers } = await login();
-    const response = await app.request(`/api/auth/google/callback?state=${state}&code=test-code`, {
-      headers: { Cookie: `${headers.Cookie}; stock_mcp_login=browser-bound-handle` },
-    });
-    expect(response.headers.get('Location')).toBe(
-      '/oauth/authorize?client_id=registered-client&state=mcp-state',
-    );
-    expect(
-      await app.env.OAUTH_KV!.get(`mcp-login:${await hash('browser-bound-handle')}`),
-    ).toBeNull();
-    const next = await login();
-    const expired = await app.request(
-      `/api/auth/google/callback?state=${next.state}&code=test-code`,
-      {
-        headers: { Cookie: `${next.headers.Cookie}; stock_mcp_login=browser-bound-handle` },
-      },
-    );
-    expect(expired.headers.get('Location')).toBe('/');
-  });
+  it.each(['existing', 'new'])(
+    '未ログインで開始したMCP連携はログイン・登録後に同意画面へ一度だけ復帰する (%s)',
+    async (kind) => {
+      if (kind === 'new') googleSub = 'google-new-user';
+      const { request, params } = await mcpAuthorizationRequest(app);
+      params.set('state', 'mcp-state');
+      const target = `/oauth/authorize?${params}`;
+      const start = await request(target);
+      expect(start.headers.get('Location')).toBe('/api/auth/google');
+      const resume = start.headers
+        .getSetCookie()
+        .find((c) => c.startsWith('stock_mcp_login='))!
+        .split(';')[0];
+      const { state, headers } = await login(resume);
+      const response = await request(`/api/auth/google/callback?state=${state}&code=test-code`, {
+        headers: { Cookie: `${headers.Cookie}; ${resume}` },
+      });
+      const session = response.headers
+        .getSetCookie()
+        .find((c) => c.startsWith('stock_session='))!
+        .split(';')[0];
+      let redirect = response.headers.get('Location');
+      if (kind === 'new') {
+        expect(redirect).toBe('/');
+        const onboarding = await request('/api/v1/onboarding', {
+          method: 'POST',
+          headers: {
+            Cookie: `${session}; ${resume}`,
+            Origin: app.env.APP_URL,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: 'ふくろう',
+            terms_accepted: true,
+            privacy_accepted: true,
+            terms_version: legalVersions.terms,
+            privacy_version: legalVersions.privacy,
+          }),
+        });
+        expect(onboarding.status).toBe(200);
+        redirect = ((await onboarding.json()) as { redirect_to: string }).redirect_to;
+      }
+      expect(redirect).toBe(target);
+      const consent = await request(redirect!, { headers: { Cookie: session } });
+      expect(consent.status).toBe(200);
+      const page = await consent.text();
+      expect(page).toContain('MCP integration test');
+      expect(page).toContain('name="handle"');
+      const next = await login();
+      const replay = await request(`/api/auth/google/callback?state=${next.state}&code=test-code`, {
+        headers: { Cookie: `${next.headers.Cookie}; ${resume}` },
+      });
+      expect(replay.headers.get('Location')).toBe('/');
+    },
+  );
   it('編集した名前と自己紹介をGoogle再ログインで上書きしない', async () => {
     extraProfile = true;
     expect(

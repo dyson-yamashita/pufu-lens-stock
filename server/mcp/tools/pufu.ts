@@ -37,8 +37,7 @@ export function registerPufuTools(context: McpToolContext) {
     'list_pufus',
     {
       title: 'プ譜一覧',
-      description:
-        '本人のプ譜を24件ずつ取得します。問いへの紐付けがないプ譜も含みます。idをget_pufu/show_pufu/update_pufu/add_pufu_phaseのpufu_idに指定してください。全体一覧に非表示のプロジェクトは、project_idを指定すると取得できます。',
+      description: 'mcp.list_pufus.description',
       inputSchema: z.object({ project_id: filters.project_id, page: filters.page }),
       annotations: read,
       _meta: security('questions:read'),
@@ -119,8 +118,7 @@ export function registerPufuTools(context: McpToolContext) {
     'get_pufu_image',
     {
       title: 'プ譜画像取得',
-      description:
-        'プ譜のPNGと画像URLの取得用です。ユーザーへの表示にはshow_pufuを使います。指定した問い・気づきのプ譜からリクエスト時にPNGを生成し、pufu_idで取得先を選びます。MCP Apps非対応環境ではimage_urlとdownload_urlへの外部リンクも提示できます。リンクはURLを知る人が1時間閲覧でき、期限切れ・元のプ譜の更新や削除後は再取得が必要です。PNGはcontent内のtype: image、mimeType: image/pngのdataにもBase64文字列で返します。URLが使えない環境ではBase64をデコードしてPNGへ保存し、プレビューとダウンロードリンクを提示してください。URL発行に失敗した場合はimage_url_errorを確認してください。AIを使わず、保存済みのプ譜は更新しません。JSONが必要な場合はget_pufuを使います。ID指定時の未作成・紐づき不一致は404、作成未完了は409です。pufu_id省略時は最新の完成済みプ譜を選び、完成済みがなければnot_createdを返します。',
+      description: 'mcp.get_pufu_image.description',
       inputSchema: pufuSelection,
       annotations: { ...read, readOnlyHint: false, idempotentHint: false },
       _meta: { ...security('questions:read'), ui: { visibility: ['model', 'app'] } },
@@ -156,8 +154,7 @@ export function registerPufuTools(context: McpToolContext) {
     'show_pufu',
     {
       title: 'プ譜を表示',
-      description:
-        'プ譜をユーザーに表示する際に使います。再表示の依頼でも過去の画像URLを使い回さず、確定済みのquestion_idとpufu_idを指定してこのツールを呼び直してください。指定した問い・気づきの保存済みプ譜を会話内のビューアーで表示し、拡大・移動・PNG保存ができます。pufu_id省略時は最新の完成済みプ譜を選びます。画像リンクは1時間有効で、ビューアーから同じプ譜IDを指定して再取得します。内容の分析にはget_pufu、Base64や画像URLの取得にはget_pufu_imageを使います。',
+      description: 'mcp.show_pufu.description',
       inputSchema: pufuSelection,
       outputSchema: pufuViewerSchema,
       annotations: { ...read, readOnlyHint: false, idempotentHint: false },

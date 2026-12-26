@@ -197,7 +197,10 @@ it('別リクエストの同時追加は一方だけ成功し古いrevisionで�
   const before = await snapshot();
   expect(
     await call(token, { pufu_id: id, revision: 1, request_id: crypto.randomUUID() }),
-  ).toMatchObject({ isError: true, structuredContent: { status: 409 } });
+  ).toMatchObject({
+    isError: true,
+    structuredContent: { status: 409, error: expect.stringMatching(/get_pufu.*revision/) },
+  });
   expect(await snapshot()).toEqual(before);
 });
 

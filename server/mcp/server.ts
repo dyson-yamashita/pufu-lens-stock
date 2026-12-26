@@ -16,8 +16,13 @@ import { registerPufuTools } from './tools/pufu';
 import { registerQuestionReadTools } from './tools/question-read';
 import { registerQuestionWriteTools } from './tools/question-write';
 import { registerStocksTools } from './tools/stocks';
-function createServer(env: Env, ctx: McpContext, principal: Principal) {
-  const context = createToolContext(env, ctx, principal);
+function createServer(
+  env: Env,
+  ctx: McpContext,
+  principal: Principal,
+  onRateLimit: (retryAfter: string) => void,
+) {
+  const context = createToolContext(env, ctx, principal, onRateLimit);
   registerGuidelineTools(context);
   registerCommentsTools(context);
   registerProjectsTools(context);
@@ -30,6 +35,23 @@ function createServer(env: Env, ctx: McpContext, principal: Principal) {
     tools: context.exposedTools,
   }));
   return context.server;
+}
+
+// 旧プロトコルの配列には成功済みの書き込みも含まれ得る。HTTP 429は
+// 単一のJSON-RPCオブジェクトに限る。画像等を含む本文全体の再パースは避ける。
+async function isSingleRequest(request: Request) {
+  if (request.method !== 'POST' || !request.body) return false;
+  const reader = request.clone().body!.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return false;
+      const first = value.find((byte) => byte > 0x20);
+      if (first !== undefined) return first === 0x7b; // {
+    }
+  } finally {
+    void reader.cancel();
+  }
 }
 
 export async function handleMcp(request: Request, env: Env, executionCtx: ExecutionContext) {
@@ -83,10 +105,36 @@ export async function handleMcp(request: Request, env: Env, executionCtx: Execut
   // 全件許可でも実際にアクセスできるIDを限定する。明示選択と区別して一覧設定を守る。
   principal.mcpAllProjects = permitted === null;
   principal.tokenProjectIds = projects.map((project) => project.id);
-  const handler = createMcpHandler(() => createServer(env, ctx, principal), {
-    corsOptions: false,
-    allowedHostnames: [new URL(env.APP_URL).hostname],
-    allowedOriginHostnames: [new URL(env.APP_URL).hostname, 'chatgpt.com'],
-  });
-  return handler(request, env, ctx);
+  let retryAfter: string | undefined;
+  const handler = createMcpHandler(
+    () =>
+      createServer(env, ctx, principal, (seconds) => {
+        retryAfter = seconds;
+      }),
+    {
+      corsOptions: false,
+      allowedHostnames: [new URL(env.APP_URL).hostname],
+      allowedOriginHostnames: [new URL(env.APP_URL).hostname, 'chatgpt.com'],
+    },
+  );
+  const single = await isSingleRequest(request);
+  const response = await handler(request, env, ctx);
+  if (!single) return response;
+  // 旧SDKはツール実行前にSSEの200応答を生成する。接続維持用コメントを
+  // 飛ばし、最初のイベントまでヘッダーの確定を待つ。本文はそのまま返す。
+  if (response.body && response.headers.get('Content-Type')?.includes('text/event-stream')) {
+    const reader = response.clone().body!.getReader();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done || value[0] !== 0x3a) break; // ": keepalive"
+      }
+    } finally {
+      void reader.cancel();
+    }
+  }
+  if (!retryAfter) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Retry-After', retryAfter);
+  return new Response(response.body, { status: 429, headers });
 }
