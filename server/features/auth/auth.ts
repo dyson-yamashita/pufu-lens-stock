@@ -9,7 +9,6 @@ import { hash } from '../../infrastructure/security';
 import { consumeMcpLogin } from '../../mcp/login';
 import { cleanupDeletedAccounts } from './account';
 import { seedDemo } from './demo';
-
 import {
   activate,
   browserLogins,
@@ -92,6 +91,9 @@ export async function googleCallback(c: Context<AppEnv>) {
     if (!payload) throw new Error('missing_identity');
     if (payload.nonce !== saved.nonce || typeof payload.sub !== 'string' || !payload.sub)
       throw new Error('invalid_identity');
+    // 別タブで切り替わっていたら未登録の利用者を作る前に中断する。activate でも再照合する。
+    if (previousHash && (await browserLogins(c)).current?.token_hash !== previousHash)
+      return c.redirect('/?login_error=1');
     const proposedId = crypto.randomUUID();
     await c.env.DB.prepare(
       "INSERT INTO users (id, google_sub, name) VALUES (?, ?, '') ON CONFLICT(google_sub) DO NOTHING",

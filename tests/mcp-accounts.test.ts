@@ -7,8 +7,8 @@ beforeEach(async () => {
 });
 afterEach(async () => app.dispose());
 const both = 'stock_session=alice-session; stock_accounts=bob-session';
-async function consent(Cookie = both) {
-  const { request, params, client_id, verifier } = await mcpAuthorizationRequest(app);
+async function consent(Cookie = both, scopes = allMcpScopes) {
+  const { request, params, client_id, verifier } = await mcpAuthorizationRequest(app, scopes);
   const target = '/oauth/authorize?' + params;
   const page = await request(target, { headers: { Cookie } });
   const html = await page.text();
@@ -16,7 +16,7 @@ async function consent(Cookie = both) {
   const submit = (extra: string, session = Cookie, decision = 'approve') => {
     const form = new URLSearchParams({ handle, decision, project_id: 'alice-project' });
     if (extra) form.append('additional_project', extra);
-    allMcpScopes.forEach((s) => form.append('scope', s));
+    scopes.forEach((s) => form.append('scope', s));
     return request('/oauth/authorize', {
       method: 'POST',
       headers: {
@@ -47,9 +47,10 @@ async function consent(Cookie = both) {
         resource: app.env.APP_URL + '/mcp',
       }),
     });
-    return ((await token.json()) as { access_token: string }).access_token;
+    expect(token.status).toBe(200);
+    return (await token.json()) as { access_token: string; refresh_token: string };
   }
-  return { request, submit, connect, html, target };
+  return { request, submit, connect, html, target, client_id };
 }
 
 it('同意画面で他のログインに切り替え、同じ認可要求の確認をやり直す', async () => {
@@ -72,6 +73,22 @@ it('許可画面にない、同意時にログアウト済み、本人の追加�
   ).toBe(403);
   expect((await (await consent()).submit('alice-second')).status).toBe(403);
 });
+it('認可の保存に失敗したときは追加先に許可の記録を残さない', async () => {
+  const { submit } = await consent();
+  app.env.OAUTH_KV = new Proxy(app.env.OAUTH_KV!, {
+    get(target, key) {
+      if (key === 'put')
+        return (...args: Parameters<KVNamespace['put']>) => {
+          if (args[0].startsWith('grant:')) throw new Error('grant unavailable');
+          return target.put(...args);
+        };
+      const value = Reflect.get(target, key);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  expect((await submit('bob-project')).status).toBe(500);
+  expect(await app.env.DB.prepare('SELECT id FROM mcp_account_links').first()).toBeNull();
+});
 it('単独の既存接続で別アカウントを指定しても本人への保存に読み替えない', async () => {
   const token = await mcpToken(app);
   const result = await callMcpTool(app, token, 'add_question', {
@@ -85,7 +102,7 @@ it('単独の既存接続で別アカウントを指定しても本人への保�
 });
 it('複数許可では操作単位で対象を分離し、追加側での解除後も暗黙の保存を拒否する', async () => {
   const { connect, request } = await consent();
-  const token = await connect();
+  const { access_token: token } = await connect();
   const call = (name: string, args = {}) => callMcpTool(app, token, name, args);
   const accounts = (await call('list_accounts')).structuredContent?.accounts as {
     account_id: string;
@@ -137,9 +154,47 @@ it('複数許可では操作単位で対象を分離し、追加側での解除�
   expect((await call('list_accounts')).structuredContent?.accounts).toHaveLength(1);
   expect((await call('list_projects', { account_id: alice })).isError).not.toBe(true);
 });
+it('更新後も同じ識別子で対象を指定し、追加先だけの解除を反映する', async () => {
+  const { connect, request, client_id } = await consent(both, ['projects:read', 'offline_access']);
+  const initial = await connect();
+  const before = (await callMcpTool(app, initial.access_token, 'list_accounts')).structuredContent;
+  const session = (name: string) => ({
+    Cookie: 'stock_session=' + name + '-session',
+    Origin: app.env.APP_URL,
+  });
+  const listing = async (name: string) =>
+    (await (await request('/api/v1/mcp/connections', { headers: session(name) })).json()) as {
+      linked: { id: string }[];
+    };
+  expect((await listing('alice')).linked).toEqual([]);
+  const [bob] = (await listing('bob')).linked;
+  const exchange = await request('/oauth/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: initial.refresh_token,
+      client_id,
+      resource: app.env.APP_URL + '/mcp',
+    }),
+  });
+  expect(exchange.status).toBe(200);
+  const { access_token } = (await exchange.json()) as { access_token: string };
+  expect((await callMcpTool(app, access_token, 'list_accounts')).structuredContent).toEqual(before);
+  const projects = (args = {}) => callMcpTool(app, access_token, 'list_projects', args);
+  expect((await projects()).isError).toBe(true);
+  expect((await projects({ account_id: bob.id })).structuredContent).toMatchObject({
+    projects: [{ id: 'bob-project' }],
+  });
+  expect(
+    (await request('/api/v1/mcp/linked/' + bob.id, { method: 'DELETE', headers: session('bob') }))
+      .status,
+  ).toBe(200);
+  expect((await projects({ account_id: bob.id })).isError).toBe(true);
+  expect((await projects()).isError).toBe(true);
+});
 it('一方のアーカイブは他方を妨げず、権限縮小と接続解除は追加先にも反映する', async () => {
   const { connect, request } = await consent();
-  const token = await connect();
+  const { access_token: token } = await connect();
   const call = (name: string, args = {}) => callMcpTool(app, token, name, args);
   await app.env.DB.prepare("UPDATE projects SET archived=1 WHERE id='alice-project'").run();
   const accounts = (await call('list_accounts')).structuredContent?.accounts as {

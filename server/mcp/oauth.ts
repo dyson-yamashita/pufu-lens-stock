@@ -263,13 +263,7 @@ function authorizationApp() {
     const approved = await oauth.approveConsent(c.req.raw, handle, { scope });
     await c.env.OAUTH_KV!.delete(key);
     const details = await oauth.describeConsent(approved.request);
-    const accountGroup = await saveLinks(
-      c.env,
-      principal.user.id,
-      details.clientName,
-      approved.request.scope,
-      additional,
-    );
+    const accountGroup = additional.length ? crypto.randomUUID() : undefined;
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request,
       userId: principal.user.id,
@@ -292,6 +286,16 @@ function authorizationApp() {
     });
     if (await cleanupIfAccountDeleted(c.env, principal.user.id))
       throw new HTTPException(401, { message: '退会済みのアカウントでは連携できません。' });
+    // 認可が成立してから追加許可を一括保存し、すべて成功したときだけコードを返す。
+    if (accountGroup)
+      await saveLinks(
+        c.env,
+        accountGroup,
+        principal.user.id,
+        details.clientName,
+        approved.request.scope,
+        additional,
+      );
     approved.headers.set('Location', redirectTo);
     return new Response(null, { status: 302, headers: approved.headers });
   });

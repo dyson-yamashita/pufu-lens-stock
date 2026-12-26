@@ -69,6 +69,17 @@ export default function AccountSwitcher({
           </span>
         </button>
       ))}
+      {profile && accounts.length > 0 && (
+        <label>
+          <input
+            type="checkbox"
+            checked={signOut}
+            disabled={busy || disabled}
+            onChange={(e) => setSignOut(e.target.checked)}
+          />
+          {t('accounts.signOutCurrent')}
+        </label>
+      )}
       {add &&
         (accounts.length < 4 ? (
           <button
@@ -83,17 +94,6 @@ export default function AccountSwitcher({
         ) : (
           <p>{t('accounts.limit')}</p>
         ))}
-      {profile && accounts.length > 0 && (
-        <label>
-          <input
-            type="checkbox"
-            checked={signOut}
-            disabled={busy || disabled}
-            onChange={(e) => setSignOut(e.target.checked)}
-          />
-          {t('accounts.signOutCurrent')}
-        </label>
-      )}
       {profile && <p className="profile-hint">{t('accounts.hint')}</p>}
       {disabled && profile && <p>{t('accounts.unsaved')}</p>}
       {error && (

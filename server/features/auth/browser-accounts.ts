@@ -66,7 +66,10 @@ export function checkPageAccount(c: Browser, id?: string) {
 }
 
 function writeSaved(c: Browser, saved: { token: string; expires_at: string }[]) {
-  if (!saved.length) return deleteCookie(c, savedName(c), cookieOptions(c));
+  if (!saved.length) {
+    if (hasSavedAccounts(c)) deleteCookie(c, savedName(c), cookieOptions(c));
+    return;
+  }
   const expires = new Date(Math.max(...saved.map((s) => Date.parse(s.expires_at))));
   setCookie(c, savedName(c), saved.map((l) => l.token).join('.'), { ...cookieOptions(c), expires });
 }
@@ -115,11 +118,11 @@ export async function activate(
     );
   }
   if (statements.length) await db.batch(statements);
-  writeSaved(c, remaining);
   setCookie(c, cookieName(c), next.token, {
     ...cookieOptions(c),
     expires: new Date(next.expires_at),
   });
+  writeSaved(c, remaining);
 }
 
 export async function signOutBrowser(c: Browser) {
@@ -130,5 +133,5 @@ export async function signOutBrowser(c: Browser) {
     )
       .bind(JSON.stringify(await Promise.all(tokens.map(hash))))
       .run();
-  deleteCookie(c, savedName(c), cookieOptions(c));
+  writeSaved(c, []);
 }

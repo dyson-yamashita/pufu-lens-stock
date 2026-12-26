@@ -56,13 +56,12 @@ export async function selectedAccounts(
 
 export async function saveLinks(
   env: Env,
+  group: string,
   owner: string,
   client: string,
   scopes: string[],
   accounts: Awaited<ReturnType<typeof selectedAccounts>>,
 ) {
-  if (!accounts.length) return undefined;
-  const group = crypto.randomUUID();
   await env.DB.batch(
     accounts.map((account) =>
       env.DB.prepare(
@@ -78,7 +77,6 @@ export async function saveLinks(
       ),
     ),
   );
-  return group;
 }
 
 export async function linkedPrincipals(env: Env, owner: string, group: string) {

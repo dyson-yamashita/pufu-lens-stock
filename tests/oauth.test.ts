@@ -125,6 +125,66 @@ describe('Google OIDCのstate・nonce・署名検証（模擬Google応答）', (
     ).toEqual({ accounts: [{ id: 'alice', name: 'Alice' }] });
     expect((await app.request('/api/v1/me')).status).toBe(401);
   });
+  it('追加ログイン中に開始元が変わった場合は未登録の利用者もセッションも作らない', async () => {
+    googleSub = 'google-new-user';
+    const start = await app.request('/api/v1/accounts/add', { method: 'POST' });
+    const url = new URL(((await start.json()) as { url: string }).url);
+    nonce = url.searchParams.get('nonce')!;
+    const cookie = start.headers
+      .getSetCookie()
+      .find((s) => s.startsWith('stock_oauth='))!
+      .split(';')[0];
+    const sessions = () =>
+      app.env.DB.prepare('SELECT * FROM sessions ORDER BY token_hash')
+        .all()
+        .then((r) => r.results);
+    const before = await sessions();
+    const response = await app.request(
+      '/api/auth/google/callback?state=' + url.searchParams.get('state') + '&code=test-code',
+      {
+        headers: { Cookie: 'stock_session=bob-session; ' + cookie },
+      },
+    );
+    expect(response.headers.get('Location')).toBe('/?login_error=1');
+    expect(await sessions()).toEqual(before);
+    expect(
+      await app.env.DB.prepare('SELECT id FROM users WHERE google_sub=?').bind(googleSub).first(),
+    ).toBeNull();
+  });
+  it('MCPの同意画面からGoogleアカウントを追加し、両方の選択肢がある同意画面へ戻る', async () => {
+    googleSub = 'google-bob';
+    const { request, params } = await mcpAuthorizationRequest(app);
+    const target = '/oauth/authorize?' + params;
+    const cookies = (r: Response) =>
+      r.headers
+        .getSetCookie()
+        .map((v) => v.split(';')[0])
+        .join('; ');
+    const original = 'stock_session=alice-session; ';
+    const page = await request(target, { headers: { Cookie: original } });
+    const handle = /name="handle" value="([^"]+)"/.exec(await page.text())![1];
+    const start = await request('/oauth/authorize', {
+      method: 'POST',
+      headers: { Origin: app.env.APP_URL, Cookie: original + cookies(page) },
+      body: new URLSearchParams({ handle, decision: 'add' }),
+    });
+    expect(start.status).toBe(303);
+    const url = new URL(start.headers.get('Location')!);
+    expect(url.searchParams.get('prompt')).toBe('select_account');
+    nonce = url.searchParams.get('nonce')!;
+    const response = await request(
+      '/api/auth/google/callback?state=' + url.searchParams.get('state') + '&code=test-code',
+      {
+        headers: { Cookie: original + cookies(start) },
+      },
+    );
+    expect(response.headers.get('Location')).toBe(target);
+    const consent = await request(target, { headers: { Cookie: cookies(response) } });
+    const html = await consent.text();
+    expect(html).toContain('name="project_id" value="bob-project"');
+    expect(html).toContain('name="additional_project" value="alice-project"');
+    expect((await app.env.OAUTH_KV!.list({ prefix: 'grant:' })).keys).toHaveLength(0);
+  });
   async function login(cookie = '') {
     const response = await app.request('/api/auth/google', { headers: { Cookie: cookie } });
     expect(response.status).toBe(302);
