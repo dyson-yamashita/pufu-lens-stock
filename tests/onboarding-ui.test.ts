@@ -45,6 +45,7 @@ beforeEach(() => {
     throw new Error('想定外の取得先');
   });
   vi.mocked(send).mockImplementation(async (path, body) => {
+    if (path === '/api/auth/accounts') return { accounts: [] };
     if (path === '/api/v1/logout') {
       user = null as unknown as User;
       return { ok: true };
@@ -136,4 +137,32 @@ it('未同意の画面からログアウトできる', async () => {
   expect(logout).toBeDefined();
   await act(async () => logout!.click());
   expect(document.querySelector('.login-page')).not.toBeNull();
+});
+
+it('画面を開いた後に他のログインが追加されたときは終了範囲を選ぶまでログアウトしない', async () => {
+  Object.defineProperties(window.HTMLElement.prototype, {
+    showModal: { configurable: true, value() {} },
+    close: { configurable: true, value() {} },
+  });
+  await render();
+  vi.mocked(send).mockResolvedValueOnce({ accounts: [{ id: 'other', name: '別のアカウント' }] });
+  await act(async () => document.querySelector<HTMLButtonElement>('.onboarding-logout')!.click());
+  expect(document.querySelector('dialog')?.textContent).toContain('このアカウントからログアウト');
+  expect(vi.mocked(send).mock.calls.map(([path]) => path)).toEqual(['/api/auth/accounts']);
+});
+it('別タブのログアウトで一覧が401になったとき、古い本人指定を持つ画面を破棄してログイン状態を読み直す', async () => {
+  const replace = vi.fn();
+  Object.assign(window.location, { replace });
+  vi.mocked(api).mockImplementation(async (path) => {
+    if (path === '/api/config')
+      return { demo: false, googleConfigured: true, aiEnabled: false, hasSavedAccounts: true };
+    if (path === '/api/v1/me')
+      return {
+        user: { ...user, name: '現在の利用者', onboarding_completed_at: '2026-10-30T00:00:00Z' },
+      };
+    throw Object.assign(new Error('expired'), { status: 401 });
+  });
+  await render();
+  expect(replace).toHaveBeenCalledWith('/');
+  expect(document.querySelector('.workspace')).toBeNull();
 });

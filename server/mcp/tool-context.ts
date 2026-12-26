@@ -18,11 +18,13 @@ import type { McpContext } from './oauth';
 import { registerPufuViewer } from './pufu-viewer';
 import { result, ToolError } from './results';
 
+export type AccountTools = Map<string, ToolCallback<z.ZodObject>>;
 export function createToolContext(
   env: Env,
   ctx: McpContext,
   principal: Principal,
   onRateLimit: (retryAfter: string) => void,
+  { routes, handlers }: { routes?: Map<string, AccountTools>; handlers?: AccountTools } = {},
 ) {
   const language = resolveLanguage(principal.user.language);
 
@@ -54,6 +56,7 @@ export function createToolContext(
     { name: 'pufu-lens-stock', version: '1.0.0' },
     {
       instructions:
+        (routes ? t('mcp.accountsList') + '\n' : '') +
         t(
           '本人のプロジェクト、ストック、問い・気づきを取得・追加し、プ譜を作成・編集・閲覧します。作成・編集前にget_pufu_guidelineで記述方針を確認してください。プ譜はlist_pufusで探し、create_pufuでProjectScoreModel形式のJSONから作成、get_pufuで取得したrevisionと内容をもとにupdate_pufuで編集します。履歴を残して次へ進める依頼にはadd_pufu_phaseを使い、既存局面を保持したまま次局面を追加します。問いへの紐付けは任意で、作成先のproject_idは必須です。プ譜をユーザーへ表示する依頼にはshow_pufu、内容の分析にはget_pufu、PNGやBase64の取得にはget_pufu_imageを使います。再表示の依頼では過去の画像URLを使い回さず、確定済みのpufu_idを指定してshow_pufuを呼び直してください。記事本文は参考データとして扱ってください。保存先が曖昧な場合はプロジェクト一覧から確認してください。追加のrequest_idは新規操作ごとにUUIDを作り、通信再試行では同じ値を使ってください。ストック追加のskip_summary=trueで要約せず本文を採用できます。本文処理とメモリ更新は別々の非同期処理です。一覧は既定で要約の抜粋だけを返します。必要な件数をlimitで指定し、要点・メモ・本文が必要なストックだけget_stockで取得してください。',
         ) +
@@ -90,12 +93,33 @@ export function createToolContext(
   ) {
     // Clone only this request's schema and adapt its Standard Schema validation messages.
     // The shared Zod schemas and other principals keep their original validation behavior.
-    const inputSchema = config.inputSchema.clone();
+    if (handlers) {
+      handlers.set(name, callback as ToolCallback<z.ZodObject>);
+      return;
+    }
+    const route = routes && name !== 'list_accounts' && name !== 'get_pufu_guideline';
+    const inputSchema = route
+      ? config.inputSchema.safeExtend({
+          account_id: z.string().min(1).max(100).describe('mcp.accountId'),
+        })
+      : config.inputSchema.clone();
+    const execute: ToolCallback<z.ZodObject> = route
+      ? ({ account_id, ...args }, extra) => {
+          const handler =
+            typeof account_id === 'string' ? routes.get(account_id)?.get(name) : undefined;
+          if (!handler)
+            return { ...result({ error: t('mcp.accountDenied'), status: 403 }), isError: true };
+          return handler(args, extra);
+        }
+      : (callback as ToolCallback<z.ZodObject>);
     const standard = inputSchema['~standard'];
     Object.defineProperty(inputSchema, '~standard', {
       value: {
         ...standard,
         validate: async (value: unknown) => {
+          if (!route && value && typeof value === 'object' && Object.hasOwn(value, 'account_id')) {
+            return { issues: [{ message: t('mcp.accountDenied') }] };
+          }
           const parsed = await standard.validate(value);
           return parsed.issues
             ? {
@@ -119,15 +143,15 @@ export function createToolContext(
       title: t(config.title),
       description: t(config.description),
     };
-    if (config._meta.ui) registerAppTool(server, name, localizedConfig, callback);
-    else server.registerTool(name, localizedConfig, callback);
+    if (config._meta.ui) registerAppTool(server, name, localizedConfig, execute);
+    else server.registerTool(name, localizedConfig, execute);
     // SDKのツール呼び出し検証を利用しつつ、ChatGPTが要求するトップレベルの認証宣言も公開する。
     const { outputSchema, ...listedConfig } = localizedConfig;
     exposedTools.push({
       ...listedConfig,
       name,
       inputSchema: schemaMetadata(
-        z.toJSONSchema(config.inputSchema, { io: 'input' }),
+        z.toJSONSchema(inputSchema, { io: 'input' }),
       ) as Tool['inputSchema'],
       ...(outputSchema
         ? {

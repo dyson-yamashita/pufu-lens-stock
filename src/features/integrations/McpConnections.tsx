@@ -1,7 +1,7 @@
 import { Copy, Layers, LoaderCircle, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { translate } from '../../../shared/locale';
-import { mcpScopes, type McpConnection } from '../../../shared/mcp';
+import { mcpScopes, type McpConnection, type McpLinkedAccount } from '../../../shared/mcp';
 import { skillsSourceUrl } from '../../../shared/skills';
 import { applicationError, intlLocale, manualHref, t, useLanguage } from '../../i18n/i18n';
 import { api } from '../../lib/api';
@@ -9,6 +9,7 @@ import McpConnectionEditor from './McpConnectionEditor';
 export default function McpConnections() {
   const { language } = useLanguage();
   const [connections, setConnections] = useState<McpConnection[]>([]);
+  const [linked, setLinked] = useState<McpLinkedAccount[]>([]);
   const [url, setUrl] = useState(() => `${window.location.origin}/mcp`);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
@@ -22,6 +23,7 @@ export default function McpConnections() {
   useEffect(() => {
     const controller = new AbortController();
     api<{
+      linked?: McpLinkedAccount[];
       enabled: boolean;
       url: string;
       connections: McpConnection[];
@@ -29,6 +31,7 @@ export default function McpConnections() {
       signal: controller.signal,
     })
       .then((data) => {
+        setLinked(data.linked ?? []);
         setUrl(data.url);
         setEnabled(data.enabled);
         setConnections(data.connections);
@@ -41,6 +44,14 @@ export default function McpConnections() {
       });
     return () => controller.abort();
   }, []);
+  const permissions = (scopes: string[]) =>
+    scopes
+      .map((scope) =>
+        Object.hasOwn(mcpScopes, scope)
+          ? translate(language, mcpScopes[scope as keyof typeof mcpScopes])
+          : scope,
+      )
+      .join(t('ui.comments.separator'));
   return (
     <div className="shortcuts-page">
       <section className="mcp-integration" aria-labelledby="mcp-integration-heading">
@@ -86,6 +97,7 @@ export default function McpConnections() {
             </p>
           )}
           <p>{t('ui.mcp_connections.ask_the_connected_app_to_find_stocks_in_a')}</p>
+          <p>{t('accounts.mcpHint')}</p>
           {error && (
             <p className="error-box" role="alert">
               {error}
@@ -134,15 +146,9 @@ export default function McpConnections() {
                                 .join(t('ui.comments.separator'))
                           : (connection.project_name ?? t('ui.app.all_projects'))}
                       </p>
-                      <p>
-                        {connection.scopes
-                          .map((scope) =>
-                            Object.hasOwn(mcpScopes, scope)
-                              ? translate(language, mcpScopes[scope as keyof typeof mcpScopes])
-                              : scope,
-                          )
-                          .join(t('ui.comments.separator'))}
-                      </p>
+                      <p>{permissions(connection.scopes)}</p>
+                      {connection.multi_account && <p>{t('accounts.multi')}</p>}
+
                       <small>
                         {t('ui.mcp_connections.connected')}
                         {new Date(connection.created_at).toLocaleDateString(intlLocale())}
@@ -238,6 +244,54 @@ export default function McpConnections() {
               </ul>
             )}
           </section>
+          {linked.length > 0 && (
+            <section className="token-section">
+              <h3 className="section-title">{t('accounts.linked')}</h3>
+              <p>{t('accounts.linkedHint')}</p>
+              <ul className="token-list mcp-connections">
+                {linked.map((link) => (
+                  <li className="token-row" key={link.id}>
+                    <Layers size={19} aria-hidden="true" />
+                    <div className="mcp-connection-details">
+                      <strong>{link.client_name}</strong>
+                      <p>
+                        {link.projects.map((p) => p.name).join(t('ui.comments.separator')) ||
+                          t('ui.mcp_connections.no_projects')}
+                      </p>
+                      <p>{permissions(link.scopes)}</p>
+                      <small>{new Date(link.created_at).toLocaleString(intlLocale())}</small>
+                    </div>
+                    <button
+                      type="button"
+                      className="button danger"
+                      disabled={busy !== null}
+                      onClick={async () => {
+                        if (
+                          !window.confirm(t('accounts.confirmUnlink', { name: link.client_name }))
+                        )
+                          return;
+                        setBusy(link.id);
+                        setError('');
+                        try {
+                          await api('/api/v1/mcp/linked/' + encodeURIComponent(link.id), {
+                            method: 'DELETE',
+                          });
+                          setLinked((items) => items.filter((item) => item.id !== link.id));
+                          setNotice(t('ui.mcp_connections.integration_disconnected'));
+                        } catch (error) {
+                          setError(applicationError((error as Error).message));
+                        } finally {
+                          setBusy(null);
+                        }
+                      }}
+                    >
+                      {t('accounts.unlink')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       </section>
       <h2 className="integration-heading">{t('skills.title')}</h2>

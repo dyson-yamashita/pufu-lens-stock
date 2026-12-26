@@ -13,7 +13,16 @@ import { resolveLanguage, translate } from '../../shared/locale';
 import { mcpScopes, type McpConnection } from '../../shared/mcp';
 import type { AppEnv, Env } from '../env';
 import { cleanupIfAccountDeleted } from '../features/auth/account';
-import { authenticate } from '../features/auth/auth';
+import { activate } from '../features/auth/browser-accounts';
+import {
+  consentAccounts,
+  selectedAccounts,
+  saveLinks,
+  removeLinks,
+  linksForUser,
+  type ConsentAccounts,
+} from './accounts';
+import { addGoogleAccount, googleConfigured, authenticate } from '../features/auth/auth';
 import { hash } from '../infrastructure/security';
 import {
   activeMcpProjects,
@@ -26,6 +35,7 @@ import { rememberMcpLogin } from './login';
 
 export type McpGrantProps = {
   userId: string;
+  accountGroup?: string;
   projectId: string | null;
   projectIds?: string[] | null;
 };
@@ -74,9 +84,20 @@ function authorizationApp() {
       translate(language, message, values);
     const details = await oauth.describeConsent(authRequest);
     const consent = await oauth.beginConsent(authRequest);
-    await c.env.OAUTH_KV!.put(`mcp-consent-user:${await hash(consent.handle)}`, principal.user.id, {
-      expirationTtl: 600,
-    });
+    const { additional, canAdd } = await consentAccounts(c);
+    const showAdd = googleConfigured(c) && canAdd;
+    const snapshot: ConsentAccounts = {
+      userId: principal.user.id,
+      url: c.req.url,
+      additional: additional.map((a) => ({ id: a.id, projects: a.projects.map((p) => p.id) })),
+    };
+    await c.env.OAUTH_KV!.put(
+      `mcp-consent-user:${await hash(consent.handle)}`,
+      JSON.stringify(snapshot),
+      {
+        expirationTtl: 600,
+      },
+    );
     const projects = await activeMcpProjects(c.env, principal.user.id, null);
     const scopes = Object.entries(mcpScopes)
       .map(
@@ -115,6 +136,16 @@ function authorizationApp() {
   <main>
     <h1>${escape(t('mcp.consentTitle', { client: details.clientName }))}</h1>
     <p class="identity">${escape(t('mcp.consentIdentity', { name: principal.user.name }))}</p>
+    ${
+      additional.length || showAdd
+        ? `<form class="account-options" method="post" action="/oauth/authorize">
+      <input type="hidden" name="handle" value="${escape(consent.handle)}">
+      ${additional.map((a) => `<button class="button secondary" name="decision" value="switch:${escape(a.id)}">${escape(t('mcp.switchAccount', { name: a.name + ' · ' + a.id.slice(0, 8) }))}</button>`).join('')}
+      ${showAdd ? `<button class="button secondary" name="decision" value="add">${escape(t('mcp.addAccount'))}</button>` : ''}
+      <small>${escape(t('mcp.switchHint'))}</small>
+    </form>`
+        : ''
+    }
     <div class="connection-details">
       <p>${details.clientDomain ? escape(t('mcp.clientDomain', { domain: details.clientDomain })) : escape(t('クライアント名は接続元が登録した名称です。'))}</p>
       <p>${escape(t('mcp.redirectHost'))}: <strong>${escape(details.redirectHost)}</strong></p>
@@ -129,6 +160,23 @@ function authorizationApp() {
         <div class="project-options">${projectOptions}</div>
         <small>${escape(t('プロジェクトを複数選択できます。すべてを選ぶと、今後作成するプロジェクトにもアクセスできます。'))}</small>
       </fieldset>
+      ${
+        additional.some((a) => a.projects.length)
+          ? `<fieldset>
+        <legend>${escape(t('mcp.alsoAllow'))}</legend>
+        <p>${escape(t('mcp.alsoHint'))}</p>
+        ${additional
+          .filter((a) => a.projects.length)
+          .map(
+            (a) => `<div class="project-options">
+          <strong>${escape(a.name)} · ${escape(a.id.slice(0, 8))}</strong>
+          ${a.projects.map((p) => `<label class="permission"><input type="checkbox" name="additional_project" value="${escape(p.id)}"><span>${escape(p.name)}</span></label>`).join('')}
+        </div>`,
+          )
+          .join('')}
+      </fieldset>`
+          : ''
+      }
       <fieldset>
         <legend>${escape(t('許可する操作'))}</legend>
         ${scopes}
@@ -153,11 +201,30 @@ function authorizationApp() {
     const form = await c.req.parseBody({ all: true });
     const handle = typeof form.handle === 'string' ? form.handle : '';
     const key = `mcp-consent-user:${await hash(handle)}`;
-    if ((await c.env.OAUTH_KV!.get(key)) !== principal.user.id)
+    const snapshot = await c.env.OAUTH_KV!.get<ConsentAccounts>(key, 'json');
+    if (snapshot?.userId !== principal.user.id)
       throw new HTTPException(403, {
         message: '認可画面を開いたアカウントで、接続をやり直してください。',
       });
     const oauth = c.env.OAUTH_PROVIDER!;
+    if (
+      typeof form.decision === 'string' &&
+      (form.decision === 'add' || form.decision.startsWith('switch:'))
+    ) {
+      const url = new URL(snapshot.url);
+      if (url.origin !== new URL(c.env.APP_URL).origin || url.pathname !== '/oauth/authorize')
+        throw new HTTPException(403);
+      await c.env.OAUTH_KV!.delete(key);
+      if (form.decision === 'add') {
+        const start = await addGoogleAccount(c);
+        await rememberMcpLogin(c, url.href);
+        return c.redirect(start, 303);
+      }
+      const account = form.decision.slice('switch:'.length);
+      if (!snapshot.additional.some((a) => a.id === account)) throw new HTTPException(403);
+      await activate(c, account);
+      return c.redirect(url.pathname + url.search, 303);
+    }
     if (form.decision !== 'approve') {
       const denied = await oauth.denyConsent(c.req.raw, handle);
       await c.env.OAUTH_KV!.delete(key);
@@ -194,23 +261,46 @@ function authorizationApp() {
     const scope = (Array.isArray(form.scope) ? form.scope : [form.scope]).filter(
       (value): value is string => typeof value === 'string',
     );
+    const additional = await selectedAccounts(c, snapshot, form.additional_project);
     const approved = await oauth.approveConsent(c.req.raw, handle, { scope });
     await c.env.OAUTH_KV!.delete(key);
     const details = await oauth.describeConsent(approved.request);
-    const { redirectTo } = await oauth.completeAuthorization({
-      request: approved.request,
-      userId: principal.user.id,
-      scope: approved.request.scope,
-      metadata: {
-        client_name: details.clientName,
-        project_id: projectId,
-        project_name: projectId
-          ? (projects.find((project) => project.id === projectId)?.name ?? null)
-          : null,
-        project_ids: projectIds,
-      },
-      props: { userId: principal.user.id, projectId, projectIds } satisfies McpGrantProps,
-    });
+    const accountGroup = additional.length ? crypto.randomUUID() : undefined;
+    // 通常クライアントでは発行と同時に旧認可が失効する。追加許可の保存を先に済ませる。
+    if (accountGroup)
+      await saveLinks(
+        c.env,
+        accountGroup,
+        principal.user.id,
+        details.clientName,
+        approved.request.scope,
+        additional,
+      );
+    const { redirectTo } = await oauth
+      .completeAuthorization({
+        request: approved.request,
+        userId: principal.user.id,
+        scope: approved.request.scope,
+        metadata: {
+          client_name: details.clientName,
+          accountGroup,
+          project_id: projectId,
+          project_name: projectId
+            ? (projects.find((project) => project.id === projectId)?.name ?? null)
+            : null,
+          project_ids: projectIds,
+        },
+        props: {
+          userId: principal.user.id,
+          projectId,
+          projectIds,
+          accountGroup,
+        } satisfies McpGrantProps,
+      })
+      .catch(async (error: unknown) => {
+        if (accountGroup) await removeLinks(c.env, principal.user.id, accountGroup);
+        throw error;
+      });
     if (await cleanupIfAccountDeleted(c.env, principal.user.id))
       throw new HTTPException(401, { message: '退会済みのアカウントでは連携できません。' });
     approved.headers.set('Location', redirectTo);
@@ -253,6 +343,7 @@ function authorizationApp() {
     const projectId = projects.length === 1 ? projects[0].id : null;
     return {
       id: grant.id,
+      ...(grant.metadata?.accountGroup ? { multi_account: true } : {}),
       client_name:
         settings?.client_name ??
         grant.metadata?.client_name ??
@@ -282,6 +373,7 @@ function authorizationApp() {
     return c.json({
       enabled,
       url,
+      linked: await linksForUser(c.env, c.get('principal').user.id, current.projects),
       connections: items.map((grant) => connection(c, grant, current)),
       projects: c.req.query('include_projects') === 'true' ? current.projects : undefined,
     });
@@ -354,9 +446,17 @@ function authorizationApp() {
     const current = await getMcpConnectionSettings(c.env, userId, [grant.id]);
     return c.json({ connection: connection(c, grant, current) });
   });
+  app.delete('/api/v1/mcp/linked/:id', async (c) => {
+    const removed = await c.env.DB.prepare('DELETE FROM mcp_account_links WHERE user_id=? AND id=?')
+      .bind(c.get('principal').user.id, c.req.param('id'))
+      .run();
+    if (!removed.meta.changes) throw new HTTPException(404);
+    return c.json({ ok: true });
+  });
   app.delete('/api/v1/mcp/connections/:id', async (c) => {
     const id = c.req.param('id');
-    if (!(await grants(c)).some((grant) => grant.id === id)) throw new HTTPException(404);
+    const grant = (await grants(c)).find((g) => g.id === id);
+    if (!grant) throw new HTTPException(404);
     // Retain a tombstone: a request authenticated before KV revocation must
     // never fall back to the original, possibly broader grant permissions.
     await c.env.DB.prepare(
@@ -365,6 +465,8 @@ function authorizationApp() {
     )
       .bind(c.get('principal').user.id, id)
       .run();
+    if (grant.metadata?.accountGroup)
+      await removeLinks(c.env, c.get('principal').user.id, grant.metadata.accountGroup);
     await c.env.OAUTH_PROVIDER!.revokeGrant(id, c.get('principal').user.id);
     return c.json({ ok: true });
   });

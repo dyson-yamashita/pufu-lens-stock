@@ -1,0 +1,65 @@
+{
+  "module": "Verification.Accounts",
+  "mutations": [
+    {
+      "name": "B21-double-selection",
+      "old": "!(presented.contains token)",
+      "new": "true",
+      "theorem": "picker_guard"
+    },
+    {
+      "name": "B21-sign-out-standby",
+      "old": "!(tokens.contains key.1)",
+      "new": "!(tokens.contains key.1) || key.2",
+      "theorem": "sign_out_both"
+    },
+    {
+      "name": "B21-overbroad-logout",
+      "old": "k != (token, false)",
+      "new": "false",
+      "theorem": "current_only"
+    },
+    {
+      "name": "B21-stale-logout",
+      "old": "if (token, false) ∈ ss then",
+      "new": "if (token, false) ∈ ss ∨ (token, true) ∈ ss then",
+      "theorem": "current_stale"
+    },
+    {
+      "name": "B21-expired",
+      "old": "now < s.expires",
+      "new": "now ≤ s.expires",
+      "theorem": "web_rejected"
+    },
+    {
+      "name": "B21-foreign",
+      "old": "origin && browser && pageMatches",
+      "new": "origin && browser",
+      "theorem": "web_rejected"
+    },
+    {
+      "name": "B21-not-selected",
+      "old": "shown && selected && live",
+      "new": "shown && live",
+      "theorem": "consent_iff"
+    },
+    {
+      "name": "B21-fallback",
+      "old": "| _,_ => none",
+      "new": "| _,_ => some primary",
+      "theorem": "no_fallback"
+    },
+    {
+      "name": "B21-no-scope",
+      "old": "grantLive && scope && t.account",
+      "new": "grantLive && t.account",
+      "theorem": "write_exactly"
+    },
+    {
+      "name": "B21-ignore-project",
+      "old": "t.allowed.contains project",
+      "new": "true",
+      "theorem": "write_exactly"
+    }
+  ]
+}

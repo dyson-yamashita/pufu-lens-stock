@@ -1,4 +1,4 @@
-# 形式検証モデル B00〜B20
+# 形式検証モデル B00〜B21
 
 MCP・認証・公開などの境界処理を、1つのLakeプロジェクトで検証する。
 
@@ -29,6 +29,7 @@ MCP・認証・公開などの境界処理を、1つのLakeプロジェクトで
 | B18 | [DocumentCsp](Verification/DocumentCsp.lean) / [仕様](specs/document-csp.md)       | HTMLの外部スクリプトをCloudflare Web AnalyticsのHTTPS配信元だけに限定            |
 | B19 | [McpSafety](Verification/McpSafety.lean) / [仕様](specs/mcp-safety.md)             | MCP閲覧制限、本人と版を照合した許可・取消、編集とAI生成元の制限                  |
 | B20 | [TrialApi](Verification/TrialApi.lean) / [仕様](specs/trial-api.md)                | 試用開始後の共通API送信と計測を遮断し、ページ内で解除しない                      |
+| B21 | [Accounts](Verification/Accounts.lean) / [仕様](specs/accounts.md)                 | Web の切り替え、MCP の明示同意と対象別の書き込み                                 |
 
 すべてのモデルに成功と拒否の到達例を置く。各モデルの入力となるスキーマ判定や公開IP分類などの前提は、仕様文書に記載する。
 

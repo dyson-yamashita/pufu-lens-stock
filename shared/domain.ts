@@ -237,6 +237,7 @@ export type TokenInfo = {
   created_at: string;
 };
 export type Config = {
+  hasSavedAccounts?: boolean;
   demo: boolean;
   appUrl: string;
   googleConfigured: boolean;

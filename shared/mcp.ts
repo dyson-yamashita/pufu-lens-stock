@@ -8,7 +8,15 @@ export const mcpScopes = {
   'pufus:write': 'プ譜を作成・編集、問い・気づきへの紐付けを変更',
   offline_access: '連携を継続するためにトークンを更新',
 };
+export type McpLinkedAccount = {
+  id: string;
+  client_name: string;
+  created_at: string;
+  projects: { id: string; name: string }[];
+  scopes: string[];
+};
 export type McpConnection = {
+  multi_account?: boolean;
   id: string;
   client_name: string;
   project_id: string | null;

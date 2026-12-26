@@ -262,6 +262,8 @@ const sections = (tr: typeof t) => [
             <summary>{tr('manual.integration_connect_heading')}</summary>
             <p>{tr('ui.user_manual.register_the_url_under_integrations_mcp_integration_in_the')}</p>
             <p>{tr('ui.user_manual.edit_mcp_connection')}</p>
+            <p>{tr('manual.accountMcp')}</p>
+            <p>{tr('manual.accountUnlink')}</p>
           </details>
           <details>
             <summary>{tr('manual.mcp_safety_heading')}</summary>
@@ -476,6 +478,11 @@ const startContent = (
     </ol>
     <p>{tr('trial.manual')}</p>
     <div className="manual-topics">
+      <details>
+        <summary>{tr('accounts.title')}</summary>
+        <p>{tr('manual.accountSwitch')}</p>
+        <p>{tr('accounts.hint')}</p>
+      </details>
       <details>
         <summary>{tr('manual.language_heading')}</summary>
         <p>{tr('manual.language.future')}</p>

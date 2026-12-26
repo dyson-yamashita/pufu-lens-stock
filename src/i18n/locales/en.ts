@@ -1,4 +1,32 @@
 export const en: Record<string, string> = {
+  'manual.accountSwitch':
+    'In your profile, select “Add a Google account” to sign in to up to five accounts in this browser. Switching accounts keeps you signed in. Select “Sign out” in the sidebar to sign out of the current account or all accounts in this browser. You can choose any remaining account on the sign-in screen.',
+  'manual.accountMcp':
+    'Choose an account on the consent screen. To use more than one with this connection, check projects from other accounts. The same permissions apply and nicknames are shared with the client. Specify a nickname in chat, for example “Switch to my Work account.”',
+  'manual.accountUnlink':
+    'Switching accounts or signing out on the web leaves the connection unchanged. Under Integrations → MCP, an additional account can remove its own access. Disconnecting from the main account removes the whole connection. Reconnect to change the additional projects.',
+  'accounts.multi':
+    'Multi-account connection. Project edits apply only to this account. Permission changes and disconnection apply to all accounts.',
+  'accounts.mcpHint':
+    'To use multiple accounts, select projects from your other accounts when connecting. Tell the assistant which nickname to use.',
+  'accounts.linked': 'Access granted to another account’s connection',
+  'accounts.linkedHint':
+    'These are the operations originally approved and currently active projects. Access may have been reduced or expired.',
+  'accounts.unlink': 'Remove access to this account',
+  'accounts.confirmUnlink': 'Remove access to this account from “{{name}}”?',
+  'accounts.title': 'Switch accounts',
+  'accounts.add': 'Add a Google account',
+  'accounts.pending': 'Registration pending',
+  'accounts.limit': 'You can sign in to five accounts in this browser.',
+  'accounts.hint':
+    'Anyone using this browser can switch accounts. Avoid adding accounts on shared devices. Switching turns off push notifications for the account you leave.',
+  'accounts.choose': 'Choose an account',
+  'accounts.signOutCurrent': 'Sign out of this account',
+  'accounts.logoutHint':
+    'If you sign out of just this account, you can choose a remaining account on the sign-in screen.',
+  'accounts.signOutAll': 'Sign out of all accounts',
+  'accounts.unsaved': 'Save or undo your profile changes before switching.',
+  'accounts.stale': 'The account has changed. Reload this page.',
   'footprints.title': 'Project footprints',
   'footprints.load_failed': 'Could not load the footprint details.',
   'footprints.reanalyze': 'Reanalyze this period',
@@ -1627,7 +1655,7 @@ export const en: Record<string, string> = {
     'Could not load the image font. Please try again.',
   'manual.language_heading': 'Display language',
   'manual.language.start':
-    'Choose Sign in with Google on the home page and select your Google account. On your first visit, choose a nickname and language. Review the ',
+    'Sign in with Google on the home page and select your Google account. On your first visit, choose a nickname and language. Review the ',
   'manual.language.profile':
     'Add a project from the side menu. Select your avatar or name at the bottom of the sidebar to open Profile. Change your nickname and language, then choose Save.',
   'manual.language.future':

@@ -1,5 +1,7 @@
 // Only application-owned error messages are eligible for translation.
 export const errorKeys: Record<string, string> = {
+  'アカウントが切り替わりました。ページを再読み込みしてください。': 'accounts.stale',
+  'ログインできるのは5件までです。': 'accounts.limit',
   'このプロジェクトの振り返りを作成中です。完了後にお試しください。': 'reflection.busy',
   '振り返りが更新されました。再読み込みしてお試しください。': 'reflection.changed',
   '画像のリクエストIDを確認してください。': 'stock_images.request_id',

@@ -198,6 +198,8 @@ export default function App({
   if (user && !user.onboarding_completed_at)
     return (
       <Onboarding
+        user={user}
+        config={config}
         onComplete={(savedUser) => {
           applyAccountLanguage(savedUser);
           setUser(savedUser);
@@ -531,6 +533,7 @@ export default function App({
           ) : route.view === 'questions' || route.view === 'pufus' ? null : route.view ===
               'profile' && user ? (
             <Profile
+              config={config}
               user={user}
               onSave={(savedUser) => {
                 applyAccountLanguage(savedUser);

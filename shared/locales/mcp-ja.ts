@@ -2,6 +2,18 @@ const revisionConflict =
   'プ譜が未完成か、revisionが最新ではありません。完成後にget_pufuでpufu_idを指定して最新の局面とrevisionを取得してください。phaseが対象と一致する場合のみ変更を反映し直し、異なる場合はWeb画面で対象の局面を確認してください。';
 
 export const mcpJa = {
+  'mcp.switchAccount': '{{name}} に切り替え',
+  'mcp.addAccount': 'Google アカウントを追加',
+  'mcp.switchHint':
+    'このブラウザーのログイン先も切り替わり、元のアカウントのプッシュ通知はオフになります。共有端末での追加は避けてください。',
+  'mcp.alsoAllow': '他のアカウントにもアクセスを許可（任意）',
+  'mcp.alsoHint':
+    'チェックしたプロジェクトに限り、下の操作を同じ接続に許可します。連携先にはアカウントのニックネームも伝わります。ログアウト後も許可は続きます。',
+  'mcp.accountsTitle': '連携アカウント一覧',
+  'mcp.accountsList':
+    'list_accounts で利用できるアカウントを確認し、会話で指定された account_id を各データ操作に渡してください。対象が曖昧な場合は利用者に確認します。別のアカウントに切り替えるときはその ID を使います。',
+  'mcp.accountId': 'list_accounts で確認した操作対象の account_id。',
+  'mcp.accountDenied': 'このアカウントは利用できません。連携の許可を確認してください。',
   'mcp.stock_images.title': 'ストックに画像を添付',
   'mcp.stock_images.description':
     '既存ストック（stock_id）にPNG・JPEG・GIF・WebP画像を1枚添付します。公開プロジェクトでは画像が公開ページに表示され、ファイル名も公開されます。タイトルと要約・要点は公開され、本文採用時や短文では原文も表示されます。個人メモ自体は非公開です。画像はAIの要約・問い・メモリに含めません。base64はdata URLの接頭辞なし、1枚5MB・ストックごとに5枚までです。stocks:writeと保存先への許可が必要です。request_idは操作ごとのUUIDで、再送時は同じ画像とUUIDです。',

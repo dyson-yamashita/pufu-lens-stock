@@ -10,6 +10,8 @@ export class ApiError extends Error {
 }
 // 試用はページ単位。遅れて動く処理にも適用し、解除は通常のページ遷移に任せる。
 let trialActive = false;
+// ページを開いた時の本人を固定し、別タブで切り替えた後も古い入力を新しい本人に送らない。
+let pageAccount: string | undefined;
 export function blockApiForTrial() {
   trialActive = true;
 }
@@ -21,7 +23,11 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     const response = await fetch(path, {
       credentials: 'same-origin',
       ...options,
-      headers: { 'Content-Type': 'application/json', ...options.headers },
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+        ...(pageAccount && path.startsWith('/api/') ? { 'X-Pufu-Account': pageAccount } : {}),
+      },
     });
     const data: unknown = await response.json().catch((error: unknown) => {
       if (response.ok) throw error;
@@ -50,6 +56,11 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
         response.status,
       );
     }
+    if (path === '/api/v1/me' && (!options.method || options.method === 'GET')) {
+      const user = (data as { user?: { id?: string } })?.user;
+      if (user?.id) pageAccount ??= user.id;
+    }
+    if (path === '/api/v1/logout' || path === '/api/v1/logout?scope=all') pageAccount = undefined;
     finish('success');
     return data as T;
   } catch (error) {

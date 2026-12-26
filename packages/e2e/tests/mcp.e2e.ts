@@ -10,6 +10,11 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
   browser,
 }) => {
   const { url } = fixture;
+  expect(
+    await browser.evaluate(
+      async () => (await fetch('/api/__e2e__/second-account', { method: 'POST' })).status,
+    ),
+  ).toBe(204);
   const second = await fixture.request('/projects', 'POST', {
     name: 'E2E追加プロジェクト',
     description: '',
@@ -80,6 +85,9 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     }
     await browser.emulateMedia({ colorScheme: 'light' });
     await expect(screen.getByLabel('プロジェクトのメモリを閲覧', { exact: true })).toBeChecked();
+    const extra = screen.getByLabel('切替先専用', { exact: true });
+    await expect(extra).not.toBeChecked();
+    await extra.check();
     await screen.getByLabel('選択したプロジェクト', { exact: true }).check();
     await expect(browser.locator('button.approve')).not.toBeVisible();
     await expect(browser.locator('button.selection-required')).toBeDisabled();
@@ -100,6 +108,7 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     expect(deniedCallback.searchParams.get('error')).toBe('access_denied');
     expect(deniedCallback.searchParams.get('state')).toBe('e2e-mcp-state');
     await app.open('/#mcp');
+    await expect(browser.locator('.mcp-connections')).toContainText('複数アカウント連携');
     await expect(screen.getByRole('heading', '外部連携', { exact: true })).toBeVisible();
     await expect(
       browser.locator('.sidebar .nav-item').filter({ hasText: 'ショートカット連携' }),

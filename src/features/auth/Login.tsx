@@ -19,6 +19,7 @@ import LegalLinks from '../legal/LegalLinks';
 import FeaturedPublicProjects from '../public-projects/FeaturedPublicProjects';
 import ThemeToggle from '../settings/ThemeToggle';
 import { trialHref } from '../trial/context';
+import AccountSwitcher from './AccountSwitcher';
 import HomeSections from './HomeSections';
 import pufiCardImage from './pufi-card.webp';
 
@@ -60,6 +61,7 @@ export function Login({ config, onLogin }: { config: Config; onLogin: () => Prom
       </header>
       <main className="login-main">
         <div className="login-copy">
+          <AccountSwitcher config={config} disabled={busy} choosing />
           <h1>{t('home.headline')}</h1>
           <p className="login-description">
             {t('home.description_intro')}
