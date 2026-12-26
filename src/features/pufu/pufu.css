@@ -402,6 +402,12 @@ article.pufu-list-item {
   /* Reserve space before SVG decode; createPufuSvg uses width 1760 with variable height. */
   min-height: min(52vw, 420px);
 }
+.pufu-page .comments {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
 .pufu-image-open {
   display: block;
   width: 100%;
