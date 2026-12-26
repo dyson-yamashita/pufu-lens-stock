@@ -310,9 +310,9 @@ describe('MCP OAuth連携', () => {
     expect((await exchange(auth)).status).toBe(200);
   });
   it('連携メモは本人の管理画面だけに保存し、認可結果・トークン・ツールに含めない', async () => {
-    const note = '毎朝の業務用 <非公開>\n2行目';
+    const lines = ['毎朝の業務用 <非公開>', '2行目', '3行目'];
     const auth = await authorize({
-      note: note.replace('\n', '\r\n'),
+      note: lines.join('\r\n'),
       requestedScopes: 'projects:read',
       selectedScopes: 'projects:read',
     });
@@ -336,7 +336,7 @@ describe('MCP OAuth連携', () => {
     const {
       connections: [own],
     } = await connections(session.Cookie);
-    expect(own.note).toBe(note);
+    expect(own.note).toBe(lines.join('\n'));
     expect(JSON.stringify(await connections('stock_session=bob-session'))).not.toContain(
       '毎朝の業務用',
     );
