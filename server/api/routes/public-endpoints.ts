@@ -63,9 +63,11 @@ export function registerPublicEndpointsRoutes(app: Hono<AppEnv>) {
   app.post('/api/auth/switch', browserOnly, async (c) => {
     const data = await c.req.json().catch(() => null);
     if (typeof data?.account_id !== 'string') throw new HTTPException(400);
-    await activate(c, data.account_id, { signOut: data.sign_out === true });
-    await consumeMcpLogin(c);
-    return c.json({ ok: true });
+    const { fromOnboarding } = await activate(c, data.account_id, {
+      signOut: data.sign_out === true,
+    });
+    const pending = await consumeMcpLogin(c);
+    return c.json({ ok: true, redirect_to: fromOnboarding ? pending : null });
   });
 
   app.get('/api/auth/google', googleLogin);

@@ -18,6 +18,7 @@ import {
   consentAccounts,
   selectedAccounts,
   saveLinks,
+  removeLinks,
   linksForUser,
   type ConsentAccounts,
 } from './accounts';
@@ -83,7 +84,8 @@ function authorizationApp() {
       translate(language, message, values);
     const details = await oauth.describeConsent(authRequest);
     const consent = await oauth.beginConsent(authRequest);
-    const additional = await consentAccounts(c);
+    const { additional, canAdd } = await consentAccounts(c);
+    const showAdd = googleConfigured(c) && canAdd;
     const snapshot: ConsentAccounts = {
       userId: principal.user.id,
       url: c.req.url,
@@ -135,11 +137,11 @@ function authorizationApp() {
     <h1>${escape(t('mcp.consentTitle', { client: details.clientName }))}</h1>
     <p class="identity">${escape(t('mcp.consentIdentity', { name: principal.user.name }))}</p>
     ${
-      additional.length || (googleConfigured(c) && additional.length < 4)
+      additional.length || showAdd
         ? `<form class="account-options" method="post" action="/oauth/authorize">
       <input type="hidden" name="handle" value="${escape(consent.handle)}">
       ${additional.map((a) => `<button class="button secondary" name="decision" value="switch:${escape(a.id)}">${escape(t('mcp.switchAccount', { name: a.name + ' · ' + a.id.slice(0, 8) }))}</button>`).join('')}
-      ${googleConfigured(c) && additional.length < 4 ? `<button class="button secondary" name="decision" value="add">${escape(t('mcp.addAccount'))}</button>` : ''}
+      ${showAdd ? `<button class="button secondary" name="decision" value="add">${escape(t('mcp.addAccount'))}</button>` : ''}
       <small>${escape(t('mcp.switchHint'))}</small>
     </form>`
         : ''
@@ -264,29 +266,7 @@ function authorizationApp() {
     await c.env.OAUTH_KV!.delete(key);
     const details = await oauth.describeConsent(approved.request);
     const accountGroup = additional.length ? crypto.randomUUID() : undefined;
-    const { redirectTo } = await oauth.completeAuthorization({
-      request: approved.request,
-      userId: principal.user.id,
-      scope: approved.request.scope,
-      metadata: {
-        client_name: details.clientName,
-        accountGroup,
-        project_id: projectId,
-        project_name: projectId
-          ? (projects.find((project) => project.id === projectId)?.name ?? null)
-          : null,
-        project_ids: projectIds,
-      },
-      props: {
-        userId: principal.user.id,
-        projectId,
-        projectIds,
-        accountGroup,
-      } satisfies McpGrantProps,
-    });
-    if (await cleanupIfAccountDeleted(c.env, principal.user.id))
-      throw new HTTPException(401, { message: '退会済みのアカウントでは連携できません。' });
-    // 認可が成立してから追加許可を一括保存し、すべて成功したときだけコードを返す。
+    // 通常クライアントでは発行と同時に旧認可が失効する。追加許可の保存を先に済ませる。
     if (accountGroup)
       await saveLinks(
         c.env,
@@ -296,6 +276,33 @@ function authorizationApp() {
         approved.request.scope,
         additional,
       );
+    const { redirectTo } = await oauth
+      .completeAuthorization({
+        request: approved.request,
+        userId: principal.user.id,
+        scope: approved.request.scope,
+        metadata: {
+          client_name: details.clientName,
+          accountGroup,
+          project_id: projectId,
+          project_name: projectId
+            ? (projects.find((project) => project.id === projectId)?.name ?? null)
+            : null,
+          project_ids: projectIds,
+        },
+        props: {
+          userId: principal.user.id,
+          projectId,
+          projectIds,
+          accountGroup,
+        } satisfies McpGrantProps,
+      })
+      .catch(async (error: unknown) => {
+        if (accountGroup) await removeLinks(c.env, principal.user.id, accountGroup);
+        throw error;
+      });
+    if (await cleanupIfAccountDeleted(c.env, principal.user.id))
+      throw new HTTPException(401, { message: '退会済みのアカウントでは連携できません。' });
     approved.headers.set('Location', redirectTo);
     return new Response(null, { status: 302, headers: approved.headers });
   });
@@ -459,9 +466,7 @@ function authorizationApp() {
       .bind(c.get('principal').user.id, id)
       .run();
     if (grant.metadata?.accountGroup)
-      await c.env.DB.prepare('DELETE FROM mcp_account_links WHERE owner_id=? AND group_id=?')
-        .bind(c.get('principal').user.id, grant.metadata.accountGroup)
-        .run();
+      await removeLinks(c.env, c.get('principal').user.id, grant.metadata.accountGroup);
     await c.env.OAUTH_PROVIDER!.revokeGrant(id, c.get('principal').user.id);
     return c.json({ ok: true });
   });

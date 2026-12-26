@@ -2,6 +2,12 @@
   "module": "Verification.Accounts",
   "mutations": [
     {
+      "name": "B21-sign-out-standby",
+      "old": "!(tokens.contains key.1)",
+      "new": "!(tokens.contains key.1) || key.2",
+      "theorem": "sign_out_both"
+    },
+    {
       "name": "B21-expired",
       "old": "now < s.expires",
       "new": "now ≤ s.expires",

@@ -15,6 +15,7 @@ import {
   checkPageAccount,
   cookieName,
   cookieOptions,
+  maxSaved,
   signOutBrowser,
 } from './browser-accounts';
 
@@ -41,7 +42,7 @@ export async function googleLogin(c: Context<AppEnv>) {
 export async function addGoogleAccount(c: Context<AppEnv>) {
   const principal = c.get('principal');
   if (principal.kind !== 'session' || !principal.sessionHash) throw new HTTPException(403);
-  if ((await browserLogins(c)).saved.length >= 4)
+  if ((await browserLogins(c)).saved.length >= maxSaved)
     throw new HTTPException(409, { message: 'ログインできるのは5件までです。' });
   return googleUrl(c, principal.sessionHash);
 }

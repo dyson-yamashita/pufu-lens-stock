@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import type { User } from '../../shared/domain';
 import type { AppEnv, Env, Principal } from '../env';
-import { browserLogins } from '../features/auth/browser-accounts';
+import { browserLogins, maxSaved } from '../features/auth/browser-accounts';
 import { activeMcpProjects } from './connection-settings';
 
 type Project = { id: string; name: string };
@@ -15,7 +15,7 @@ export type ConsentAccounts = {
 
 export async function consentAccounts(c: Context<AppEnv>) {
   const { saved } = await browserLogins(c);
-  return Promise.all(
+  const additional = await Promise.all(
     saved
       .filter((a) => a.onboarding_completed_at)
       .map(async (a) => ({
@@ -24,6 +24,7 @@ export async function consentAccounts(c: Context<AppEnv>) {
         projects: await activeMcpProjects(c.env, a.id, null),
       })),
   );
+  return { additional, canAdd: saved.length < maxSaved };
 }
 
 // 画面表示時と承認時の両方で、本人の有効なセッション・許可候補・所有者を照合する。
@@ -36,11 +37,11 @@ export async function selectedAccounts(
   const result = z
     .array(z.string().min(1).max(200))
     .min(1)
-    .max(100)
+    .max(50 * maxSaved)
     .safeParse(Array.isArray(input) ? input : [input]);
   if (!result.success) throw new HTTPException(400);
   const pending = new Set(result.data);
-  const current = await consentAccounts(c);
+  const { additional: current } = await consentAccounts(c);
   const selected: { userId: string; projects: string[] }[] = [];
   for (const shown of consent.additional) {
     const account = current.find((account) => account.id === shown.id);
@@ -77,6 +78,12 @@ export async function saveLinks(
       ),
     ),
   );
+}
+
+export async function removeLinks(env: Env, owner: string, group: string) {
+  await env.DB.prepare('DELETE FROM mcp_account_links WHERE owner_id=? AND group_id=?')
+    .bind(owner, group)
+    .run();
 }
 
 export async function linkedPrincipals(env: Env, owner: string, group: string) {

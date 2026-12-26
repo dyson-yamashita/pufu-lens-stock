@@ -1,14 +1,25 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { testApp } from './helpers';
+import { hash } from '../server/infrastructure/security';
 import { allMcpScopes, callMcpTool, mcpAuthorizationRequest, mcpToken } from './mcp-helpers';
 let app: Awaited<ReturnType<typeof testApp>>;
 beforeEach(async () => {
   app = await testApp();
+  await app.env.DB.prepare(
+    "INSERT INTO sessions SELECT ?,user_id,expires_at FROM sessions WHERE user_id='bob'",
+  )
+    .bind('saved:' + (await hash('bob-standby')))
+    .run();
 });
 afterEach(async () => app.dispose());
-const both = 'stock_session=alice-session; stock_accounts=bob-session';
-async function consent(Cookie = both, scopes = allMcpScopes) {
-  const { request, params, client_id, verifier } = await mcpAuthorizationRequest(app, scopes);
+const both = 'stock_session=alice-session; stock_accounts=bob-standby';
+async function consent(
+  Cookie = both,
+  scopes = allMcpScopes,
+  client?: Awaited<ReturnType<typeof mcpAuthorizationRequest>>,
+) {
+  const { request, params, client_id, verifier } =
+    client ?? (await mcpAuthorizationRequest(app, scopes));
   const target = '/oauth/authorize?' + params;
   const page = await request(target, { headers: { Cookie } });
   const html = await page.text();
@@ -53,6 +64,26 @@ async function consent(Cookie = both, scopes = allMcpScopes) {
   return { request, submit, connect, html, target, client_id };
 }
 
+it('未登録の待機分を含む5件のときはGoogleアカウント追加を提示しない', async () => {
+  app.env.GOOGLE_CLIENT_ID = 'test-client';
+  app.env.GOOGLE_CLIENT_SECRET = 'test-secret';
+  expect((await consent()).html).toContain('value="add"');
+  const pending = ['a', 'b', 'c'];
+  for (const user of pending) {
+    await app.env.DB.prepare("INSERT INTO users(id,google_sub,name) VALUES(?,?,'')")
+      .bind(user, user)
+      .run();
+    await app.env.DB.prepare(
+      "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,'2099')",
+    )
+      .bind('saved:' + (await hash(user)), user)
+      .run();
+  }
+  const { html } = await consent(both + '.' + pending.join('.'));
+  expect(html).not.toContain('value="add"');
+  expect(html).toContain('value="switch:bob"');
+  expect(html).not.toContain('value="switch:a"');
+});
 it('同意画面で他のログインに切り替え、同じ認可要求の確認をやり直す', async () => {
   const { html, submit, target, request } = await consent();
   expect(html).toContain('name="additional_project" value="bob-project">');
@@ -65,6 +96,35 @@ it('同意画面で他のログインに切り替え、同じ認可要求の確�
   const page = await request(target, { headers: { Cookie } });
   expect(await page.text()).toContain('name="project_id" value="bob-project"');
 });
+it('MCP連携中の初回登録画面で既存のログインを選ぶと、その本人の同意画面に戻る', async () => {
+  await app.env.DB.prepare("UPDATE users SET onboarding_completed_at=NULL WHERE id='alice'").run();
+  const { request, params } = await mcpAuthorizationRequest(app);
+  const target = '/oauth/authorize?' + params;
+  const start = await request(target, { headers: { Cookie: both } });
+  expect(start.headers.get('Location')).toBe('/');
+  const resume = start.headers
+    .getSetCookie()
+    .find((c) => c.startsWith('stock_mcp_login='))!
+    .split(';')[0];
+  const switched = await request('/api/auth/switch', {
+    method: 'POST',
+    headers: {
+      Cookie: both + '; ' + resume,
+      Origin: app.env.APP_URL,
+      'Content-Type': 'application/json',
+      'X-Pufu-Account': 'alice',
+    },
+    body: JSON.stringify({ account_id: 'bob' }),
+  });
+  expect(await switched.json()).toMatchObject({ redirect_to: target });
+  const Cookie = switched.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ');
+  const page = await request(target, { headers: { Cookie } });
+  expect(await page.text()).toContain('name="project_id" value="bob-project"');
+  expect((await app.env.OAUTH_KV!.list({ prefix: 'mcp-login:' })).keys).toHaveLength(0);
+});
 it('許可画面にない、同意時にログアウト済み、本人の追加先を拒否する', async () => {
   const first = await consent('stock_session=alice-session');
   expect((await first.submit('bob-project', both)).status).toBe(403);
@@ -72,6 +132,17 @@ it('許可画面にない、同意時にログアウト済み、本人の追加�
     (await (await consent()).submit('bob-project', 'stock_session=alice-session')).status,
   ).toBe(403);
   expect((await (await consent()).submit('alice-second')).status).toBe(403);
+});
+it('再連携で追加許可の保存に失敗しても元の接続を使える', async () => {
+  const client = await mcpAuthorizationRequest(app);
+  const { access_token } = await (await consent(both, allMcpScopes, client)).connect();
+  const before = (await callMcpTool(app, access_token, 'list_accounts')).structuredContent;
+  await app.env.DB.prepare(
+    "CREATE TRIGGER fail_link BEFORE INSERT ON mcp_account_links BEGIN SELECT RAISE(ABORT,'unavailable'); END",
+  ).run();
+  const retry = await consent(both, allMcpScopes, client);
+  expect((await retry.submit('bob-project')).status).toBe(500);
+  expect((await callMcpTool(app, access_token, 'list_accounts')).structuredContent).toEqual(before);
 });
 it('認可の保存に失敗したときは追加先に許可の記録を残さない', async () => {
   const { submit } = await consent();

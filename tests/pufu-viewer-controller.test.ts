@@ -38,6 +38,13 @@ function setup(call = vi.fn(async () => result())) {
   };
 }
 describe('プ譜ビューアーの期限・競合・再試行', () => {
+  it('複数アカウントのプ譜は再取得でも同じ対象を指定する', async () => {
+    const { controller, call } = setup();
+    controller.setInput({ account_id: 'second', question_id: 'question' });
+    controller.receive(result());
+    await controller.refresh();
+    expect(call).toHaveBeenCalledWith({ account_id: 'second', pufu_id: 'selected-pufu' });
+  });
   it('uses initial and refreshed metadata language for loading, ready, cancellation and errors', async () => {
     const controller = new PufuViewerController({
       origin,

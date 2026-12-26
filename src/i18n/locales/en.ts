@@ -1653,7 +1653,7 @@ export const en: Record<string, string> = {
     'Could not load the image font. Please try again.',
   'manual.language_heading': 'Display language',
   'manual.language.start':
-    'Choose Sign in with Google on the home page and select your Google account. On your first visit, choose a nickname and language. Review the ',
+    'Sign in with Google on the home page and select your Google account. On your first visit, choose a nickname and language. Review the ',
   'manual.language.profile':
     'Add a project from the side menu. Select your avatar or name at the bottom of the sidebar to open Profile. Change your nickname and language, then choose Save.',
   'manual.language.future':

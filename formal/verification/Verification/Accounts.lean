@@ -32,6 +32,14 @@ theorem web_rejected (a b t : Nat) (o w m : Bool) (s : Login)
 theorem missing_session (a b t : Nat) (o w m : Bool) :
     switch a b t o w m none = a := by rfl
 
+-- The token identity survives switching. Both active and standby keys are revoked.
+def signOut (tokens : List Nat) (sessions : List (Nat × Bool)) : List (Nat × Bool) :=
+  sessions.filter (fun key => !(tokens.contains key.1))
+
+theorem sign_out_both (ts : List Nat) (ss : List (Nat × Bool)) (key : Nat × Bool) :
+    key ∈ signOut ts ss ↔ key ∈ ss ∧ key.1 ∉ ts := by
+  simp [signOut]
+
 -- For an extra account, intersect the rendered choices with fresh browser and project checks.
 def consent (shown selected live registered owned active : Bool) : Bool :=
   shown && selected && live && registered && owned && active

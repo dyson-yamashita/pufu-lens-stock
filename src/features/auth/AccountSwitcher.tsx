@@ -39,8 +39,11 @@ export default function AccountSwitcher({
     setError('');
     try {
       if (id) {
-        await send('/api/auth/switch', { account_id: id, sign_out: signOut });
-        window.location.replace('/');
+        const { redirect_to } = await send<{ redirect_to: string | null }>('/api/auth/switch', {
+          account_id: id,
+          sign_out: signOut,
+        });
+        window.location.replace(redirect_to ?? '/');
       } else {
         const { url } = await send<{ url: string }>('/api/v1/accounts/add');
         window.location.assign(url);

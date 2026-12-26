@@ -16,7 +16,9 @@ export const cookieOptions = (c: Browser) => ({
   path: '/',
 });
 export const hasSavedAccounts = (c: Browser) => !!getCookie(c, savedName(c));
-const maxSaved = 4;
+export const maxSaved = 4;
+// 待機中のキーは通常のセッション照合には一致しない。全件終了では両方のキーを消す。
+const standbyKey = (digest: string) => 'saved:' + digest;
 function savedTokens(c: Browser) {
   return [...new Set((getCookie(c, savedName(c)) ?? '').split('.').filter(Boolean))].slice(
     0,
@@ -35,7 +37,12 @@ type Login = {
 export async function browserLogins(c: Browser) {
   const active = getCookie(c, cookieName(c));
   const tokens = [active, ...savedTokens(c)].filter((v): v is string => !!v);
-  const hashes = await Promise.all(tokens.map(hash));
+  const hashes = await Promise.all(
+    tokens.map(async (token, i) => {
+      const digest = await hash(token);
+      return active && i === 0 ? digest : standbyKey(digest);
+    }),
+  );
   const rows = hashes.length
     ? (
         await c.env.DB.prepare(
@@ -50,7 +57,7 @@ export async function browserLogins(c: Browser) {
     const row = rows.find((r) => r.token_hash === key);
     return row ? [{ ...row, token: tokens[i] }] : [];
   });
-  const current = logins.find((l) => l.token === active);
+  const current = logins.find((l) => l.token === active && !l.token_hash.startsWith('saved:'));
   const saved = logins.filter(
     (l, i) => l.id !== current?.id && logins.findIndex((other) => other.id === l.id) === i,
   );
@@ -74,7 +81,7 @@ function writeSaved(c: Browser, saved: { token: string; expires_at: string }[]) 
   setCookie(c, savedName(c), saved.map((l) => l.token).join('.'), { ...cookieOptions(c), expires });
 }
 
-// 切り替え元を同じ期限の新しい秘密に交換し、古いセッションに紐づく通知購読も解除する。
+// 有効な待機キーを使用中に戻し、切り替え元の期限を維持して通知購読を解除する。
 export async function activate(
   c: Browser,
   id: string,
@@ -91,38 +98,52 @@ export async function activate(
     : previous!;
   const remaining = saved.filter((l) => l.id !== id);
   const db = c.env.DB;
-  const statements: D1PreparedStatement[] = [];
+  const stamp = now();
+  const validSource =
+    '(? IS NULL OR EXISTS(SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?))';
+  const source = current?.token_hash ?? null;
+  const digest = await hash(next.token);
+  // D1 の同一バッチで、開始元と切替先がまだ有効なときだけ後続の変更も行う。
+  const statements = [
+    options.login
+      ? db
+          .prepare(
+            `INSERT INTO sessions(token_hash,user_id,expires_at) SELECT ?,?,? WHERE ${validSource}`,
+          )
+          .bind(digest, id, next.expires_at, source, source, stamp)
+      : db
+          .prepare(
+            `UPDATE sessions SET token_hash=? WHERE token_hash=? AND expires_at>? AND ${validSource}`,
+          )
+          .bind(digest, previous!.token_hash, stamp, source, source, stamp),
+  ];
   if (current && current.id !== id && !options.signOut) {
     if (remaining.length >= maxSaved) throw new HTTPException(409);
-    const token = randomSecret();
     statements.push(
       db
         .prepare(
-          'INSERT INTO sessions(token_hash,user_id,expires_at) SELECT ?,user_id,expires_at FROM sessions WHERE token_hash=? AND expires_at>?',
+          'INSERT INTO sessions(token_hash,user_id,expires_at) SELECT ?,user_id,expires_at FROM sessions WHERE token_hash=? AND changes()=1',
         )
-        .bind(await hash(token), current.token_hash, now()),
+        .bind(standbyKey(current.token_hash), current.token_hash),
     );
-    remaining.unshift({ ...current, token });
+    remaining.unshift(current);
   }
-  if (current)
-    statements.push(db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(current.token_hash));
-  if (options.login) {
-    if (previous)
-      statements.push(
-        db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(previous.token_hash),
-      );
-    statements.push(
-      db
-        .prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)')
-        .bind(await hash(next.token), id, next.expires_at),
-    );
-  }
-  if (statements.length) await db.batch(statements);
+  // 旧キーを削除すると通知購読も連鎖削除される。
+  const remove = (key: string) =>
+    db.prepare('DELETE FROM sessions WHERE token_hash=? AND changes()=1').bind(key);
+  if (current) statements.push(remove(current.token_hash));
+  if (options.login && previous) statements.push(remove(previous.token_hash));
+  const [result] = await db.batch(statements);
+  if (!result.meta.changes)
+    throw new HTTPException(409, {
+      message: 'アカウントが切り替わりました。ページを再読み込みしてください。',
+    });
   setCookie(c, cookieName(c), next.token, {
     ...cookieOptions(c),
     expires: new Date(next.expires_at),
   });
   writeSaved(c, remaining);
+  return { fromOnboarding: current?.onboarding_completed_at === null };
 }
 
 export async function signOutBrowser(c: Browser) {
@@ -131,7 +152,11 @@ export async function signOutBrowser(c: Browser) {
     await c.env.DB.prepare(
       'DELETE FROM sessions WHERE token_hash IN (SELECT value FROM json_each(?))',
     )
-      .bind(JSON.stringify(await Promise.all(tokens.map(hash))))
+      .bind(
+        JSON.stringify(
+          (await Promise.all(tokens.map(hash))).flatMap((key) => [key, standbyKey(key)]),
+        ),
+      )
       .run();
   writeSaved(c, []);
 }
