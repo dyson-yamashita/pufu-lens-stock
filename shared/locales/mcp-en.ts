@@ -298,7 +298,7 @@ export const mcpEn = {
   '直近24時間の保存上限（200件）に達しました。ストックを削除しても利用件数は減りません。':
     'The 200-stock limit for the past 24 hours was reached. Deleting stocks does not restore quota. Retry with the same request_id at or after retry_at.',
   '意味検索の利用上限またはAIの同時処理数に達しました。時間をおいて再試行してください。':
-    'Semantic search or AI capacity is exhausted. Use mode=keyword or wait the number of seconds in Retry-After before retrying.',
+    'Semantic search or AI capacity is exhausted. Use mode=keyword or try again later. If Retry-After is present, wait the specified number of seconds.',
   'mcp.error.400': 'Check the request fields and try again.',
   'mcp.error.401': 'Authentication is required. Reconnect and try again.',
   'mcp.error.403': 'Access is not permitted. Check the connection permissions.',
@@ -308,7 +308,7 @@ export const mcpEn = {
   'mcp.error.413': 'The request or image exceeds the size limit. Reduce its content and try again.',
   'mcp.error.422': 'The content could not be processed. Check its format and try again.',
   'mcp.error.429':
-    'Usage limit reached. Wait the number of seconds in Retry-After before retrying.',
+    'Usage limit reached. Try again later. If Retry-After is present, wait the specified number of seconds.',
   'mcp.error.503': 'This operation is temporarily unavailable. Please try again later.',
   'mcp.error.500': 'The operation failed. Please try again.',
 } satisfies Record<keyof typeof mcpJa, string>;
