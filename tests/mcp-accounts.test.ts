@@ -1,3 +1,4 @@
+import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { testApp } from './helpers';
 import { hash } from '../server/infrastructure/security';
@@ -24,16 +25,15 @@ async function consent(
   const page = await request(target, { headers: { Cookie } });
   const html = await page.text();
   const handle = /name="handle" value="([^"]+)"/.exec(html)![1];
-  const submit = (extra: string, session = Cookie, decision = 'approve') => {
-    const form = new URLSearchParams({ handle, decision, project_id: 'alice-project' });
-    if (extra) form.append('additional_project', extra);
+  const submit = (decision = 'approve', fields: Record<string, string> = {}) => {
+    const form = new URLSearchParams({ handle, decision, ...fields });
     scopes.forEach((s) => form.append('scope', s));
     return request('/oauth/authorize', {
       method: 'POST',
       headers: {
         Origin: app.env.APP_URL,
         Cookie:
-          session +
+          Cookie +
           '; ' +
           page.headers
             .getSetCookie()
@@ -43,10 +43,40 @@ async function consent(
       body: form,
     });
   };
-  async function connect() {
-    const response = await submit('bob-project');
-    expect(response.status).toBe(302);
-    const code = new URL(response.headers.get('Location')!).searchParams.get('code')!;
+  // 既発行の複数連携だけを再現する。新規の認可画面からは作れない。
+  async function existingMultiAccount() {
+    const oauth = app.env.OAUTH_PROVIDER!;
+    const auth = await oauth.parseAuthRequest(new Request(app.env.APP_URL + target));
+    const accountGroup = crypto.randomUUID();
+    const projectId = 'alice-project';
+    const clientName = 'MCP integration test';
+    await app.env.DB.prepare(
+      "INSERT INTO mcp_account_links(id,group_id,owner_id,user_id,client_name,project_ids,scopes) VALUES(?,?,'alice','bob',?,?,?)",
+    )
+      .bind(
+        crypto.randomUUID(),
+        accountGroup,
+        clientName,
+        JSON.stringify(['bob-project']),
+        JSON.stringify(scopes),
+      )
+      .run();
+    const { redirectTo } = await oauth.completeAuthorization({
+      request: auth,
+      userId: 'alice',
+      scope: scopes,
+      metadata: {
+        client_name: clientName,
+        accountGroup,
+        project_id: projectId,
+        project_ids: [projectId],
+      },
+      props: { userId: 'alice', projectId, projectIds: [projectId], accountGroup },
+    });
+    return exchange(redirectTo);
+  }
+  async function exchange(location: string) {
+    const code = new URL(location).searchParams.get('code')!;
     const token = await request('/oauth/token', {
       method: 'POST',
       body: new URLSearchParams({
@@ -61,13 +91,17 @@ async function consent(
     expect(token.status).toBe(200);
     return (await token.json()) as { access_token: string; refresh_token: string };
   }
-  return { request, submit, connect, html, target, client_id };
+  return { request, submit, existingMultiAccount, exchange, html, target, client_id };
 }
 
 it('未登録の待機分を含む5件のときはGoogleアカウント追加を提示しない', async () => {
   app.env.GOOGLE_CLIENT_ID = 'test-client';
   app.env.GOOGLE_CLIENT_SECRET = 'test-secret';
-  expect((await consent()).html).toContain('value="add"');
+  const { document } = parseHTML((await consent()).html);
+  const menu = document.querySelector('details:not([open])');
+  expect(menu?.querySelector('summary')?.textContent).toBe('他のアカウントに切り替えるには？');
+  expect(menu?.querySelector('button[value="add"]')).toBeTruthy();
+  expect(menu?.querySelector('button[value="switch:bob"]')).toBeTruthy();
   const pending = ['a', 'b', 'c'];
   for (const user of pending) {
     await app.env.DB.prepare("INSERT INTO users(id,google_sub,name) VALUES(?,?,'')")
@@ -85,16 +119,27 @@ it('未登録の待機分を含む5件のときはGoogleアカウント追加を
   expect(html).not.toContain('value="switch:a"');
 });
 it('同意画面で他のログインに切り替え、同じ認可要求の確認をやり直す', async () => {
-  const { html, submit, target, request } = await consent();
-  expect(html).toContain('name="additional_project" value="bob-project">');
-  const changed = await submit('', both, 'switch:bob');
+  const client = await mcpAuthorizationRequest(app);
+  const { html, submit, target } = await consent(both, allMcpScopes, client);
+  expect(html).toContain('name="project_id" value="alice-project"');
+  expect(html).not.toContain('bob-project');
+  expect(html).not.toContain('Bob project');
+  expect(html).not.toContain('name="additional_project"');
+  const changed = await submit('switch:bob');
   expect(changed.headers.get('Location')).toBe(target);
   const Cookie = changed.headers
     .getSetCookie()
     .map((c) => c.split(';')[0])
     .join('; ');
-  const page = await request(target, { headers: { Cookie } });
-  expect(await page.text()).toContain('name="project_id" value="bob-project"');
+  const switched = await consent(Cookie, allMcpScopes, client);
+  expect(switched.html).toContain('name="project_id" value="bob-project"');
+  expect(switched.html).not.toContain('alice-project');
+  expect(switched.html).not.toContain('Alice project');
+  const approved = await switched.submit('approve', { project_access: 'all' });
+  expect(approved.status).toBe(302);
+  const { access_token } = await switched.exchange(approved.headers.get('Location')!);
+  const list = await callMcpTool(app, access_token, 'list_projects');
+  expect(list.structuredContent).toMatchObject({ projects: [{ id: 'bob-project' }] });
 });
 it('MCP連携中の初回登録画面で既存のログインを選ぶと、その本人の同意画面に戻る', async () => {
   await app.env.DB.prepare("UPDATE users SET onboarding_completed_at=NULL WHERE id='alice'").run();
@@ -125,16 +170,37 @@ it('MCP連携中の初回登録画面で既存のログインを選ぶと、そ�
   expect(await page.text()).toContain('name="project_id" value="bob-project"');
   expect((await app.env.OAUTH_KV!.list({ prefix: 'mcp-login:' })).keys).toHaveLength(0);
 });
-it('許可画面にない、同意時にログアウト済み、本人の追加先を拒否する', async () => {
-  const first = await consent('stock_session=alice-session');
-  expect((await first.submit('bob-project', both)).status).toBe(403);
-  expect(
-    (await (await consent()).submit('bob-project', 'stock_session=alice-session')).status,
-  ).toBe(403);
-  expect((await (await consent()).submit('alice-second')).status).toBe(403);
+it('2人がログイン中でも全件の許可は選択中の1人だけに限定し、他のプロジェクトを返さない', async () => {
+  const { submit, exchange } = await consent();
+  const approved = await submit('approve', { project_access: 'all' });
+  expect(approved.status).toBe(302);
+  const { access_token } = await exchange(approved.headers.get('Location')!);
+  const list = await callMcpTool(app, access_token, 'list_projects');
+  const projects = list.structuredContent?.projects as { id: string }[];
+  expect(projects.map((p) => p.id).sort()).toEqual(['alice-project', 'alice-second']);
+  expect(await app.env.DB.prepare('SELECT id FROM mcp_account_links').first()).toBeNull();
 });
+
+it('古い画面からの追加指定と他人の個別指定を拒否し、許可も追加先も保存しない', async () => {
+  const { submit } = await consent();
+  expect((await submit('approve', { additional_project: 'bob-project' })).status).toBe(403);
+  expect(
+    (await submit('approve', { project_access: 'selected', project_id: 'bob-project' })).status,
+  ).toBe(404);
+  expect((await app.env.OAUTH_KV!.list({ prefix: 'grant:' })).keys).toHaveLength(0);
+  expect(await app.env.DB.prepare('SELECT id FROM mcp_account_links').first()).toBeNull();
+});
+
+it('対象が0件のときも別のアカウントに切り替えずに空の一覧を表示する', async () => {
+  await app.env.DB.prepare("UPDATE projects SET archived=1 WHERE user_id='alice'").run();
+  const { html } = await consent();
+  expect(html).toContain('現在、対象のプロジェクトはありません。');
+  expect(html).not.toContain('Alice project');
+  expect(html).not.toContain('Bob project');
+});
+
 it('Web の主アカウントだけログアウトしても MCP の追加許可と対象一覧は維持する', async () => {
-  const { access_token } = await (await consent()).connect();
+  const { access_token } = await (await consent()).existingMultiAccount();
   const list = async () =>
     (await callMcpTool(app, access_token, 'list_accounts')).structuredContent;
   const before = await list();
@@ -154,15 +220,12 @@ it('Web の主アカウントだけログアウトしても MCP の追加許可�
   ).toBe(200);
 });
 
-it('再連携で追加許可の保存に失敗しても元の接続を使える', async () => {
+it('再連携で古い画面の追加指定を拒否しても既存の複数連携を使える', async () => {
   const client = await mcpAuthorizationRequest(app);
-  const { access_token } = await (await consent(both, allMcpScopes, client)).connect();
+  const { access_token } = await (await consent(both, allMcpScopes, client)).existingMultiAccount();
   const before = (await callMcpTool(app, access_token, 'list_accounts')).structuredContent;
-  await app.env.DB.prepare(
-    "CREATE TRIGGER fail_link BEFORE INSERT ON mcp_account_links BEGIN SELECT RAISE(ABORT,'unavailable'); END",
-  ).run();
   const retry = await consent(both, allMcpScopes, client);
-  expect((await retry.submit('bob-project')).status).toBe(500);
+  expect((await retry.submit('approve', { additional_project: 'bob-project' })).status).toBe(403);
   expect((await callMcpTool(app, access_token, 'list_accounts')).structuredContent).toEqual(before);
 });
 it('認可の保存に失敗したときは追加先に許可の記録を残さない', async () => {
@@ -178,7 +241,7 @@ it('認可の保存に失敗したときは追加先に許可の記録を残さ�
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
-  expect((await submit('bob-project')).status).toBe(500);
+  expect((await submit()).status).toBe(500);
   expect(await app.env.DB.prepare('SELECT id FROM mcp_account_links').first()).toBeNull();
 });
 it('単独の既存接続で別アカウントを指定しても本人への保存に読み替えない', async () => {
@@ -193,8 +256,8 @@ it('単独の既存接続で別アカウントを指定しても本人への保�
   expect(await app.env.DB.prepare('SELECT count(*) AS n FROM questions').first('n')).toBe(0);
 });
 it('複数許可では操作単位で対象を分離し、追加側での解除後も暗黙の保存を拒否する', async () => {
-  const { connect, request } = await consent();
-  const { access_token: token } = await connect();
+  const { existingMultiAccount, request } = await consent();
+  const { access_token: token } = await existingMultiAccount();
   const call = (name: string, args = {}) => callMcpTool(app, token, name, args);
   const accounts = (await call('list_accounts')).structuredContent?.accounts as {
     account_id: string;
@@ -247,8 +310,11 @@ it('複数許可では操作単位で対象を分離し、追加側での解除�
   expect((await call('list_projects', { account_id: alice })).isError).not.toBe(true);
 });
 it('更新後も同じ識別子で対象を指定し、追加先だけの解除を反映する', async () => {
-  const { connect, request, client_id } = await consent(both, ['projects:read', 'offline_access']);
-  const initial = await connect();
+  const { existingMultiAccount, request, client_id } = await consent(both, [
+    'projects:read',
+    'offline_access',
+  ]);
+  const initial = await existingMultiAccount();
   const before = (await callMcpTool(app, initial.access_token, 'list_accounts')).structuredContent;
   const session = (name: string) => ({
     Cookie: 'stock_session=' + name + '-session',
@@ -285,8 +351,8 @@ it('更新後も同じ識別子で対象を指定し、追加先だけの解除�
   expect((await projects()).isError).toBe(true);
 });
 it('一方のアーカイブは他方を妨げず、権限縮小と接続解除は追加先にも反映する', async () => {
-  const { connect, request } = await consent();
-  const { access_token: token } = await connect();
+  const { existingMultiAccount, request } = await consent();
+  const { access_token: token } = await existingMultiAccount();
   const call = (name: string, args = {}) => callMcpTool(app, token, name, args);
   await app.env.DB.prepare("UPDATE projects SET archived=1 WHERE id='alice-project'").run();
   const accounts = (await call('list_accounts')).structuredContent?.accounts as {

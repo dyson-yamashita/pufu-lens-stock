@@ -6,7 +6,7 @@
 
 リポジトリのルートで `pnpm install --frozen-lockfile` を実行する。Quintは開発依存に固定している。
 
-- `pnpm run quint:check` で5モデルの型と計16個の具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
+- `pnpm run quint:check` で5モデルの型と計17個の具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
 - `pnpm run test tests/quint-stock-move.test.ts` で下記の反例と対照例を再生する。通常のCIでも実行し、Javaや反例ファイルは不要。
 - `pnpm run quint:verify` で現行の移動判定を最大4操作までモデル検査する。`pnpm run quint:compare` は本文を直接比較する場合を同じ条件で検査する。どちらもこの範囲で `noDuplicate` の違反なし。モデル検査にはJava 21を用意する。Quint 0.35.0とApalache 0.62.4で確認した。初回はQuintがGitHubから検査ツールをダウンロードする。
 
@@ -52,4 +52,4 @@ Quintでは本人の2プロジェクト、各1件のテキスト、同じ明示�
 
 ## アカウント切り替え
 
-[Accounts.qnt](../tests/models/Accounts.qnt) は主・追加の2人、未指定、許可外の計4種類の指定、2会話を扱う。Web の使用中または2件からの選択待ちを初期状態とし、切り替え・古い選択画面からの再送・現在のアカウントまたは全件のログアウト・追加先の解除・接続解除・会話内の選択・保存を直列に組み合わせる。切り替えでログイン件数が変わらず、個別ログアウト後は残りを選び直すまで未選択で、同じ選択画面からの再送は先に有効化したアカウントを上書きせず、全件ログアウト後は Web で再選択できず、保存先の列が古いタブや他の会話に左右されず、明示した許可先と一致することを `pnpm exec quint verify tests/models/Accounts.qnt --backend=apalache --invariant=safeAccounts --max-steps=6` で検査する。並行通信や OAuth 自体はモデル化しない。
+[Accounts.qnt](../tests/models/Accounts.qnt) は主・追加の2人、未指定、許可外の計4種類の指定、2会話を扱う。Web の使用中または2件からの選択待ちを初期状態とし、切り替え・古い選択画面からの再送・現在のアカウントまたは全件のログアウト・許可画面の表示と承認・既存連携の追加先の解除・接続解除・会話内の選択・保存を直列に組み合わせる。切り替えでログイン件数が変わらず、個別ログアウト後は残りを選び直すまで未選択で、同じ選択画面からの再送は先に有効化したアカウントを上書きせず、全件ログアウト後は Web で再選択できず、保存先の列が古いタブや他の会話に左右されず、明示した許可先と一致することを `pnpm exec quint verify tests/models/Accounts.qnt --backend=apalache --invariant=safeAccounts --max-steps=6` で検査する。新規連携は全件または1件の所有者指定と、旧画面の追加指定の有無を扱う。切り替え後に本人が不一致の画面、別所有者のプロジェクト、追加指定による承認では許可を変えず、成功時に画面の本人だけを許可する。並行通信や OAuth 自体はモデル化しない。

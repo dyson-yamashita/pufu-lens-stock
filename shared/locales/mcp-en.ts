@@ -8,9 +8,9 @@ export const mcpEn = {
   'mcp.addAccount': 'Add a Google account',
   'mcp.switchHint':
     'Switching also changes the account in this browser and turns off push notifications for the previous account. Avoid adding accounts on shared devices.',
-  'mcp.alsoAllow': 'Also allow access to other accounts (optional)',
-  'mcp.alsoHint':
-    'The same connection can use the operations below on checked projects only. The client can see the accounts’ nicknames. Access continues after sign-out.',
+  'mcp.switchHelp': 'How do I switch to another account?',
+  'mcp.projectsFor': 'Projects for {{name}}',
+  'mcp.noProjects': 'There are no active projects.',
   'mcp.accountsTitle': 'List connected accounts',
   'mcp.accountsList':
     'Call list_accounts and pass the account_id chosen in this conversation to each data tool. When switching, use the new account ID. Ask the user if the choice is ambiguous.',

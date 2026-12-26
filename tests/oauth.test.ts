@@ -151,7 +151,7 @@ describe('Google OIDCのstate・nonce・署名検証（模擬Google応答）', (
       await app.env.DB.prepare('SELECT id FROM users WHERE google_sub=?').bind(googleSub).first(),
     ).toBeNull();
   });
-  it('MCPの同意画面からGoogleアカウントを追加し、両方の選択肢がある同意画面へ戻る', async () => {
+  it('MCPの同意画面からGoogleアカウントを追加し、追加した本人だけのプロジェクトがある同意画面へ戻る', async () => {
     googleSub = 'google-bob';
     const { request, params } = await mcpAuthorizationRequest(app);
     const target = '/oauth/authorize?' + params;
@@ -182,7 +182,9 @@ describe('Google OIDCのstate・nonce・署名検証（模擬Google応答）', (
     const consent = await request(target, { headers: { Cookie: cookies(response) } });
     const html = await consent.text();
     expect(html).toContain('name="project_id" value="bob-project"');
-    expect(html).toContain('name="additional_project" value="alice-project"');
+    expect(html).toContain('value="switch:alice"');
+    expect(html).not.toContain('alice-project');
+    expect(html).not.toContain('Alice project');
     expect((await app.env.OAUTH_KV!.list({ prefix: 'grant:' })).keys).toHaveLength(0);
   });
   async function login(cookie = '') {

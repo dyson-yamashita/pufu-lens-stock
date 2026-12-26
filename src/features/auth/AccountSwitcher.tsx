@@ -55,10 +55,8 @@ export default function AccountSwitcher({
   }
   const add = profile && config.googleConfigured;
   if (!accounts.length && !add && !error) return null;
-  const title = t(choosing ? 'accounts.choose' : 'accounts.title');
-  return (
-    <section className="account-switcher" aria-label={title}>
-      <h3>{title}</h3>
+  const options = (
+    <>
       {accounts.map(({ id, name }) => (
         <button
           type="button"
@@ -94,6 +92,21 @@ export default function AccountSwitcher({
           {error}
         </p>
       )}
+    </>
+  );
+  if (profile) {
+    return (
+      <details className="account-switcher">
+        <summary>{t('accounts.switchHelp')}</summary>
+        <div className="account-options">{options}</div>
+      </details>
+    );
+  }
+  const title = t(choosing ? 'accounts.choose' : 'accounts.title');
+  return (
+    <section className="account-switcher" aria-label={title}>
+      <h3>{title}</h3>
+      {options}
     </section>
   );
 }

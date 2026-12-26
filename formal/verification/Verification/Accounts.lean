@@ -74,14 +74,31 @@ theorem current_examples :
     signOutCurrent 1 [(1,true),(2,false)] = none ∧
     signOutCurrent 2 [(2,false)] = some [] := by decide
 
--- For an extra account, intersect the rendered choices with fresh browser and project checks.
-def consent (shown selected live registered owned active : Bool) : Bool :=
-  shown && selected && live && registered && owned && active
+-- The list shown for both access modes is restricted at the project query.
+def visible (current : Nat) (rows : List (Nat × Nat × Bool)) :=
+  rows.filter (fun row => row.1 == current && !row.2.2)
 
-theorem consent_iff (s c l r o a : Bool) :
-    consent s c l r o a = true ↔
-      s = true ∧ c = true ∧ l = true ∧ r = true ∧ o = true ∧ a = true := by
-  simp [consent, and_assoc]
+theorem visible_iff (current owner id : Nat) (archived : Bool)
+    (rows : List (Nat × Nat × Bool)) :
+    (owner, id, archived) ∈ visible current rows ↔
+      (owner, id, archived) ∈ rows ∧ owner = current ∧ archived = false := by
+  simp [visible]
+
+-- A new authorization has one owner. None for requested projects means all of that owner's projects.
+def consent (shown current : Nat) (extra : Bool)
+    (requested : Option (List Nat)) (active : List Nat) : Option Nat :=
+  let valid := match requested with
+    | none => true
+    | some ids => !ids.isEmpty && ids.all (fun id => active.contains id)
+  if shown == current && !extra && valid then some current else none
+
+theorem consent_iff (shown current who : Nat) (extra : Bool)
+    (requested : Option (List Nat)) (active : List Nat) :
+    consent shown current extra requested active = some who ↔
+      shown = current ∧ extra = false ∧
+      (∀ ids, requested = some ids → ids ≠ [] ∧ ∀ id ∈ ids, id ∈ active) ∧
+      current = who := by
+  cases requested <;> simp [consent, and_assoc] <;> split <;> simp_all <;> grind
 
 -- A lookup is local to a verified grant. The endpoint checks the destination again.
 structure Target where
@@ -125,8 +142,13 @@ theorem unavailable (g s : Bool) (o j : Nat) (before : List Nat) :
 theorem reachable :
     switch 1 2 4 true true true (some ⟨2,5⟩) = 2 ∧
     switch 1 2 5 true true true (some ⟨2,5⟩) = 1 ∧
-    consent true true true true true true = true ∧
-    consent true false true true true true = false ∧
+    visible 1 [(1,3,false),(1,4,true),(2,5,false)] = [(1,3,false)] ∧
+    consent 1 1 false none [] = some 1 ∧
+    consent 1 1 false (some [3]) [3,4] = some 1 ∧
+    consent 1 2 false none [3] = none ∧
+    consent 1 1 true none [3] = none ∧
+    consent 1 1 false (some []) [3] = none ∧
+    consent 1 1 false (some [5]) [3] = none ∧
     write (some ⟨2,[3]⟩) true true 2 3 [1] = [2,1] ∧
     write (some ⟨2,[3]⟩) true true 1 3 [1] = [1] := by decide
 

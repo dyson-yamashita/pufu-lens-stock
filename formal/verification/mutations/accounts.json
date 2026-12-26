@@ -38,9 +38,27 @@
       "theorem": "web_rejected"
     },
     {
+      "name": "B21-other-projects",
+      "old": "row.1 == current && !row.2.2",
+      "new": "!row.2.2",
+      "theorem": "visible_iff"
+    },
+    {
+      "name": "B21-extra-account",
+      "old": "shown == current && !extra && valid",
+      "new": "shown == current && valid",
+      "theorem": "consent_iff"
+    },
+    {
+      "name": "B21-stale-consent",
+      "old": "shown == current && !extra && valid",
+      "new": "!extra && valid",
+      "theorem": "consent_iff"
+    },
+    {
       "name": "B21-not-selected",
-      "old": "shown && selected && live",
-      "new": "shown && live",
+      "old": "!ids.isEmpty && ids.all (fun id => active.contains id)",
+      "new": "!ids.isEmpty",
       "theorem": "consent_iff"
     },
     {
