@@ -4,6 +4,12 @@ import { mcpConnectionNoteLimit, mcpScopes, type McpConnection } from '../../../
 import { applicationError, t, useLanguage } from '../../i18n/i18n';
 import { api } from '../../lib/api';
 
+// チェックを外して元に戻すと、同じ選択でも並び順が変わる。
+function sameSelection(selected: string[] | null, original: string[] | null) {
+  if (selected === null || original === null) return selected === original;
+  return selected.length === original.length && selected.every((id) => original.includes(id));
+}
+
 export default function McpConnectionEditor({
   connection,
   projects,
@@ -19,13 +25,13 @@ export default function McpConnectionEditor({
   const noteHintId = useId();
   const [note, setNote] = useState(connection.note ?? '');
   const [name, setName] = useState(connection.client_name);
-  const [projectIds, setProjectIds] = useState<string[] | null>(
+  const originalProjects =
     connection.project_ids === undefined
       ? connection.project_id
         ? [connection.project_id]
         : null
-      : connection.project_ids,
-  );
+      : connection.project_ids;
+  const [projectIds, setProjectIds] = useState(originalProjects);
   // 対象を操作するまで、アーカイブ中の選択や別画面の最新設定を維持する。
   const keepProjects = projectIds === connection.project_ids;
   const [scopes, setScopes] = useState(connection.scopes);
@@ -43,9 +49,9 @@ export default function McpConnectionEditor({
           // メモだけの編集では別画面で変更された権限やプロジェクトを上書きしない。
           const noteOnly =
             noteChanged &&
-            name === connection.client_name &&
-            keepProjects &&
-            scopes === connection.scopes;
+            name.trim() === connection.client_name.trim() &&
+            sameSelection(projectIds, originalProjects) &&
+            sameSelection(scopes, connection.scopes);
           const result = await api<{ connection: McpConnection }>(
             `/api/v1/mcp/connections/${encodeURIComponent(connection.id)}`,
             {

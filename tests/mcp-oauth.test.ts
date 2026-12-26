@@ -590,22 +590,29 @@ describe('MCP OAuth連携', () => {
       }),
     ).toMatchObject({ structuredContent: { question: { id: expect.any(String) } } });
   });
-  it('同じ DCR クライアントの再同意は以前の認可を置き換える', async () => {
-    const first = await authorize();
+  it('同じ DCR クライアントの再同意で以前のメモを引き継がず、退会でメモを削除する', async () => {
+    const first = await authorize({ note: '前の接続用' });
     expect((await exchange(first)).status).toBe(200);
     const grants = async () => {
       const listing = await request('/api/v1/mcp/connections', { headers: session });
       expect(listing.status).toBe(200);
-      return ((await listing.json()) as { connections: { id: string }[] }).connections;
+      return ((await listing.json()) as { connections: { id: string; note: string }[] })
+        .connections;
     };
     const previous = await grants();
     expect(previous).toHaveLength(1);
+    expect(previous[0].note).toBe('前の接続用');
     const renewed = await authorize({ clientId: first.client.client_id });
     expect((await exchange(renewed)).status).toBe(200);
     await app.drain();
     const current = await grants();
     expect(current).toHaveLength(1);
     expect(current[0].id).not.toBe(previous[0].id);
+    expect(current[0].note).toBe('');
+    expect((await request('/api/v1/me', { method: 'DELETE', headers: session })).ok).toBe(true);
+    expect(
+      await app.env.DB.prepare('SELECT count(*) AS count FROM mcp_connection_notes').first('count'),
+    ).toBe(0);
   });
   it('誤ったPKCE・他ユーザーの保存先・同意時のアカウント切替を拒否する', async () => {
     const auth = await authorize();

@@ -323,9 +323,22 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     await expect(row).toContainText(fixture.projectName);
     await screen.getByRole('button', '編集', { exact: true }).click();
     await expect(note).toHaveValue(revised);
+    // チェックを外して戻した間に別の画面から権限を縮小。メモの消去で上書きしない。
+    for (const label of ['プロジェクトの一覧を取得', fixture.projectName]) {
+      const checkbox = screen.getByLabel(label, { exact: true });
+      await checkbox.uncheck();
+      await checkbox.check();
+    }
+    await fixture.request(`/mcp/connections/${connections[0].id}`, 'PATCH', {
+      client_name: '別の画面で変更',
+      keep_projects: true,
+      scopes: ['projects:read'],
+    });
     await note.fill('');
     await screen.getByRole('button', '保存', { exact: true }).click();
     await expect(row).not.toContainText('<チーム用>');
+    await expect(row).toContainText('別の画面で変更');
+    await expect(row).not.toContainText('連携を継続するためにトークンを更新');
     await expect(row).toContainText(fixture.projectName);
     await fixture.request(`/mcp/connections/${connections[0].id}`, 'DELETE');
     await screen.getByRole('link', 'スキルのインストール方法').click();
