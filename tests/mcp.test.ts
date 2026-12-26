@@ -31,8 +31,8 @@ describe('MCPによるストックと問いの取得・追加', () => {
     await app.dispose();
   });
   let id = 0;
-  async function rpc(token: string, method: string, params: unknown = {}) {
-    const response = await worker.fetch(
+  function post(token: string, method: string, params: unknown) {
+    return worker.fetch(
       new Request(`${app.env.APP_URL}/mcp`, {
         method: 'POST',
         headers: {
@@ -46,6 +46,9 @@ describe('MCPによるストックと問いの取得・追加', () => {
       app.env,
       app.ctx,
     );
+  }
+  async function rpc(token: string, method: string, params: unknown = {}) {
+    const response = await post(token, method, params);
     expect(response.status, response.status === 200 ? '' : await response.clone().text()).toBe(200);
     if (response.headers.get('Content-Type')?.includes('application/json'))
       return (await response.json()) as Result;
@@ -269,7 +272,7 @@ describe('MCPによるストックと問いの取得・追加', () => {
     expect(
       (await call(token, 'update_pufu', { pufu_id: pufu.id, revision: 1, projectScore })).result
         .structuredContent,
-    ).toMatchObject({ status: 409 });
+    ).toMatchObject({ status: 409, error: expect.stringMatching(/get_pufu.*revision/) });
     expect(
       (await call(token, 'create_pufu', { ...args, projectScore: score() })).result
         .structuredContent,
@@ -760,6 +763,48 @@ describe('MCPによるストックと問いの取得・追加', () => {
     });
   });
 
+  it.each(['add_stock', 'list_stocks'])(
+    '%s の上限をHTTP 429とRetry-Afterで通知し、他のツールは成功する',
+    async (name) => {
+      const token = await mcpToken(app, 'alice-project');
+      const save = {
+        project_id: 'alice-project',
+        request_id: crypto.randomUUID(),
+        type: 'text',
+        text: '保存上限テスト',
+      };
+      const search = { q: '確認', mode: 'semantic' };
+      if (name === 'add_stock') {
+        await app.env.DB.prepare(
+          "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<200) INSERT INTO stock_usage (stock_id,user_id) SELECT 'history-'||i,'alice' FROM n",
+        ).run();
+      } else {
+        searchBindings(app.env);
+        await seedStock('limited', new Date().toISOString());
+        await syncSearchIndex(app.env);
+        app.env.AI_SEARCH_DAILY_LIMIT = '1';
+        expect((await call(token, name, search)).result.structuredContent).toMatchObject({
+          search: { mode: 'semantic' },
+        });
+      }
+      const response = await post(token, 'tools/call', {
+        name,
+        arguments: name === 'add_stock' ? save : search,
+      });
+      const body = await response.text();
+      expect(response.status, body).toBe(429);
+      expect(Number(response.headers.get('Retry-After'))).toBeGreaterThan(0);
+      const data = body.split('\n').find((line) => line.startsWith('data: '));
+      expect(JSON.parse(data ? data.slice(6) : body).result).toMatchObject({
+        isError: true,
+        structuredContent: { status: 429, error: expect.stringContaining('再試行') },
+      });
+      expect((await call(token, 'list_projects')).result.isError).not.toBe(true);
+      if (name === 'add_stock')
+        expect(await app.env.DB.prepare('SELECT id FROM stocks').first()).toBeNull();
+    },
+  );
+
   it('長い日本語のハイブリッド検索でもOAuthの読み取り権限と保存先の制限を維持する', async () => {
     const bindings = searchBindings(app.env);
     await seedStock('hybrid', '2026-10-20T00:00:00.000Z');
@@ -785,7 +830,10 @@ describe('MCPによるストックと問いの取得・追加', () => {
       await call(token, 'list_stocks', { q: '関連', mode: 'semantic', project_id: 'alice-second' })
     ).result;
     expect(denied.isError).toBe(true);
-    expect(denied.structuredContent.status).toBe(403);
+    expect(denied.structuredContent).toMatchObject({
+      status: 403,
+      error: expect.stringContaining('外部連携 → MCP → 接続中のサービス'),
+    });
     expect(bindings.run).not.toHaveBeenCalled();
     const noRead = await mcpToken(app, 'alice-project', ['questions:read']);
     expect((await call(noRead, 'list_stocks', { q: '関連', mode: 'hybrid' })).result.isError).toBe(

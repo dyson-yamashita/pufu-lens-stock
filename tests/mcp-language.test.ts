@@ -150,7 +150,15 @@ describe('MCP account language', () => {
       projectScore: score,
     });
     expect(conflict.isError).toBe(true);
-    expect(conflict.structuredContent).toMatchObject({ status: 409 });
+    expect(conflict.structuredContent).toMatchObject({
+      status: 409,
+      error: expect.stringMatching(/get_pufu.*revision/),
+    });
+    const denied = await call(token, 'list_questions', { project_id: 'alice-second' });
+    expect(denied.structuredContent).toMatchObject({
+      status: 403,
+      error: expect.stringContaining('Integrations → MCP → Connected services'),
+    });
     expect(JSON.stringify(conflict)).not.toMatch(/[\u3040-\u30ff\u3400-\u9fff]/u);
     expect((await app.env.DB.prepare('SELECT * FROM pufu_scores').all()).results).toEqual(before);
     const resource = await rpc<ReadResourceResult>(token, 'resources/read', { uri: pufuViewerUri });

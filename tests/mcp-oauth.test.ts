@@ -202,7 +202,7 @@ describe('MCP OAuth連携', () => {
       }),
     ).toMatchObject({
       isError: true,
-      structuredContent: { status: 403 },
+      structuredContent: { status: 403, error: expect.stringMatching(/stocks:write.*同意画面/) },
       _meta: { 'mcp/www_authenticate': [expect.stringContaining('scope="stocks:write"')] },
     });
   });

@@ -15,7 +15,7 @@ import {
 } from '../../features/projects/project-access';
 import { listStocks } from '../../features/stocks/stock-search';
 import { textArticleCanonical } from '../../features/stocks/text-stock-content';
-import { SearchError } from '../../infrastructure/ai/search-ai';
+import { SearchError, searchRetryAfter } from '../../infrastructure/ai/search-ai';
 import { dirtyMemoryStatements, now } from '../../infrastructure/db';
 import { observeOperation } from '../../infrastructure/diagnostics';
 import { dispatchJobs } from '../../infrastructure/jobs/jobs';
@@ -66,8 +66,10 @@ export function registerStockCollectionRoutes(app: Hono<AppEnv>) {
         }),
       );
     } catch (error) {
-      if (error instanceof SearchError)
+      if (error instanceof SearchError) {
+        if (error.status === 429) c.header('Retry-After', await searchRetryAfter(c.env, user.id));
         return c.json({ error: error.message, search_error: error.reason }, error.status);
+      }
       throw error;
     }
   });

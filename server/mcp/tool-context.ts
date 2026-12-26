@@ -9,6 +9,7 @@ import {
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { languages, resolveLanguage, translate } from '../../shared/locale';
+import { mcpScopes } from '../../shared/mcp';
 import { createApp } from '../api/app';
 import type { Env, Principal } from '../env';
 import { canAccessProject, resolveProjectId } from '../features/projects/project-access';
@@ -17,7 +18,12 @@ import type { McpContext } from './oauth';
 import { registerPufuViewer } from './pufu-viewer';
 import { result, ToolError } from './results';
 
-export function createToolContext(env: Env, ctx: McpContext, principal: Principal) {
+export function createToolContext(
+  env: Env,
+  ctx: McpContext,
+  principal: Principal,
+  onRateLimit: (retryAfter: string) => void,
+) {
   const language = resolveLanguage(principal.user.language);
 
   const t = (message: string, values?: Record<string, string | number>) =>
@@ -174,19 +180,20 @@ export function createToolContext(env: Env, ctx: McpContext, principal: Principa
       error?: string;
       retry_at?: string;
     };
+    if (response.status === 429) onRateLimit(response.headers.get('Retry-After') ?? '60');
     if (!response.ok)
       throw new ToolError(data.error ?? '操作に失敗しました。', response.status, data.retry_at);
     return data;
   }
 
   async function run(
-    scope: string,
+    scope: keyof typeof mcpScopes,
     operation: () => Promise<Record<string, unknown>>,
   ): Promise<CallToolResult> {
     if (!ctx.auth.scope.includes(scope))
       return {
         ...result({
-          error: t('この操作の権限が必要です。再接続して許可してください。'),
+          error: t('mcp.error.scope', { scope, permission: t(mcpScopes[scope]) }),
           status: 403,
         }),
         isError: true,

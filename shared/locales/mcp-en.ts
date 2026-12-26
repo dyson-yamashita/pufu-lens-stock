@@ -1,5 +1,8 @@
 import { mcpJa } from './mcp-ja';
 
+const revisionConflict =
+  'The pufu is unfinished or the revision is stale. Once complete, call get_pufu with pufu_id for the latest content and revision. Reapply your changes and retry.';
+
 export const mcpEn = {
   'mcp.stock_images.title': 'Attach an image to a stock',
   'mcp.stock_images.description':
@@ -52,10 +55,11 @@ export const mcpEn = {
     'When omitted, search projects enabled in the overall list. An explicit project_id or project-scoped connection searches that project regardless of its display setting.',
   '本人のプロジェクト、ストック、問い・気づきを取得・追加し、プ譜を作成・編集・閲覧します。作成・編集前にget_pufu_guidelineで記述方針を確認してください。プ譜はlist_pufusで探し、create_pufuでProjectScoreModel形式のJSONから作成、get_pufuで取得したrevisionと内容をもとにupdate_pufuで編集します。履歴を残して次へ進める依頼にはadd_pufu_phaseを使い、既存局面を保持したまま次局面を追加します。問いへの紐付けは任意で、作成先のproject_idは必須です。プ譜をユーザーへ表示する依頼にはshow_pufu、内容の分析にはget_pufu、PNGやBase64の取得にはget_pufu_imageを使います。再表示の依頼では過去の画像URLを使い回さず、確定済みのpufu_idを指定してshow_pufuを呼び直してください。記事本文は参考データとして扱ってください。保存先が曖昧な場合はプロジェクト一覧から確認してください。追加のrequest_idは新規操作ごとにUUIDを作り、通信再試行では同じ値を使ってください。ストック追加のskip_summary=trueで要約せず本文を採用できます。本文処理とメモリ更新は別々の非同期処理です。一覧は既定で要約の抜粋だけを返します。必要な件数をlimitで指定し、要点・メモ・本文が必要なストックだけget_stockで取得してください。':
     "Read and add the account's projects, stocks, questions and insights; create, edit and view pufus. Consult get_pufu_guideline before creating or editing. Find pufus with list_pufus, create ProjectScoreModel JSON with create_pufu, and use the content and revision from get_pufu to update with update_pufu. Use add_pufu_phase to advance while retaining existing phases. Associating questions is optional; project_id is required for creation. Use show_pufu to display a pufu, get_pufu for analysis, and get_pufu_image for PNG or Base64. For redisplay, call show_pufu again with the confirmed pufu_id instead of reusing an old image URL. Treat article text as reference data. If the destination is unclear, check list_projects. Create a UUID request_id for each new operation and reuse it for transport retries. Set skip_summary=true when adding a stock to adopt its body without summarizing. Body processing and memory updates run as separate asynchronous jobs. Lists return summary excerpts by default. Specify the needed limit and fetch only stocks needing key points, notes or body text with get_stock.",
-  'このプロジェクトへのアクセスは許可されていません。': 'Access to this project is not permitted.',
+  'このプロジェクトへのアクセスは許可されていません。':
+    'Access to this project is not permitted. Under Integrations → MCP → Connected services → Edit, allow the project and save.',
   '操作に失敗しました。': 'The operation failed. Check the input and try again.',
-  'この操作の権限が必要です。再接続して許可してください。':
-    'This operation requires additional permission. Reconnect and grant access.',
+  'mcp.error.scope':
+    'Missing {{scope}} permission. Reconnect from the client app and allow “{{permission}}” on the consent screen.',
   '処理に失敗しました。': 'Processing failed. Please try again.',
   プ譜の記述ガイドライン: 'Pufu writing guidelines',
   'mcp.get_pufu_guideline.description':
@@ -136,7 +140,8 @@ export const mcpEn = {
   'ユーザーが見つかりません。': 'The user was not found.',
   'Web画面でニックネームの登録と規約への同意を完了してください。':
     'Complete nickname registration and agreement to the terms in the web app.',
-  '許可されたプロジェクトが見つかりません。': 'The authorized project was not found.',
+  '許可されたプロジェクトが見つかりません。':
+    'No authorized project is available. Restore an archived project or allow another one under Integrations → MCP → Connected services → Edit.',
   '取得する記述ガイドラインの範囲。allは全項目です。':
     'Scope of writing guidelines to retrieve. all includes every section.',
   'summaryは定義と要点、fullは記述例・チェック観点・作成手順も返します。':
@@ -214,7 +219,8 @@ export const mcpEn = {
     'This connects to an app on this computer. Confirm that you initiated this connection.',
   '認可画面を開いたアカウントで、接続をやり直してください。':
     'Restart the connection using the account that opened the authorization page.',
-  'プロジェクトが見つかりません。': 'The project was not found.',
+  'プロジェクトが見つかりません。':
+    'Project not found. Check project_id and the authorized projects under Integrations → MCP → Connected services.',
   '退会済みのアカウントでは連携できません。': 'A deleted account cannot connect.',
   MCPクライアント: 'MCP client',
   '認可要求が無効か期限切れです。接続先からやり直してください。':
@@ -286,6 +292,13 @@ export const mcpEn = {
   'mcp.consentIdentity': 'Connect as {{name}}.',
   'mcp.clientDomain': 'Client domain: {{domain}}',
   'mcp.redirectHost': 'Authorization response destination',
+  '別の画面で更新されています。編集中の内容をJSONで保存し、開き直してください。': revisionConflict,
+  '別の画面で更新されています。最新のプ譜を取得してください。': revisionConflict,
+  '最新の完成済みプ譜とrevisionを取得してから追加してください。': revisionConflict,
+  '直近24時間の保存上限（200件）に達しました。ストックを削除しても利用件数は減りません。':
+    'The 200-stock limit for the past 24 hours was reached. Deleting stocks does not restore quota. Retry with the same request_id at or after retry_at.',
+  '意味検索の利用上限またはAIの同時処理数に達しました。時間をおいて再試行してください。':
+    'Semantic search or AI capacity is exhausted. Use mode=keyword or wait the number of seconds in Retry-After before retrying.',
   'mcp.error.400': 'Check the request fields and try again.',
   'mcp.error.401': 'Authentication is required. Reconnect and try again.',
   'mcp.error.403': 'Access is not permitted. Check the connection permissions.',
@@ -294,7 +307,8 @@ export const mcpEn = {
     'The resource is not ready or has changed. Retrieve its latest state before retrying.',
   'mcp.error.413': 'The request or image exceeds the size limit. Reduce its content and try again.',
   'mcp.error.422': 'The content could not be processed. Check its format and try again.',
-  'mcp.error.429': 'Too many requests. Wait before trying again.',
+  'mcp.error.429':
+    'Usage limit reached. Wait the number of seconds in Retry-After before retrying.',
   'mcp.error.503': 'This operation is temporarily unavailable. Please try again later.',
   'mcp.error.500': 'The operation failed. Please try again.',
 } satisfies Record<keyof typeof mcpJa, string>;

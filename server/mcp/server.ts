@@ -16,8 +16,13 @@ import { registerPufuTools } from './tools/pufu';
 import { registerQuestionReadTools } from './tools/question-read';
 import { registerQuestionWriteTools } from './tools/question-write';
 import { registerStocksTools } from './tools/stocks';
-function createServer(env: Env, ctx: McpContext, principal: Principal) {
-  const context = createToolContext(env, ctx, principal);
+function createServer(
+  env: Env,
+  ctx: McpContext,
+  principal: Principal,
+  onRateLimit: (retryAfter: string) => void,
+) {
+  const context = createToolContext(env, ctx, principal, onRateLimit);
   registerGuidelineTools(context);
   registerCommentsTools(context);
   registerProjectsTools(context);
@@ -83,10 +88,35 @@ export async function handleMcp(request: Request, env: Env, executionCtx: Execut
   // 全件許可でも実際にアクセスできるIDを限定する。明示選択と区別して一覧設定を守る。
   principal.mcpAllProjects = permitted === null;
   principal.tokenProjectIds = projects.map((project) => project.id);
-  const handler = createMcpHandler(() => createServer(env, ctx, principal), {
-    corsOptions: false,
-    allowedHostnames: [new URL(env.APP_URL).hostname],
-    allowedOriginHostnames: [new URL(env.APP_URL).hostname, 'chatgpt.com'],
-  });
-  return handler(request, env, ctx);
+  let retryAfter: string | undefined;
+  const handler = createMcpHandler(
+    () =>
+      createServer(env, ctx, principal, (seconds) => {
+        retryAfter = seconds;
+      }),
+    {
+      corsOptions: false,
+      allowedHostnames: [new URL(env.APP_URL).hostname],
+      allowedOriginHostnames: [new URL(env.APP_URL).hostname, 'chatgpt.com'],
+    },
+  );
+  const response = await handler(request, env, ctx);
+  // 旧プロトコルはツールの実行前にSSEの200応答を生成する。POSTの最初の
+  // イベントまでヘッダーの確定を待ち、SDKのJSON-RPC本文をそのまま返す。
+  if (
+    request.method === 'POST' &&
+    response.body &&
+    response.headers.get('Content-Type')?.includes('text/event-stream')
+  ) {
+    const reader = response.clone().body!.getReader();
+    try {
+      await reader.read();
+    } finally {
+      void reader.cancel();
+    }
+  }
+  if (!retryAfter) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Retry-After', retryAfter);
+  return new Response(response.body, { status: 429, headers });
 }
