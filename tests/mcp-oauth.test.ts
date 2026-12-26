@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as settings from '../server/mcp/connection-settings';
 import worker from '../server/index';
 import { callMcpTool } from './mcp-helpers';
 import { testApp } from './helpers';
@@ -145,6 +146,148 @@ describe('MCP OAuth連携', () => {
       }),
     });
   }
+
+  const idle = 30 * 86400;
+  type Tokens = { access_token: string; refresh_token: string; expires_in: number; scope: string };
+
+  const refreshToken = (clientId: string, token: string) =>
+    request('/oauth/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: token,
+        client_id: clientId,
+        resource: `${app.env.APP_URL}/mcp`,
+      }),
+    });
+
+  async function connectForRefresh() {
+    const auth = await authorize({
+      project: 'alice-project',
+      selectedScopes: 'projects:read offline_access',
+    });
+    const response = await exchange(auth);
+    expect(response.status).toBe(200);
+    const tokens = (await response.json()) as Tokens;
+    const kv = app.env.OAUTH_KV!;
+    const [key] = (await kv.list({ prefix: 'grant:alice:' })).keys;
+    const grant = () => kv.get<{ expiresAt: number }>(key.name, 'json');
+    const refresh = (token: string) => refreshToken(auth.client.client_id, token);
+    return { tokens, refresh, grant, key };
+  }
+
+  it('既存の30日期限を更新ごとに延ばし、最後の更新から30日で失効する', async () => {
+    const start = Math.floor(Date.now() / 1000);
+    using clock = vi.spyOn(Date, 'now').mockReturnValue(start * 1000);
+    const { tokens, refresh, grant, key } = await connectForRefresh();
+    expect(tokens.expires_in).toBe(3600);
+    expect((await grant())?.expiresAt).toBe(start + idle);
+    let current = tokens;
+    // 1.4.0 はKVの最小TTL（残り60秒）まで更新を受け付ける。
+    for (const now of [start + idle - 60, start + 2 * (idle - 60)]) {
+      clock.mockReturnValue(now * 1000);
+      const response = await refresh(current.refresh_token);
+      expect(response.status).toBe(200);
+      const next = (await response.json()) as Tokens;
+      expect(next.expires_in).toBe(3600);
+      expect(next.refresh_token).not.toBe(current.refresh_token);
+      expect(next.scope).toBe(tokens.scope);
+      expect((await grant())?.expiresAt).toBe(now + idle);
+      // grant内部の期限とKVキー自体の削除期限をともに更新する。
+      const stored = await app.env.OAUTH_KV!.list({ prefix: key.name });
+      expect(stored.keys).toMatchObject([{ name: key.name, expiration: now + idle }]);
+      current = next;
+    }
+    expect(await callMcpTool(app, current.access_token, 'list_projects')).toMatchObject({
+      structuredContent: { projects: [{ id: 'alice-project' }] },
+    });
+    const last = await grant();
+    // MiniflareのKV自体は実時間で動く。レコードが残っていても期限で拒否する。
+    for (const remaining of [59, 0]) {
+      clock.mockReturnValue((last!.expiresAt - remaining) * 1000);
+      const denied = await refresh(current.refresh_token);
+      expect(denied.status).toBe(400);
+      expect(await denied.json()).toMatchObject({ error: 'invalid_grant' });
+      expect(await grant()).toEqual(last);
+    }
+  });
+
+  it('更新トークンが残っていても元の認可にoffline_accessがなければ延長しない', async () => {
+    const { tokens, refresh, grant, key } = await connectForRefresh();
+    // 現在の設定だけにoffline_accessが残った不整合をローカルのKVで再現する。
+    const listing = await request('/api/v1/mcp/connections', { headers: session });
+    const { connections } = (await listing.json()) as { connections: { id: string }[] };
+    const saved = await request(`/api/v1/mcp/connections/${connections[0].id}`, {
+      method: 'PATCH',
+      headers: { ...session, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Reader',
+        keep_projects: true,
+        scopes: ['projects:read', 'offline_access'],
+      }),
+    });
+    expect(saved.status).toBe(200);
+    const before = { ...(await grant()), scope: ['projects:read'] };
+    await app.env.OAUTH_KV!.put(key.name, JSON.stringify(before), { expiration: key.expiration });
+    const denied = await refresh(tokens.refresh_token);
+    expect(denied.status).toBe(400);
+    expect(await denied.json()).toMatchObject({ error: 'invalid_scope' });
+    expect(await grant()).toEqual(before);
+  });
+
+  it('更新処理中に元の期限を迎えた認可を復活させない', async () => {
+    const { tokens, refresh, grant } = await connectForRefresh();
+    const before = await grant();
+    using clock = vi.spyOn(Date, 'now').mockReturnValue((before!.expiresAt - 60) * 1000);
+    const original = settings.getMcpTokenSettings;
+    using lookup = vi
+      .spyOn(settings, 'getMcpTokenSettings')
+      .mockImplementationOnce(async (...args) => {
+        const result = await original(...args);
+        clock.mockReturnValue(before!.expiresAt * 1000);
+        return result;
+      });
+    const denied = await refresh(tokens.refresh_token);
+    expect(lookup).toHaveBeenCalledOnce();
+    expect(denied.status).toBe(400);
+    expect(await denied.json()).toMatchObject({ error: 'invalid_grant' });
+    expect(await grant()).toEqual(before);
+  });
+
+  it('並行更新後は最後に保存した系列だけが残り、応答紛失時の再送後も古い世代を拒否する', async () => {
+    const { tokens, refresh, grant } = await connectForRefresh();
+    const original = settings.getMcpTokenSettings;
+    let concurrent: Tokens | undefined;
+    // 一方がgrantを読んだ後、保存する前にもう一方を完了させる。
+    using lookup = vi
+      .spyOn(settings, 'getMcpTokenSettings')
+      .mockImplementationOnce(async (...args) => {
+        const result = await original(...args);
+        concurrent = (await (await refresh(tokens.refresh_token)).json()) as Tokens;
+        return result;
+      });
+    const rotated = (await (await refresh(tokens.refresh_token)).json()) as Tokens;
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(concurrent?.refresh_token).toBeTruthy();
+    expect(rotated.refresh_token).toBeTruthy();
+    expect(rotated.refresh_token).not.toBe(concurrent!.refresh_token);
+    expect((await refresh(concurrent!.refresh_token)).status).toBe(400);
+
+    // 更新応答を受信できず、直前のトークンで再送する。
+    const retry = await refresh(tokens.refresh_token);
+    expect(retry.status).toBe(200);
+    const next = (await retry.json()) as Tokens;
+    expect(next.refresh_token).not.toBe(rotated.refresh_token);
+    expect((await refresh(next.refresh_token)).status).toBe(200);
+    const before = await grant();
+    for (const stale of [tokens, rotated]) {
+      const denied = await refresh(stale.refresh_token);
+      expect(denied.status).toBe(400);
+      expect(await denied.json()).toMatchObject({ error: 'invalid_grant' });
+    }
+    expect(await grant()).toEqual(before);
+  });
+
   it('English consent preserves escaped client identity, scope IDs and approval flow', async () => {
     await app.env.DB.prepare(
       "UPDATE users SET language='en',name='<Alice>' WHERE id='alice'",
@@ -231,15 +374,7 @@ describe('MCP OAuth連携', () => {
     expect(response.status).toBe(200);
     const tokens = (await response.json()) as { access_token: string; refresh_token: string };
     expect(tokens.refresh_token).toBeTruthy();
-    const refreshed = await request('/oauth/token', {
-      method: 'POST',
-      body: new URLSearchParams({
-        grant_type: 'refresh_token',
-        refresh_token: tokens.refresh_token,
-        client_id: auth.client.client_id,
-        resource: `${app.env.APP_URL}/mcp`,
-      }),
-    });
+    const refreshed = await refreshToken(auth.client.client_id, tokens.refresh_token);
     expect(refreshed.status).toBe(200);
     expect(((await refreshed.json()) as { access_token: string }).access_token).toBeTruthy();
     const listing = await request('/api/v1/mcp/connections', { headers: session });
@@ -270,19 +405,7 @@ describe('MCP OAuth連携', () => {
       (await request('/mcp', { headers: { Authorization: `Bearer ${tokens.access_token}` } }))
         .status,
     ).toBe(401);
-    expect(
-      (
-        await request('/oauth/token', {
-          method: 'POST',
-          body: new URLSearchParams({
-            grant_type: 'refresh_token',
-            refresh_token: tokens.refresh_token,
-            client_id: auth.client.client_id,
-            resource: `${app.env.APP_URL}/mcp`,
-          }),
-        })
-      ).status,
-    ).toBe(400);
+    expect((await refreshToken(auth.client.client_id, tokens.refresh_token)).status).toBe(400);
   });
   it.each(['CIMD', 'DCR'])('%s の二つの認可を独立して更新・解除できる', async (mode) => {
     const clientId = mode === 'CIMD' ? 'https://client.example.org/oauth/metadata' : undefined;
@@ -299,7 +422,6 @@ describe('MCP OAuth連携', () => {
         response_types: ['code'],
       });
     });
-    type Tokens = { access_token: string; refresh_token: string; scope: string };
     async function connect(selectedScopes: string) {
       const auth = await authorize({ clientId, selectedScopes, project: 'alice-project' });
       expect(auth.approve.status).toBe(302);
@@ -307,17 +429,8 @@ describe('MCP OAuth連携', () => {
       expect(response.status).toBe(200);
       return { id: auth.client.client_id, tokens: (await response.json()) as Tokens };
     }
-    async function refresh(connection: Awaited<ReturnType<typeof connect>>) {
-      return request('/oauth/token', {
-        method: 'POST',
-        body: new URLSearchParams({
-          grant_type: 'refresh_token',
-          client_id: connection.id,
-          refresh_token: connection.tokens.refresh_token,
-          resource: `${app.env.APP_URL}/mcp`,
-        }),
-      });
-    }
+    const refresh = (connection: Awaited<ReturnType<typeof connect>>) =>
+      refreshToken(connection.id, connection.tokens.refresh_token);
     async function call(token: string, name: string, args: Record<string, unknown> = {}) {
       const response = await request('/mcp', {
         method: 'POST',

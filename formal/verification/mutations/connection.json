@@ -29,7 +29,7 @@
       "name": "B03-original-offline-issuance",
       "old": "g.scopes.contains .offline && allowed.contains .offline",
       "new": "allowed.contains .offline",
-      "theorem": "added_offline_cannot_refresh_example"
+      "theorem": "added_offline_cannot_mint_example"
     },
     {
       "name": "B03-tombstone-edit",
@@ -72,6 +72,30 @@
       "old": "if keep then currentProjects g (lookup s.settings g) else selected",
       "new": "selected",
       "theorem": "edit_preserves_selection"
+    },
+    {
+      "name": "B03-original-offline-callback",
+      "old": "allowed.contains .offline && g.scopes.contains .offline",
+      "new": "allowed.contains .offline",
+      "theorem": "callback_rejects_added_offline_example"
+    },
+    {
+      "name": "B03-idle-timeout",
+      "old": "(next, finish + idleSeconds)",
+      "new": "(next, expires)",
+      "theorem": "renewed_beyond_initial_expiry_example"
+    },
+    {
+      "name": "B03-expiry-recheck",
+      "old": " \u2227 finish + 60 \u2264 expires then",
+      "new": " then",
+      "theorem": "expired_during_callback_example"
+    },
+    {
+      "name": "B03-denied-extension",
+      "old": "if next.refreshCount = s.refreshCount then (s, expires)",
+      "new": "if next.refreshCount = s.refreshCount then (s, finish + idleSeconds)",
+      "theorem": "denied_preserves_grant"
     }
   ]
 }

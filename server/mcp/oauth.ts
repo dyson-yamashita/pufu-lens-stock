@@ -30,6 +30,7 @@ export type McpGrantProps = {
   projectIds?: string[] | null;
 };
 export type McpContext = OAuthResourceContext<McpGrantProps>;
+const refreshLifetimeSeconds = 30 * 86400;
 const escape = (value: string) => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 function grantProjectIds(grant: GrantSummary): string[] | null {
@@ -456,23 +457,21 @@ export function createMcpOAuthProvider(
         scopesSupported: Object.keys(mcpScopes),
         requiredScopes: Object.keys(mcpScopes),
         accessTokenTTL: 3600,
-        refreshTokenTTL: 30 * 86400,
+        // The provider uses the initial TTL at code exchange and the idle TTL on rotation.
+        refreshTokenTTL: refreshLifetimeSeconds,
+        refreshTokenIdleTTL: refreshLifetimeSeconds,
         tokenExchangeCallback: async ({ scope, userId, grantId, grantType }) => {
           exchangeUserId = userId;
           const settings = await getMcpTokenSettings(bindings, userId, grantId);
           if (settings?.revoked)
             throw new OAuthError('invalid_grant', { description: 'Connection revoked.' });
           const allowed = settings ? (JSON.parse(settings.scopes) as string[]) : scope;
-          if (grantType === 'refresh_token' && !allowed.includes('offline_access'))
+          if (scope.includes('offline_access') && allowed.includes('offline_access')) return;
+          if (grantType === 'refresh_token')
             throw new OAuthError('invalid_scope', {
               description: 'Offline access has been disabled.',
             });
-          return {
-            refreshTokenTTL:
-              scope.includes('offline_access') && allowed.includes('offline_access')
-                ? 30 * 86400
-                : 0,
-          };
+          return { refreshTokenTTL: 0 };
         },
         resourceMetadata: { resource: `${env.APP_URL}/mcp`, authorization_servers: [env.APP_URL] },
         defaultHandler: {

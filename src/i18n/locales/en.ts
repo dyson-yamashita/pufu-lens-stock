@@ -926,7 +926,7 @@ export const en: Record<string, string> = {
   'ui.mcp_connections.edit_help':
     'Changes also apply to existing tokens. Reconnect from the destination app to add unavailable permissions. Disabling token refresh may require reconnecting after the current token expires.',
   'ui.user_manual.edit_mcp_connection':
-    'Under Integrations → MCP → Connected services, select Edit to change and save a connection’s display name, allowed projects, and operations. On the initial authorization screen or when editing, choose Selected projects to select more than one. All projects includes future projects. To add permissions that were not originally authorized, reconnect from the destination app.',
+    'Under Integrations → MCP → Connected services, select Edit to change and save a connection’s display name, allowed projects, and operations. On the initial authorization screen or when editing, choose Selected projects to select more than one. All projects includes future projects. To add permissions that were not originally authorized, reconnect from the destination app. If you allow “Refresh tokens to maintain the connection”, each token refresh by the connected app renews the connection for 30 days. After 30 days without a refresh, reconnect from that app.',
   'ui.mcp_connections.connected_services': 'Connected services',
   'ui.mcp_connections.loading': ' Loading…',
   'ui.mcp_connections.could_not_load_connected_services': 'Could not load connected services.',
