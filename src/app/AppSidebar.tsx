@@ -266,10 +266,16 @@ export function AppSidebar({
               </button>
               <button
                 className="icon-button"
-                aria-label={t('ui.app.sign_out')}
+                aria-label={t(config.hasSavedAccounts ? 'accounts.signOutAll' : 'ui.app.sign_out')}
+                title={t(config.hasSavedAccounts ? 'accounts.signOutAll' : 'ui.app.sign_out')}
                 onClick={async () => {
                   try {
+                    if (config.hasSavedAccounts && !window.confirm(t('accounts.confirm'))) return;
                     await send('/api/v1/logout');
+                    if (config.hasSavedAccounts) {
+                      window.location.replace('/');
+                      return;
+                    }
                     setUser(null);
                   } catch (e) {
                     setError(applicationError((e as Error).message));

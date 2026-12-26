@@ -1,0 +1,37 @@
+.account-switcher {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 16px;
+  background: var(--wash);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.account-switcher h3 {
+  font-size: 15px;
+}
+.account-switcher .button {
+  min-width: 0;
+  white-space: normal;
+  height: auto;
+  justify-content: flex-start;
+  text-align: left;
+}
+.account-switcher .button svg {
+  flex-shrink: 0;
+}
+.account-switcher label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+  margin: 0;
+}
+.account-switcher input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}

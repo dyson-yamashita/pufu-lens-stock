@@ -93,6 +93,38 @@ describe('Google OIDCのstate・nonce・署名検証（模擬Google応答）', (
     vi.unstubAllGlobals();
     await app.dispose();
   });
+  it('追加ログインはGoogleのアカウントを選び、元の利用者をこのブラウザーで再選択できる', async () => {
+    googleSub = 'google-bob';
+    const start = await app.request('/api/v1/accounts/add', { method: 'POST' });
+    expect(start.status).toBe(200);
+    const url = new URL(((await start.json()) as { url: string }).url);
+    expect(url.searchParams.get('prompt')).toBe('select_account');
+    nonce = url.searchParams.get('nonce')!;
+    const cookie = start.headers
+      .getSetCookie()
+      .find((s) => s.startsWith('stock_oauth='))!
+      .split(';')[0];
+    const response = await app.request(
+      '/api/auth/google/callback?state=' + url.searchParams.get('state') + '&code=test-code',
+      {
+        headers: { Cookie: 'stock_session=alice-session; ' + cookie },
+      },
+    );
+    const Cookie = response.headers
+      .getSetCookie()
+      .map((s) => s.split(';')[0])
+      .join('; ');
+    expect(Cookie).toContain('stock_accounts=');
+    expect(await (await app.request('/api/v1/me', { headers: { Cookie } })).json()).toMatchObject({
+      user: { id: 'bob' },
+    });
+    expect(
+      await (
+        await app.request('/api/auth/accounts', { method: 'POST', headers: { Cookie } })
+      ).json(),
+    ).toEqual({ accounts: [{ id: 'alice', name: 'Alice' }] });
+    expect((await app.request('/api/v1/me')).status).toBe(401);
+  });
   async function login(cookie = '') {
     const response = await app.request('/api/auth/google', { headers: { Cookie: cookie } });
     expect(response.status).toBe(302);

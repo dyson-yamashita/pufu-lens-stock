@@ -1,4 +1,15 @@
 export const ja: Record<string, string> = {
+  'accounts.title': 'アカウントの切り替え',
+  'accounts.add': 'Google アカウントを追加',
+  'accounts.pending': '初回登録待ち',
+  'accounts.limit': 'このブラウザーでは5件までログインできます。',
+  'accounts.hint':
+    'このブラウザーを使う人は追加したアカウントに切り替えられます。共有端末での追加は避けてください。切り替え元のプッシュ通知はオフになります。',
+  'accounts.signOutCurrent': '切り替えるときに今のアカウントからログアウトする',
+  'accounts.signOutAll': 'すべてのアカウントからログアウト',
+  'accounts.confirm': 'このブラウザーのすべてのアカウントからログアウトしますか？',
+  'accounts.unsaved': 'プロフィールを保存するか変更を取り消してから切り替えてください。',
+  'accounts.stale': 'アカウントが切り替わりました。ページを再読み込みしてください。',
   'footprints.title': 'プロジェクトの足あと',
   'footprints.load_failed': '足あとの詳細を読み込めませんでした。',
   'footprints.reanalyze': 'この期間を再分析',

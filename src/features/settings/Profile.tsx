@@ -1,14 +1,23 @@
 import { Check, LoaderCircle, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { profileSchema, type User } from '../../../shared/domain';
+import { profileSchema, type User, type Config } from '../../../shared/domain';
 import { resolveLanguage } from '../../../shared/locale';
 import { applicationError, intlLocale, setLanguage, t, useLanguage } from '../../i18n/i18n';
 import LanguageSelect from '../../i18n/LanguageSelect';
 import { send } from '../../lib/api';
+import AccountSwitcher from '../auth/AccountSwitcher';
 import ProfileUsage from './ProfileUsage';
 import PushSettings from './PushSettings';
 import ThemeSettings from './ThemeSettings';
-export default function Profile({ user, onSave }: { user: User; onSave: (user: User) => void }) {
+export default function Profile({
+  user,
+  onSave,
+  config,
+}: {
+  config: Config;
+  user: User;
+  onSave: (user: User) => void;
+}) {
   useLanguage();
   const [language, chooseLanguage] = useState(resolveLanguage(user.language));
   const [name, setName] = useState(user.name);
@@ -59,8 +68,10 @@ export default function Profile({ user, onSave }: { user: User; onSave: (user: U
           </div>
           <div>
             <h2>{user.name}</h2>
+            {config.hasSavedAccounts && <p>{user.id.slice(0, 8)}</p>}
           </div>
         </div>
+        <AccountSwitcher config={config} profile disabled={busy || changed} />
         <form onSubmit={submit} noValidate aria-busy={busy}>
           <label htmlFor="profile-name">
             {t('ui.onboarding.nickname_display_name')}

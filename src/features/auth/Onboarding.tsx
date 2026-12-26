@@ -1,15 +1,18 @@
 import { LoaderCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { onboardingSchema, type User } from '../../../shared/domain';
+import { onboardingSchema, type User, type Config } from '../../../shared/domain';
 import { legalVersions } from '../../../shared/legal';
 import BrandLogo from '../../components/BrandLogo';
 import { applicationError, legalHref, setLanguage, t, useLanguage } from '../../i18n/i18n';
 import LanguageSelect from '../../i18n/LanguageSelect';
+import AccountSwitcher from './AccountSwitcher';
 import { send } from '../../lib/api';
 export default function Onboarding({
+  config,
   onComplete,
   onLogout,
 }: {
+  config: Config;
   onComplete: (user: User) => void;
   onLogout: () => void;
 }) {
@@ -135,6 +138,7 @@ export default function Onboarding({
             {busy && <LoaderCircle className="spin" size={17} aria-hidden="true" />}OK
           </button>
         </form>
+        <AccountSwitcher config={config} disabled={busy} />
         <button
           className="text-button onboarding-logout"
           disabled={busy}
@@ -150,7 +154,7 @@ export default function Onboarding({
             }
           }}
         >
-          {t('ui.app.sign_out')}
+          {t(config.hasSavedAccounts ? 'accounts.signOutAll' : 'ui.app.sign_out')}
         </button>
       </main>
     </div>

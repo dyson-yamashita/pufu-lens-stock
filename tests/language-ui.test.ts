@@ -210,7 +210,19 @@ it('can start and switch language when local storage is unavailable', async () =
 
 it('individual legacy components remain Japanese before an application locale is initialized', async () => {
   await act(async () =>
-    root.render(createElement(Profile, { user: completed('ja'), onSave() {} })),
+    root.render(
+      createElement(Profile, {
+        config: {
+          demo: false,
+          googleConfigured: true,
+          aiEnabled: false,
+          aiModel: null,
+          appUrl: 'http://localhost',
+        },
+        user: completed('ja'),
+        onSave() {},
+      }),
+    ),
   );
   expect(document.querySelector('.profile-card[aria-label]')?.getAttribute('aria-label')).toBe(
     'プロフィールの編集',

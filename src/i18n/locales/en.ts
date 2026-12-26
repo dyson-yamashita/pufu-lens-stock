@@ -1,4 +1,15 @@
 export const en: Record<string, string> = {
+  'accounts.title': 'Switch accounts',
+  'accounts.add': 'Add a Google account',
+  'accounts.pending': 'Registration pending',
+  'accounts.limit': 'You can sign in to five accounts in this browser.',
+  'accounts.hint':
+    'Anyone using this browser can switch accounts. Avoid adding accounts on shared devices. Switching turns off push notifications for the account you leave.',
+  'accounts.signOutCurrent': 'Sign out of the current account when switching',
+  'accounts.signOutAll': 'Sign out of all accounts',
+  'accounts.confirm': 'Sign out of all accounts in this browser?',
+  'accounts.unsaved': 'Save or undo your profile changes before switching.',
+  'accounts.stale': 'The account has changed. Reload this page.',
   'footprints.title': 'Project footprints',
   'footprints.load_failed': 'Could not load the footprint details.',
   'footprints.reanalyze': 'Reanalyze this period',

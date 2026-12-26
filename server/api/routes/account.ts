@@ -4,7 +4,7 @@ import { onboardingSchema, profileSchema, type User } from '../../../shared/doma
 import type { AppEnv } from '../../env';
 import { isDemoOrigin } from '../../env';
 import { cleanupAccount, requestAccountDeletion } from '../../features/auth/account';
-import { clearSessionCookies, logout } from '../../features/auth/auth';
+import { addGoogleAccount, clearSessionCookies, logout } from '../../features/auth/auth';
 import { profileUsage } from '../../features/usage/profile-usage';
 import { now } from '../../infrastructure/db';
 import { observeOperation } from '../../infrastructure/diagnostics';
@@ -77,6 +77,7 @@ export function registerAccountRoutes(app: Hono<AppEnv>) {
     return c.json({ user });
   });
 
+  app.post('/api/v1/accounts/add', async (c) => c.json({ url: await addGoogleAccount(c) }));
   app.post('/api/v1/logout', logout);
 
   app.delete('/api/v1/me', async (c) => {

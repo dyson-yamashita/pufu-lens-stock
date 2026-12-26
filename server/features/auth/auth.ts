@@ -5,21 +5,22 @@ import * as oidc from 'openid-client';
 import type { AppEnv, Principal } from '../../env';
 import { isDemoOrigin } from '../../env';
 import { dirtyMemoryStatements, now } from '../../infrastructure/db';
-import { hash, randomSecret } from '../../infrastructure/security';
+import { hash } from '../../infrastructure/security';
 import { consumeMcpLogin } from '../../mcp/login';
 import { cleanupDeletedAccounts } from './account';
 import { seedDemo } from './demo';
 
-const cookieName = (c: Context<AppEnv>) =>
-  new URL(c.env.APP_URL).protocol === 'https:' ? '__Host-stock_session' : 'stock_session';
+import {
+  activate,
+  browserLogins,
+  checkPageAccount,
+  cookieName,
+  cookieOptions,
+  signOutBrowser,
+} from './browser-accounts';
+
 const oauthCookie = (c: Context<AppEnv>) =>
   new URL(c.env.APP_URL).protocol === 'https:' ? '__Host-stock_oauth' : 'stock_oauth';
-const cookieOptions = (c: Context<AppEnv>) => ({
-  httpOnly: true,
-  secure: new URL(c.env.APP_URL).protocol === 'https:',
-  sameSite: 'Lax' as const,
-  path: '/',
-});
 export const googleConfigured = (c: Context<AppEnv>) =>
   Boolean(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET);
 async function google(c: Context<AppEnv>): Promise<oidc.Configuration> {
@@ -36,12 +37,23 @@ async function google(c: Context<AppEnv>): Promise<oidc.Configuration> {
   );
 }
 export async function googleLogin(c: Context<AppEnv>) {
+  return c.redirect(await googleUrl(c));
+}
+export async function addGoogleAccount(c: Context<AppEnv>) {
+  const principal = c.get('principal');
+  if (principal.kind !== 'session' || !principal.sessionHash) throw new HTTPException(403);
+  if ((await browserLogins(c)).saved.length >= 4)
+    throw new HTTPException(409, { message: 'ログインできるのは5件までです。' });
+  return googleUrl(c, principal.sessionHash);
+}
+async function googleUrl(c: Context<AppEnv>, previous?: string) {
   const state = oidc.randomState();
   const verifier = oidc.randomPKCECodeVerifier();
   const nonce = oidc.randomNonce();
   const url = oidc.buildAuthorizationUrl(await google(c), {
     redirect_uri: `${c.env.APP_URL}/api/auth/google/callback`,
     scope: 'openid',
+    ...(previous ? { prompt: 'select_account' } : {}),
     state,
     nonce,
     code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
@@ -52,29 +64,16 @@ export async function googleLogin(c: Context<AppEnv>) {
   )
     .bind(await hash(state), verifier, nonce, new Date(Date.now() + 600000).toISOString())
     .run();
-  setCookie(c, oauthCookie(c), state, { ...cookieOptions(c), maxAge: 600 });
-  return c.redirect(url.href);
-}
-async function createSession(c: Context<AppEnv>, userId: string) {
-  const token = randomSecret();
-  const expires = new Date(Date.now() + 30 * 86400000);
-  const previous = getCookie(c, cookieName(c));
-  // Replacing a browser login must revoke its old session and attached Push consent.
-  // Other devices retain their own sessions and subscriptions.
-  await c.env.DB.batch([
-    c.env.DB.prepare(
-      'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)',
-    ).bind(await hash(token), userId, expires.toISOString()),
-    ...(previous
-      ? [c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await hash(previous))]
-      : []),
-  ]);
-  setCookie(c, cookieName(c), token, { ...cookieOptions(c), expires });
+  setCookie(c, oauthCookie(c), previous ? state + '.' + previous : state, {
+    ...cookieOptions(c),
+    maxAge: 600,
+  });
+  return url.href;
 }
 export async function googleCallback(c: Context<AppEnv>) {
   const state = c.req.query('state');
   const code = c.req.query('code');
-  const savedCookie = getCookie(c, oauthCookie(c));
+  const [savedCookie, previousHash] = (getCookie(c, oauthCookie(c)) ?? '').split('.');
   deleteCookie(c, oauthCookie(c), cookieOptions(c));
   if (!state || !code || state !== savedCookie) return c.redirect('/?login_error=1');
   const saved = await c.env.DB.prepare(
@@ -104,7 +103,7 @@ export async function googleCallback(c: Context<AppEnv>) {
     )
       .bind(payload.sub)
       .first<{ id: string; onboarding_completed_at: string | null }>();
-    await createSession(c, user!.id);
+    await activate(c, user!.id, { login: true, previousHash, signOut: !previousHash });
     return c.redirect(user!.onboarding_completed_at ? ((await consumeMcpLogin(c)) ?? '/') : '/');
   } catch {
     return c.redirect('/?login_error=1');
@@ -126,7 +125,7 @@ export async function demoLogin(c: Context<AppEnv>) {
   const demo = await seedDemo(c.env);
   if (demo.created)
     await c.env.DB.batch(dirtyMemoryStatements(c.env, demo.userId, demo.projectIds));
-  await createSession(c, demo.userId);
+  await activate(c, demo.userId, { login: true, signOut: true });
   return c.json({ ok: true });
 }
 export async function authenticate(c: Context<AppEnv>): Promise<Principal> {
@@ -177,15 +176,12 @@ export async function authenticate(c: Context<AppEnv>): Promise<Principal> {
         .first<Principal['user']>()
     : null;
   if (!user) throw new HTTPException(401, { message: 'ログインが必要です。' });
+  checkPageAccount(c, user.id);
   if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) assertSameOrigin(c);
   return { user, kind: 'session', tokenProjectId: null, sessionHash: await hash(cookie!) };
 }
 export async function logout(c: Context<AppEnv>) {
-  const cookie = getCookie(c, cookieName(c));
-  if (cookie)
-    await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?')
-      .bind(await hash(cookie))
-      .run();
+  await signOutBrowser(c);
   clearSessionCookies(c);
   await consumeMcpLogin(c);
   return c.json({ ok: true });

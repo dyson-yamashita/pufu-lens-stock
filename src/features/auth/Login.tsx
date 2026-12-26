@@ -19,6 +19,7 @@ import LegalLinks from '../legal/LegalLinks';
 import FeaturedPublicProjects from '../public-projects/FeaturedPublicProjects';
 import ThemeToggle from '../settings/ThemeToggle';
 import { trialHref } from '../trial/context';
+import AccountSwitcher from './AccountSwitcher';
 import HomeSections from './HomeSections';
 import pufiCardImage from './pufi-card.webp';
 
@@ -66,6 +67,7 @@ export function Login({ config, onLogin }: { config: Config; onLogin: () => Prom
             <br />
             {t('home.description_body')}
           </p>
+          <AccountSwitcher config={config} disabled={busy} />
           <div className="login-actions">
             <a className="button secondary" href={trialHref}>
               {t('trial.try')}
