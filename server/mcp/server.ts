@@ -37,6 +37,23 @@ function createServer(
   return context.server;
 }
 
+// 旧プロトコルの配列には成功済みの書き込みも含まれ得る。HTTP 429は
+// 単一のJSON-RPCオブジェクトに限る。画像等を含む本文全体の再パースは避ける。
+async function isSingleRequest(request: Request) {
+  if (request.method !== 'POST' || !request.body) return false;
+  const reader = request.clone().body!.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return false;
+      const first = value.find((byte) => byte > 0x20);
+      if (first !== undefined) return first === 0x7b; // {
+    }
+  } finally {
+    void reader.cancel();
+  }
+}
+
 export async function handleMcp(request: Request, env: Env, executionCtx: ExecutionContext) {
   const ctx = executionCtx as McpContext;
   const parsed = z
@@ -100,17 +117,18 @@ export async function handleMcp(request: Request, env: Env, executionCtx: Execut
       allowedOriginHostnames: [new URL(env.APP_URL).hostname, 'chatgpt.com'],
     },
   );
+  const single = await isSingleRequest(request);
   const response = await handler(request, env, ctx);
-  // 旧プロトコルはツールの実行前にSSEの200応答を生成する。POSTの最初の
-  // イベントまでヘッダーの確定を待ち、SDKのJSON-RPC本文をそのまま返す。
-  if (
-    request.method === 'POST' &&
-    response.body &&
-    response.headers.get('Content-Type')?.includes('text/event-stream')
-  ) {
+  if (!single) return response;
+  // 旧SDKはツール実行前にSSEの200応答を生成する。接続維持用コメントを
+  // 飛ばし、最初のイベントまでヘッダーの確定を待つ。本文はそのまま返す。
+  if (response.body && response.headers.get('Content-Type')?.includes('text/event-stream')) {
     const reader = response.clone().body!.getReader();
     try {
-      await reader.read();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done || value[0] !== 0x3a) break; // ": keepalive"
+      }
     } finally {
       void reader.cancel();
     }

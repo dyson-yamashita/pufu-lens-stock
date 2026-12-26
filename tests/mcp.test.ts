@@ -31,7 +31,7 @@ describe('MCPによるストックと問いの取得・追加', () => {
     await app.dispose();
   });
   let id = 0;
-  function post(token: string, method: string, params: unknown) {
+  function postBody(token: string, message: unknown) {
     return worker.fetch(
       new Request(`${app.env.APP_URL}/mcp`, {
         method: 'POST',
@@ -41,11 +41,14 @@ describe('MCPによるストックと問いの取得・追加', () => {
           'Content-Type': 'application/json',
           Accept: 'application/json, text/event-stream',
         },
-        body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),
+        body: JSON.stringify(message),
       }),
       app.env,
       app.ctx,
     );
+  }
+  function post(token: string, method: string, params: unknown) {
+    return postBody(token, { jsonrpc: '2.0', id: ++id, method, params });
   }
   async function rpc(token: string, method: string, params: unknown = {}) {
     const response = await post(token, method, params);
@@ -272,7 +275,10 @@ describe('MCPによるストックと問いの取得・追加', () => {
     expect(
       (await call(token, 'update_pufu', { pufu_id: pufu.id, revision: 1, projectScore })).result
         .structuredContent,
-    ).toMatchObject({ status: 409, error: expect.stringMatching(/get_pufu.*revision/) });
+    ).toMatchObject({
+      status: 409,
+      error: expect.stringMatching(/get_pufu.*revision.*phase.*Web/),
+    });
     expect(
       (await call(token, 'create_pufu', { ...args, projectScore: score() })).result
         .structuredContent,
@@ -763,6 +769,12 @@ describe('MCPによるストックと問いの取得・追加', () => {
     });
   });
 
+  async function exhaustStockQuota() {
+    await app.env.DB.prepare(
+      "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<200) INSERT INTO stock_usage (stock_id,user_id) SELECT 'history-'||i,'alice' FROM n",
+    ).run();
+  }
+
   it.each(['add_stock', 'list_stocks'])(
     '%s の上限をHTTP 429とRetry-Afterで通知し、他のツールは成功する',
     async (name) => {
@@ -775,9 +787,7 @@ describe('MCPによるストックと問いの取得・追加', () => {
       };
       const search = { q: '確認', mode: 'semantic' };
       if (name === 'add_stock') {
-        await app.env.DB.prepare(
-          "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<200) INSERT INTO stock_usage (stock_id,user_id) SELECT 'history-'||i,'alice' FROM n",
-        ).run();
+        await exhaustStockQuota();
       } else {
         searchBindings(app.env);
         await seedStock('limited', new Date().toISOString());
@@ -804,6 +814,44 @@ describe('MCPによるストックと問いの取得・追加', () => {
         expect(await app.env.DB.prepare('SELECT id FROM stocks').first()).toBeNull();
     },
   );
+
+  it('旧プロトコルの一括要求では上限に達した操作だけをエラーにする', async () => {
+    const token = await mcpToken(app, 'alice-project');
+    await exhaustStockQuota();
+    const operation = (id: number, name: string, extra = {}) => ({
+      jsonrpc: '2.0',
+      id,
+      method: 'tools/call',
+      params: {
+        name,
+        arguments: {
+          project_id: 'alice-project',
+          text: '一括のテスト',
+          request_id: crypto.randomUUID(),
+          ...extra,
+        },
+      },
+    });
+    const stock = operation(1, 'add_stock', { type: 'text' });
+    for (const batch of [[stock], [stock, operation(2, 'add_question')]]) {
+      const response = await postBody(token, batch);
+      const body = await response.text();
+      expect(response.status, body).toBe(200);
+      expect(response.headers.has('Retry-After')).toBe(false);
+      const results = body
+        .split('\n')
+        .filter((line) => line.startsWith('data: '))
+        .map((line) => JSON.parse(line.slice(6)) as Result & { id: number });
+      expect(results.find((m) => m.id === 1)?.result).toMatchObject({
+        isError: true,
+        structuredContent: { status: 429 },
+      });
+      if (batch.length === 2)
+        expect(results.find((m) => m.id === 2)?.result.structuredContent).toMatchObject({
+          question: { text: '一括のテスト' },
+        });
+    }
+  });
 
   it('長い日本語のハイブリッド検索でもOAuthの読み取り権限と保存先の制限を維持する', async () => {
     const bindings = searchBindings(app.env);

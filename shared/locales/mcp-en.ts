@@ -1,7 +1,7 @@
 import { mcpJa } from './mcp-ja';
 
 const revisionConflict =
-  'The pufu is unfinished or the revision is stale. Once complete, call get_pufu with pufu_id for the latest content and revision. Reapply your changes and retry.';
+  'The pufu is unfinished or the revision is stale. Once complete, call get_pufu with pufu_id for the latest phase and revision. Reapply changes only if the returned phase matches the target. Otherwise check the target phase in the web app.';
 
 export const mcpEn = {
   'mcp.stock_images.title': 'Attach an image to a stock',
@@ -220,7 +220,7 @@ export const mcpEn = {
   '認可画面を開いたアカウントで、接続をやり直してください。':
     'Restart the connection using the account that opened the authorization page.',
   'プロジェクトが見つかりません。':
-    'Project not found. Check project_id and the authorized projects under Integrations → MCP → Connected services.',
+    'Project not found. During authorization, restart the connection from the client. If already connected, check project_id and the authorized projects under Integrations → MCP → Connected services.',
   '退会済みのアカウントでは連携できません。': 'A deleted account cannot connect.',
   MCPクライアント: 'MCP client',
   '認可要求が無効か期限切れです。接続先からやり直してください。':
