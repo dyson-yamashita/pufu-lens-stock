@@ -85,6 +85,11 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     }
     await browser.emulateMedia({ colorScheme: 'light' });
     await expect(screen.getByLabel('プロジェクトのメモリを閲覧', { exact: true })).toBeChecked();
+    const write = screen.getByLabel('ストックとコメントを追加', { exact: true });
+    await expect(write).not.toBeChecked();
+    await write.check();
+    await expect(write).toBeChecked();
+    await write.uncheck();
     const toggle = screen.getByText('他のアカウントに切り替えるには？', { exact: true });
     const switchAccount = browser.locator('button[value^="switch:"]');
     const projects = browser.locator('.project-options');
@@ -106,6 +111,7 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     await switchAccount.click();
     await expect(projects).toContainText(fixture.projectName);
     await expect(projects).not.toContainText('切替先専用');
+    await expect(write).not.toBeChecked();
     await screen.getByLabel('選択したプロジェクト', { exact: true }).check();
     await expect(browser.locator('button.approve')).not.toBeVisible();
     await expect(browser.locator('button.selection-required')).toBeDisabled();
@@ -113,6 +119,8 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     await expect(browser.locator('button.approve')).toBeVisible();
     await screen.getByLabel('E2E追加プロジェクト', { exact: true }).check();
     await expect(browser.locator('input[name="additional_project"]')).toHaveCount(0);
+    const note = screen.getByLabel('連携メモ（任意）', { exact: true });
+    await note.fill('業務用の確認メモ');
     await screen.getByRole('button', '連携を許可', { exact: true }).click();
     await expect(screen.getByText('MCP callback received', { exact: true })).toBeVisible();
     const approvedCallback = new URL(await browser.evaluate(() => location.href));
@@ -227,6 +235,7 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     const row = browser.locator('.mcp-integration .mcp-connections .token-row');
     await expect(row).toContainText('E2E ChatGPT');
     await expect(row).not.toContainText('複数アカウント連携');
+    await expect(row).toContainText('業務用の確認メモ');
     const layout = await browser.evaluate(() => {
       const mcp = document.querySelector('.mcp-integration')!.getBoundingClientRect();
       const skills = document
@@ -249,6 +258,9 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     });
     await screen.getByRole('button', '編集', { exact: true }).click();
     await screen.getByLabel('連携先の表示名').fill('仕事用ChatGPT');
+    await expect(note).toHaveValue('業務用の確認メモ');
+    const revised = '週報を作成\n<チーム用>';
+    await note.fill(revised);
     await expect(screen.getByLabel(fixture.projectName, { exact: true })).toBeChecked();
     await expect(screen.getByLabel('E2E追加プロジェクト', { exact: true })).toBeChecked();
     await screen.getByLabel('すべてのプロジェクト', { exact: true }).check();
@@ -267,6 +279,8 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     await expect(row).toContainText('仕事用ChatGPT');
     await screen.getByRole('button', '編集', { exact: true }).click();
     await expect(screen.getByLabel('連携先の表示名')).toHaveValue('仕事用ChatGPT');
+    await expect(note).toHaveValue(revised);
+    await note.fill('破棄するメモ');
     await expect(screen.getByLabel(fixture.projectName, { exact: true })).toBeChecked();
     await expect(screen.getByLabel('E2E追加プロジェクト', { exact: true })).toBeChecked();
     await expect(
@@ -278,11 +292,19 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     await screen.getByLabel('連携先の表示名').fill('保存しない名前');
     await screen.getByRole('button', 'キャンセル', { exact: true }).click();
     await expect(row).toContainText('仕事用ChatGPT');
+    await expect(row).toContainText('<チーム用>');
     const { connections } = (await fixture.request('/mcp/connections')) as {
-      connections: { id: string; client_name: string; project_ids: string[]; scopes: string[] }[];
+      connections: {
+        id: string;
+        client_name: string;
+        note: string;
+        project_ids: string[];
+        scopes: string[];
+      }[];
     };
     expect(connections[0]).toMatchObject({
       client_name: '仕事用ChatGPT',
+      note: revised,
       project_ids: [fixture.projectId, second.id],
       scopes: ['projects:read', 'offline_access'],
     });
@@ -298,6 +320,12 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     await expect(row).toContainText('アーカイブ中の変更');
     await fixture.request(`/projects/${fixture.projectId}/archive`, 'PATCH', { archived: false });
     await browser.reload();
+    await expect(row).toContainText(fixture.projectName);
+    await screen.getByRole('button', '編集', { exact: true }).click();
+    await expect(note).toHaveValue(revised);
+    await note.fill('');
+    await screen.getByRole('button', '保存', { exact: true }).click();
+    await expect(row).not.toContainText('<チーム用>');
     await expect(row).toContainText(fixture.projectName);
     await fixture.request(`/mcp/connections/${connections[0].id}`, 'DELETE');
     await screen.getByRole('link', 'スキルのインストール方法').click();

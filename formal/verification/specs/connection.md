@@ -10,6 +10,12 @@
 - DELETEはDBにrevokedのtombstoneと空scopeを書いてからproviderのgrantを失効する。PATCHのUPSERTは既存tombstoneを復活させない。OAuthの`tokenExchangeCallback`も最新設定のrevokedを読み、元scope・最新設定（未保存なら元scope）の両方にoffline_accessがある場合だけproviderの期限設定を使う。なければ初回は`refreshTokenTTL: 0`で発行を止め、更新時は`invalid_scope`で拒否する。
 - `@cloudflare/workers-oauth-provider`の`handleAuthorizationCodeGrant`はcallbackに保存済みの`grantData.scope`を渡し、TTL=0ならrefresh tokenと`refreshTokenId`を発行・保存しない。`handleRefreshTokenGrant`は保存済みcurrent/previous tokenとの照合、client、期限、unwrapをcallbackより前に検証し、callbackの`scope`には保存grantのscopeを渡す。要求の`scope`から作る`requestedScope`は別引数であり、元grantを書き換えない。1.4.0では`refreshTokenTTL`は初回交換にだけ、`refreshTokenIdleTTL`は更新時にだけ適用される。
 
+## 連携メモ
+
+- [メモの保存](../../../server/mcp/connection-notes.ts) は所有者と接続ごとのキーを使う。認可時はサーバーが生成した参照ID、それ以外は専用の接頭辞を付けたgrant IDを使い、ユーザー内で一意と仮定する。空欄は `none`、本文は自然数で表す。接続の解除時にD1の失効記録とメモ削除を同じバッチで確定し、保存時のSQLで失効を確認する。解除前に取得した一覧応答や表示済みの内容の取り消しは保証しない。
+- `editNote` は管理者判定と失効確認を通った場合だけ変更する。権限・プロジェクトを含む `State` とメモを分け、メモ単独の書き込み対象は `Notes` に限る。`note_saved`、`note_isolated`、`note_denied`、`note_blocked_after_revoke` で正常更新・別の利用者と接続の保持・拒否・解除後の再保存拒否を確認する。
+- [認可テスト](../../../tests/mcp-oauth.test.ts) と[設定テスト](../../../tests/mcp-connection-settings.test.ts) で、本文の非送信、認可失敗時の後始末、別の接続・権限の保持、解除を照合する。認可プロバイダーとD1をまたぐ障害、ID生成、入力の長さ、DOMとHTTP応答は証明対象外。
+
 ## 認可期限
 
 - 初回コード交換時と更新時にそれぞれ30日（2,592,000秒）を設定する。既存grantの保存形式を維持し、現在の期限内に更新できたものから移行する。MCP呼出しだけでは延長しない。

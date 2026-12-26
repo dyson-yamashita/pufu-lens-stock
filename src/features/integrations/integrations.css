@@ -49,6 +49,25 @@
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
+.mcp-connection-note {
+  margin: 6px 0;
+  padding: 6px 10px;
+  background: var(--wash);
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+.mcp-connection-editor textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  resize: vertical;
+  font-size: 16px;
+}
+.mcp-connection-editor .mcp-note-hint {
+  display: block;
+  margin: -6px 0 12px;
+  color: var(--muted);
+}
 .connect-guide {
   background: var(--card);
   border: 1px solid var(--border);

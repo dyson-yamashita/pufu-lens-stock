@@ -7,6 +7,11 @@ export const mcpJa = {
   'mcp.switchHint':
     'このブラウザーのログイン先も切り替わり、元のアカウントのプッシュ通知はオフになります。共有端末での追加は避けてください。',
   'mcp.switchHelp': '他のアカウントに切り替えるには？',
+  'mcp.note': '連携メモ（任意）',
+  'mcp.noteExample': '例）週報を作るための読み取り専用の接続',
+  'mcp.noteHint': '自分だけが見られるメモです。連携先には送信されません。{{limit}}文字まで。',
+  'mcp.requestedScopes':
+    '最初にチェックが入っているのは、連携先がリクエストした操作です。許可する操作は変更できます。',
   'mcp.projectsFor': '{{name}} のプロジェクト',
   'mcp.noProjects': '現在、対象のプロジェクトはありません。',
   'mcp.accountsTitle': '連携アカウント一覧',
