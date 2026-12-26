@@ -24,7 +24,8 @@
         "B17",
         "B18",
         "B19",
-        "B20"
+        "B20",
+        "B21"
       ],
       "directory": "verification",
       "modules": [
@@ -49,7 +50,8 @@
         "Verification.ResonanceTags",
         "Verification.DocumentCsp",
         "Verification.McpSafety",
-        "Verification.TrialApi"
+        "Verification.TrialApi",
+        "Verification.Accounts"
       ],
       "build": ["lake", "build"],
       "mutations": ["python3", "check.py"],
@@ -66,6 +68,9 @@
         "tests/security.test.ts",
         "tests/onboarding.test.ts",
         "tests/mcp-oauth.test.ts",
+        "tests/oauth.test.ts",
+        "tests/accounts.test.ts",
+        "tests/mcp-accounts.test.ts",
         "tests/mcp-connection-settings.test.ts",
         "tests/project-archive.test.ts",
         "tests/text-stocks.test.ts",

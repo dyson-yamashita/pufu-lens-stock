@@ -155,6 +155,20 @@ import worker, { ArticleWorkflow, MemoryWorkflow } from ${JSON.stringify('./' + 
 export { ArticleWorkflow, MemoryWorkflow };
 export default { ...worker, async fetch(request, env, ctx) {
   const url = new URL(request.url);
+  // Only in the disposable loopback Worker. Never accepts an existing user ID.
+  if(url.pathname==='/api/__e2e__/second-account'){
+    if(url.hostname!=='127.0.0.1'||request.method!=='POST'||request.headers.get('Origin')!==url.origin)
+      return new Response(null,{status:403});
+    const id=crypto.randomUUID();
+    const token=crypto.randomUUID();
+    const key=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),b=>b.toString(16).padStart(2,'0')).join('');
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO users(id,google_sub,name,onboarding_completed_at) VALUES(?,?,'切替テスト',?)").bind(id,id,new Date().toISOString()),
+      env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(key,id,new Date(Date.now()+3600000).toISOString()),
+      env.DB.prepare("INSERT INTO projects(id,user_id,name) VALUES(?,?,'切替先専用')").bind(crypto.randomUUID(),id),
+    ]);
+    return new Response(null,{status:204,headers:{'Set-Cookie':'stock_accounts='+token+'; Path=/; HttpOnly; SameSite=Lax'}});
+  }
   if (url.pathname === '/api/__e2e__/scheduled') {
     if (url.hostname !== '127.0.0.1' || request.method !== 'POST')
       return new Response(null, { status: 405 });

@@ -6,7 +6,7 @@
 
 リポジトリのルートで `pnpm install --frozen-lockfile` を実行する。Quintは開発依存に固定している。
 
-- `pnpm run quint:check` で4モデルの型と計11個の具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
+- `pnpm run quint:check` で5モデルの型と計13個の具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
 - `pnpm run test tests/quint-stock-move.test.ts` で下記の反例と対照例を再生する。通常のCIでも実行し、Javaや反例ファイルは不要。
 - `pnpm run quint:verify` で現行の移動判定を最大4操作までモデル検査する。`pnpm run quint:compare` は本文を直接比較する場合を同じ条件で検査する。どちらもこの範囲で `noDuplicate` の違反なし。モデル検査にはJava 21を用意する。Quint 0.35.0とApalache 0.62.4で確認した。初回はQuintがGitHubから検査ツールをダウンロードする。
 
@@ -49,3 +49,7 @@
 ## 検査の範囲
 
 Quintでは本人の2プロジェクト、各1件のテキスト、同じ明示タイトル、要約あり、本文2種類、移動元だけの編集と1回の移動を扱う。保存キーの衝突がないと仮定する。ITFの再生は保存2回・移動元の編集1回・移動1回の反例に対応する。別タイトル、要約設定の違い、移動先の同時編集や拒否時の副作用は[実装テスト](../tests/text-stocks.test.ts)で、移動の許可・拒否条件は[LeanのB15](../formal/verification/specs/text-stock.md)でも検証する。
+
+## アカウント切り替え
+
+[Accounts.qnt](../tests/models/Accounts.qnt) は主・追加の2人、未指定、許可外の計4種類の指定、2会話を扱う。Web の切り替え・切り替え元のログアウト・追加先の解除・接続解除・会話内の選択・保存を直列に組み合わせる。選択中の Web セッションが有効で、保存先の列が古いタブや他の会話に左右されず、明示した許可先と一致することを `pnpm exec quint verify tests/models/Accounts.qnt --backend=apalache --invariant=safeAccounts --max-steps=6` で検査する。並行通信や OAuth 自体はモデル化しない。

@@ -1,4 +1,10 @@
 export const en: Record<string, string> = {
+  'manual.accountSwitch':
+    'In your profile, select “Add a Google account” to sign in to up to five accounts in this browser. Select a name under “Switch accounts”. Check the box first to sign out of just the account you leave. Signing out from the sidebar signs out all accounts in this browser.',
+  'manual.accountMcp':
+    'Choose an account on the consent screen. To use more than one with this connection, check projects from other accounts. The same permissions apply and nicknames are shared with the client. Specify a nickname in chat, for example “Switch to my Work account.”',
+  'manual.accountUnlink':
+    'Switching accounts or signing out on the web leaves the connection unchanged. Under Integrations → MCP, an additional account can remove its own access. Disconnecting from the main account removes the whole connection. Reconnect to change the additional projects.',
   'accounts.multi':
     'Multi-account connection. Project edits apply only to this account. Permission changes and disconnection apply to all accounts.',
   'accounts.mcpHint':
@@ -14,7 +20,7 @@ export const en: Record<string, string> = {
   'accounts.limit': 'You can sign in to five accounts in this browser.',
   'accounts.hint':
     'Anyone using this browser can switch accounts. Avoid adding accounts on shared devices. Switching turns off push notifications for the account you leave.',
-  'accounts.signOutCurrent': 'Sign out of the current account when switching',
+  'accounts.signOutCurrent': 'Sign out of the current account when switching to one listed above',
   'accounts.signOutAll': 'Sign out of all accounts',
   'accounts.confirm': 'Sign out of all accounts in this browser?',
   'accounts.unsaved': 'Save or undo your profile changes before switching.',

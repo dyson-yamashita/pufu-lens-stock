@@ -495,6 +495,28 @@
     ]
   },
   {
+    "id": "ACCOUNT-001",
+    "estimatedSeconds": 12,
+    "title": "ブラウザー内でアカウントを切り替える",
+    "sources": [
+      "src/app/App.tsx",
+      "src/app/AppSidebar.tsx",
+      "src/features/auth/AccountSwitcher.tsx",
+      "src/features/auth/accounts.css",
+      "src/features/auth/Login.tsx",
+      "src/features/auth/Onboarding.tsx",
+      "src/features/settings/Profile.tsx",
+      "src/lib/api.ts",
+      "server/features/auth/auth.ts",
+      "server/features/auth/browser-accounts.ts",
+      "server/api/routes/account.ts",
+      "server/api/routes/public-endpoints.ts"
+    ],
+    "aspects": [
+      "ログイン済みの別アカウントに切り替え、プロフィールとプロジェクトを分離し、切り替え元だけをログアウトして戻る。Google認証の追加と期限切れはVitestで照合"
+    ]
+  },
+  {
     "id": "MCP-001",
     "estimatedSeconds": 20,
     "title": "MCP連携の編集と保存",
@@ -506,6 +528,8 @@
       "shared/skills.ts",
       "src/features/integrations/McpConnectionEditor.tsx",
       "server/mcp/oauth.ts",
+      "server/mcp/accounts.ts",
+      "server/mcp/login.ts",
       "server/mcp/connection-settings.ts",
       "server/mcp/server.ts",
       "shared/mcp.ts",
@@ -534,7 +558,7 @@
       "外部連携メニューにショートカット・MCP・SNSの3タブを表示し、クリック・矢印/Home/End操作・履歴の戻る/進む・再読込で選択内容を保持。ショートカットの発行と失効、SNSのX認証情報の設定欄と状態表示、各タブで他の設定を非表示にし、両幅のlight/darkで横はみ出しがないことを確認",
       "MCP連携内に接続中サービスを表示し、その後にスキル概要と導入・配布リンクを縦リストで表示",
       "外部連携に問い・対話によるプ譜作成支援の2つのスキルを表示し、導入手順でdeepen-questionsとsupport-pufuの限定パスのコマンドと配布先を確認。両画面幅のlight/darkを撮影",
-      "連携先の表示名・参照プロジェクト・権限を変更",
+      "追加アカウントの対象が既定で未選択であり、明示的に許可して複数連携を確認。連携先の表示名・参照プロジェクト・権限を変更",
       "更新許可と認可の30日間の未使用期限、並行更新・再送は時刻と処理順を制御したVitestで検証",
       "アーカイブ中は連携先と選択候補から除外し、復元後に再表示",
       "プロジェクトメモリ閲覧権限の初回同意・解除・再読込後の保持",
