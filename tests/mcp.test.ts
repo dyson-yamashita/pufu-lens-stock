@@ -1101,9 +1101,22 @@ describe('MCPによるストックと問いの取得・追加', () => {
         result: { tools },
       } = await rpc(token, 'tools/list');
       const descriptions = new Map(tools!.map(({ name, description }) => [name, description]));
-      for (const name of ['create_pufu', 'update_pufu', 'add_pufu_phase', 'add_stock_image']) {
+      for (const name of [
+        'add_stock',
+        'add_stock_image',
+        'add_comment',
+        'add_question',
+        'create_pufu',
+        'update_pufu',
+        'add_pufu_phase',
+      ]) {
         expect(descriptions.get(name), name).toContain(publicPage);
       }
+      expect(descriptions.get('add_stock')).toContain('skip_summary=true');
+      expect(descriptions.get('add_stock')).toContain(language === 'ja' ? '先頭行' : 'first line');
+      expect(descriptions.get('add_stock_image')).toContain(
+        language === 'ja' ? 'ファイル名' : 'filename',
+      );
       expect(descriptions.get('add_question')).toContain(publicQuestion);
       expect(descriptions.get('add_question')).toContain(privateMemo);
       expect(descriptions.get('add_pufu_phase')).toContain(privateComment);

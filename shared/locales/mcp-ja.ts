@@ -1,7 +1,7 @@
 export const mcpJa = {
   'mcp.stock_images.title': 'ストックに画像を添付',
   'mcp.stock_images.description':
-    '既存ストックにPNG・JPEG・GIF・WebP画像を1枚添付します。add_stockの戻り値のidをstock_idに指定してください。base64はdata URLの接頭辞を除いた画像のBase64で、1枚5MB・ストックごとに5枚まで。stocks:writeと保存先プロジェクトへの許可が必要です。公開プロジェクトの添付画像は公開ページにも表示されます。AIの要約・問い・メモリには含めません。request_idは操作ごとに新しいUUIDを指定し、通信再試行時は同じ画像とUUIDを使ってください。get_stockで添付一覧を取得できます。',
+    '既存ストック（stock_id）にPNG・JPEG・GIF・WebP画像を1枚添付します。公開プロジェクトでは画像が公開ページに表示され、ファイル名も公開されます。ストックのタイトルと要約（本文採用時は原文）は公開対象で、個人メモは非公開です。画像はAIの要約・問い・メモリに含めません。base64はdata URLの接頭辞なし、1枚5MB・ストックごとに5枚までです。stocks:writeと保存先への許可が必要です。request_idは操作ごとのUUIDで、再送時は同じ画像とUUIDです。',
   'trueで要約せず本文をそのまま採用します。既定はfalse。メモリ更新は通常どおり実行します。':
     'trueで要約せず本文をそのまま採用します。既定はfalse。メモリ更新は通常どおり実行します。',
   '履歴の版番号を正しく指定してください。': '履歴の版番号を正しく指定してください。',
@@ -12,7 +12,7 @@ export const mcpJa = {
 
   'mcp.memory.revision': '任意の履歴の版番号。省略すると最新メモリを返します。',
   'mcp.memory.history_description':
-    'プロジェクトの保存済みメモリ履歴を新しい順に24件ずつ取得します。本文は含みません。next_beforeがあればbeforeに指定してください。get_project_memoryにrevisionを指定すると、その版の本文を取得できます。',
+    'プロジェクトの保存済みメモリ履歴を新しい順に24件ずつ取得します。本文は含みません。next_beforeは次ページのbeforeに対応します。get_project_memoryにrevisionを指定すると、その版の本文を取得できます。',
 
   '生成言語が変更されたため、全件更新が必要です。':
     '生成言語が変更されたため、全件更新が必要です。',
@@ -58,8 +58,8 @@ export const mcpJa = {
     'この操作の権限が必要です。再接続して許可してください。',
   '処理に失敗しました。': '処理に失敗しました。',
   プ譜の記述ガイドライン: 'プ譜の記述ガイドライン',
-  'プ譜の作成・編集・レビューに必要な意味と記述方針を、出典付きの日本語JSONで取得します。create_pufu / update_pufu / add_pufu_phaseの前に参照し、獲得目標・勝利条件・中間目的・施策・廟算八要素の違いと関係を確認してください。sectionで範囲、detailで要約か詳細を指定できます。取得だけで既存プ譜を変更してはいけません。形式制約は作成・編集ツールの入力スキーマが正です。':
-    'プ譜の作成・編集・レビューに必要な意味と記述方針を、出典付きの日本語JSONで取得します。create_pufu / update_pufu / add_pufu_phaseの前に参照し、獲得目標・勝利条件・中間目的・施策・廟算八要素の違いと関係を確認してください。sectionで範囲、detailで要約か詳細を指定できます。取得だけで既存プ譜を変更してはいけません。形式制約は作成・編集ツールの入力スキーマが正です。',
+  'mcp.get_pufu_guideline.description':
+    'プ譜の記述方針と各要素の意味・関係を、出典付きのJSONでアカウントの言語で取得します。sectionは対象範囲、detailは要約または詳細を指定します。既存のプ譜は変更しません。',
   コメント追加: 'コメント追加',
   コメント一覧: 'コメント一覧',
   追加: '追加',
@@ -74,7 +74,7 @@ export const mcpJa = {
     'アクセスを許可された保存先プロジェクトのID・名前・説明・全体一覧への表示設定を取得します。全体一覧に表示しないプロジェクトも含みます。',
   ストック検索: 'ストック検索',
   'mcp.stocks.list.description':
-    'タイトル・要約・メモで検索します（本文採用時は採用した本文も検索対象です）。modeはkeyword（既定）、semantic（意味）、hybrid（語句と意味を統合）。意味検索は関連度順で候補各100件の範囲を返します。意味検索を実行する場合は検索語をWorkers AIで処理し、AI検索の利用枠を消費します。hybridの未設定・障害・上限時はkeywordへ戻りsearch.fallback_reasonを返します。search.modeで実際の方式を確認してください。既定は抜粋だけの軽量一覧で、詳細はget_stockを使います。statusは記事の取得・要約状態、sourceのwebはURL、userはテキストです。',
+    'タイトル・要約・メモで検索します（本文採用時は採用した本文も検索対象です）。modeはkeyword（既定）、semantic（意味）、hybrid（語句と意味を統合）。意味検索は関連度順で候補各100件の範囲を返します。意味検索を実行する場合は検索語をWorkers AIで処理し、AI検索の利用枠を消費します。hybridの未設定・障害・上限時はkeywordへ戻りsearch.fallback_reasonを返します。search.modeは実際の検索方式です。既定は抜粋だけの軽量一覧で、詳細はget_stockを使います。statusは記事の取得・要約状態、sourceのwebはURL、userはテキストです。',
   'keywordは部分一致。semanticは意味の近さ、hybridは両方をRRF統合します。空のqはkeyword一覧。意味検索の索引は保存・編集後に非同期更新されます。':
     'keywordは部分一致。semanticは意味の近さ、hybridは両方をRRF統合します。空のqはkeyword一覧。意味検索の索引は保存・編集後に非同期更新されます。',
   '意味検索の最小類似度（0〜1、既定0.35）。高いほど意味の近い候補に絞ります。':
@@ -92,8 +92,8 @@ export const mcpJa = {
   'ストックの要約・要点・トピック・メモ・保存先を取得します。本文採用時はsummary.verbatim=trueでsummary.overviewに本文全体を返します。通常の本文取得や本文採用時の別取得はinclude_content=trueで指定し、contentは20,000文字までです。':
     'ストックの要約・要点・トピック・メモ・保存先を取得します。本文採用時はsummary.verbatim=trueでsummary.overviewに本文全体を返します。通常の本文取得や本文採用時の別取得はinclude_content=trueで指定し、contentは20,000文字までです。',
   ストック追加: 'ストック追加',
-  '指定プロジェクトにURLまたはテキストを保存します。type=urlならurl、type=textならtextを指定します。skip_summary=trueで要約せず、入力または取得した本文をそのまま採用します。省略時は従来どおり要約します。要約ありと本文採用は別のストックとして保存します。request_idは保存操作ごとに新しいUUIDを使い、再送では同じ値を使います。本文処理とメモリ更新は非同期です。':
-    '指定プロジェクトにURLまたはテキストを保存します。type=urlならurl、type=textならtextを指定します。skip_summary=trueで要約せず、入力または取得した本文をそのまま採用します。省略時は従来どおり要約します。要約ありと本文採用は別のストックとして保存します。request_idは保存操作ごとに新しいUUIDを使い、再送では同じ値を使います。本文処理とメモリ更新は非同期です。',
+  'mcp.add_stock.description':
+    '指定プロジェクトにURL（type=url、url）またはテキスト（type=text、text）を保存します。公開プロジェクトの公開ページにはタイトル・URL・要約・要点・トピックが表示されます。テキストのタイトル省略時は本文の先頭行（最大80文字）がタイトルになります。通常は本文を公開しませんが、skip_summary=trueでは要約の代わりに本文を公開します。個人メモ（note）は非公開です。要約ありと本文採用は別のストックです。request_idは操作ごとのUUIDで、再送時は同じ値です。本文処理とメモリ更新は非同期です。',
   'URLまたはテキストの入力内容を確認してください。':
     'URLまたはテキストの入力内容を確認してください。',
   '問い・気づき検索': '問い・気づき検索',
@@ -103,26 +103,26 @@ export const mcpJa = {
   '指定した問い・気づきと、任意の関連ストックのID・保存先、紐づくプ譜一覧pufusを取得します。pufus[].idをget_pufu/get_pufu_imageのpufu_idに指定すると、取得するプ譜を選べます。':
     '指定した問い・気づきと、任意の関連ストックのID・保存先、紐づくプ譜一覧pufusを取得します。pufus[].idをget_pufu/get_pufu_imageのpufu_idに指定すると、取得するプ譜を選べます。',
   プ譜一覧: 'プ譜一覧',
-  '本人のプ譜を24件ずつ取得します。問いへの紐付けがないプ譜も含みます。idをget_pufu/show_pufu/update_pufu/add_pufu_phaseのpufu_idに指定してください。全体一覧に非表示のプロジェクトは、project_idを指定すると取得できます。':
-    '本人のプ譜を24件ずつ取得します。問いへの紐付けがないプ譜も含みます。idをget_pufu/show_pufu/update_pufu/add_pufu_phaseのpufu_idに指定してください。全体一覧に非表示のプロジェクトは、project_idを指定すると取得できます。',
+  'mcp.list_pufus.description':
+    '本人のプ譜を24件ずつ取得します。問いへの紐付けがないプ譜も含みます。idはプ譜の識別子（pufu_id）です。全体一覧に非表示のプロジェクトも、個別の許可やproject_id指定で取得できます。',
   プ譜作成: 'プ譜作成',
   'mcp.pufu.create.description':
-    '事前にget_pufu_guidelineで記述方針を確認してください。ProjectScoreModel形式のprojectScoreをプロジェクトへ保存し、完成済みの第1局面を作成します。AI生成は行いません。公開プロジェクトでは、公開対象の問い・気づきに紐づけた完成済みのプ譜が公開ページに表示されます。question_idsとstock_idsで同じプロジェクトの問い・ストックをそれぞれ100件まで関連付けできます。画面のAI自動生成の各1件制限とは別です。旧question_idも任意で利用できますがquestion_idsとの併用はできません。各要素のuuidは重複しないID、commentはcolorとtextを含めます。request_idは新規操作ごとのUUID、再送時は同じ内容とUUIDを使ってください。異なる内容の再使用は409、上限は256KiBです。作成・編集にはpufus:writeの追加許可が必要です。',
+    'ProjectScoreModel形式のprojectScoreを指定プロジェクトに保存し、完成済みの第1局面を作成します。公開プロジェクトで公開対象の問い・気づきに紐づくと、タイトル・課題・局面の内容（要素内のコメントを含む）が公開ページに表示されます。個人メモと時系列コメントは非公開です。question_idsとstock_idsは同じプロジェクト内で各100件までです。旧question_idとquestion_idsは併用できません。各要素のuuidは一意で、commentはcolorとtextを含みます。request_idは操作ごとのUUIDで、同じUUIDと内容の再送は同じ作成結果、異なる内容は409です。上限256KiB、pufus:writeが必要です。AI生成は行いません。',
   プ譜編集: 'プ譜編集',
   'mcp.pufu.update.description':
-    '事前にget_pufu_guidelineで変更に関係する記述方針を確認してください。保存済みプ譜の指定局面をprojectScoreで置き換えます。公開プロジェクトでは、公開対象の問い・気づきとの紐付けに応じて、完成済みプ譜の掲載有無や更新内容が公開ページに反映されます。事前にget_pufuで最新の内容とrevisionを取得し、変更しない要素も保持してください。revisionは必須で、競合時は409です。phase省略時は最新局面を編集します。question_idsとstock_idsでそれぞれ100件までの関連を変更し、空配列で解除、省略で維持します。同じプロジェクト内のみ指定できます。旧question_idも利用できますがquestion_idsとの併用はできません。更新対象の局面の内容を変更し、局面の追加は行いません。上限は256KiBです。',
+    '保存済みプ譜の指定局面（phase省略時は最新局面）を完全なprojectScoreで置き換えます。公開プロジェクトでは、公開対象の問い・気づきとの紐付けにより完成済みプ譜の掲載有無が変わり、タイトル・課題・各局面の内容（要素内のコメントを含む）が公開ページに反映されます。個人メモと時系列コメントは非公開です。get_pufuにpufu_idを指定すると取得できるrevisionが必須で、競合時は409です。question_idsとstock_idsは同じプロジェクト内で各100件まで、空配列で解除、省略で維持します。旧question_idとquestion_idsは併用できません。局面は追加しません。上限256KiB、pufus:writeが必要です。',
   プ譜の局面追加: 'プ譜の局面追加',
   'mcp.pufu.append_phase.description':
-    '既存局面を書き換えず、最新局面を土台に次の局面を追加します。公開プロジェクトで公開対象の問い・気づきに紐づく完成済みのプ譜では、新しい局面も公開ページに表示されます。事前にget_pufu_guidelineとget_pufuで方針・最新内容・revisionを確認してください。projectScore省略時は最新局面をそのまま複製します。変更時は取得したJSONの必要箇所だけを差し替え、変更しないUUID・コメント・色・進捗・配列順を保持した完全なProjectScoreModelを渡します。reasonは任意のきっかけ（2,000文字以内）で、新局面の最初の時系列コメントとして本人用に保存します。revisionと新規操作ごとのrequest_id（UUID）は必須です。同じ入力の再送は同じrequest_idで元の結果を返し、異なる入力での再使用と更新競合は409です。問い・ストックの紐付けは維持し、AI生成は行いません。上限256KiB、pufus:write権限が必要です。既存局面の編集にはupdate_pufuを使います。',
+    '既存局面と関連を保持して次の局面を追加します。公開プロジェクトで公開対象の問い・気づきに紐づく完成済みのプ譜では、タイトル・課題に加え、新しい局面の内容（要素内のコメントを含む）も公開ページに表示されます。個人メモと時系列コメントは非公開です。任意のreason（2,000文字以内）は新局面の最初の時系列コメントとして本人用に保存します。projectScore省略時は最新局面を複製し、指定時は完全なProjectScoreModelを保存します。revisionと操作ごとのrequest_id（UUID）が必須です。同一入力の再送は元の結果を返し、異なる入力でのID再使用と更新競合は409です。AI生成なし、上限256KiB、pufus:writeが必要です。',
   プ譜取得: 'プ譜取得',
   'pufu_idで指定したプ譜の最新局面を取得します。問いへの紐付けは不要です。projectScoreはPufu EditorのProjectScoreModel形式で、ID指定時は編集に必要なrevisionとphaseも返します。保存済みの内容を維持し、要約・補完は行いません。両ID指定時の紐付き不一致は404、作成未完了は409です。pufu_id省略時はquestion_idが必須で、最新の完成済みプ譜を選び、未作成ならprojectScore: nullを返します。':
     'pufu_idで指定したプ譜の最新局面を取得します。問いへの紐付けは不要です。projectScoreはPufu EditorのProjectScoreModel形式で、ID指定時は編集に必要なrevisionとphaseも返します。保存済みの内容を維持し、要約・補完は行いません。両ID指定時の紐付き不一致は404、作成未完了は409です。pufu_id省略時はquestion_idが必須で、最新の完成済みプ譜を選び、未作成ならprojectScore: nullを返します。',
   プ譜画像取得: 'プ譜画像取得',
-  'プ譜のPNGと画像URLの取得用です。ユーザーへの表示にはshow_pufuを使います。指定した問い・気づきのプ譜からリクエスト時にPNGを生成し、pufu_idで取得先を選びます。MCP Apps非対応環境ではimage_urlとdownload_urlへの外部リンクも提示できます。リンクはURLを知る人が1時間閲覧でき、期限切れ・元のプ譜の更新や削除後は再取得が必要です。PNGはcontent内のtype: image、mimeType: image/pngのdataにもBase64文字列で返します。URLが使えない環境ではBase64をデコードしてPNGへ保存し、プレビューとダウンロードリンクを提示してください。URL発行に失敗した場合はimage_url_errorを確認してください。AIを使わず、保存済みのプ譜は更新しません。JSONが必要な場合はget_pufuを使います。ID指定時の未作成・紐づき不一致は404、作成未完了は409です。pufu_id省略時は最新の完成済みプ譜を選び、完成済みがなければnot_createdを返します。':
-    'プ譜のPNGと画像URLの取得用です。ユーザーへの表示にはshow_pufuを使います。指定した問い・気づきのプ譜からリクエスト時にPNGを生成し、pufu_idで取得先を選びます。MCP Apps非対応環境ではimage_urlとdownload_urlへの外部リンクも提示できます。リンクはURLを知る人が1時間閲覧でき、期限切れ・元のプ譜の更新や削除後は再取得が必要です。PNGはcontent内のtype: image、mimeType: image/pngのdataにもBase64文字列で返します。URLが使えない環境ではBase64をデコードしてPNGへ保存し、プレビューとダウンロードリンクを提示してください。URL発行に失敗した場合はimage_url_errorを確認してください。AIを使わず、保存済みのプ譜は更新しません。JSONが必要な場合はget_pufuを使います。ID指定時の未作成・紐づき不一致は404、作成未完了は409です。pufu_id省略時は最新の完成済みプ譜を選び、完成済みがなければnot_createdを返します。',
+  'mcp.get_pufu_image.description':
+    '保存済みプ譜の最新局面からPNGを生成し、Base64（contentのtype: image、mimeType: image/png、data）と閲覧・ダウンロード用URLを返します。非公開プロジェクトでもリンクを知る人は最長1時間閲覧できます。更新・削除などで無効になります。URL発行失敗時はimage_url_errorを返します。pufu_id省略時はquestion_idに紐づく最新の完成済みプ譜が対象で、なければnot_createdです。ID不一致は404、作成未完了は409です。AI生成やプ譜の更新は行いません。',
   プ譜を表示: 'プ譜を表示',
-  'プ譜をユーザーに表示する際に使います。再表示の依頼でも過去の画像URLを使い回さず、確定済みのquestion_idとpufu_idを指定してこのツールを呼び直してください。指定した問い・気づきの保存済みプ譜を会話内のビューアーで表示し、拡大・移動・PNG保存ができます。pufu_id省略時は最新の完成済みプ譜を選びます。画像リンクは1時間有効で、ビューアーから同じプ譜IDを指定して再取得します。内容の分析にはget_pufu、Base64や画像URLの取得にはget_pufu_imageを使います。':
-    'プ譜をユーザーに表示する際に使います。再表示の依頼でも過去の画像URLを使い回さず、確定済みのquestion_idとpufu_idを指定してこのツールを呼び直してください。指定した問い・気づきの保存済みプ譜を会話内のビューアーで表示し、拡大・移動・PNG保存ができます。pufu_id省略時は最新の完成済みプ譜を選びます。画像リンクは1時間有効で、ビューアーから同じプ譜IDを指定して再取得します。内容の分析にはget_pufu、Base64や画像URLの取得にはget_pufu_imageを使います。',
+  'mcp.show_pufu.description':
+    '保存済みプ譜の最新局面を会話内のビューアーに表示し、拡大・移動・PNG保存ができます。pufu_id省略時はquestion_idに紐づく最新の完成済みプ譜が対象です。非公開プロジェクトでも、発行した画像リンクを知る人は最長1時間閲覧できます。更新・削除などで無効になります。',
   '画像リンクを発行できませんでした。再取得してください。':
     '画像リンクを発行できませんでした。再取得してください。',
   'この問い・気づきのプ譜はまだ作成されていません。':
@@ -268,7 +268,7 @@ export const mcpJa = {
   'mcp.outputLanguage':
     'このアカウントの出力言語は{{language}}です。新しく作成する文章はこの言語で記述し、既存の保存済み本文・プ譜・UUID・コメント・配列順は読み取り時に翻訳・変更しないでください。',
   'mcp.comments.add':
-    '本人用の時系列コメントを追加します。target_typeはstock・question・pufu、target_idは対象IDです。プ譜は実在する局面番号phaseを必ず指定し、ストック・問い・気づきには指定しません。ストックはstocks:write、問い・気づき・プ譜はquestions:write権限が必要です。コメントは公開ページやメモリに含みません。request_idは操作ごとに新しいUUIDを使い、再送は同じ値を使います。本文は2,000文字以内です。',
+    'ストック・問い・気づき・プ譜に本人用の時系列コメント（2,000文字以内）を追加します。公開プロジェクトでもコメント本文は公開ページやメモリに含まれず、対象のタイトル・本文・メモの公開範囲は変わりません。target_typeはstock・question・pufu、target_idは対象IDです。phaseはプ譜のみ必須で、既存の局面番号です。ストックにはstocks:write、それ以外にはquestions:writeが必要です。request_idは操作ごとのUUIDで、再送時は同じ値です。',
   'mcp.comments.list':
     '本人用の時系列コメントを古い順に50件ずつ取得します。target_typeはstock・question・pufu、target_idは対象IDです。プ譜は実在する局面番号phaseを必ず指定し、ストック・問い・気づきには指定しません。ストックはstocks:read、問い・気づき・プ譜はquestions:read権限が必要です。コメントは公開ページやメモリに含みません。has_moreがtrueならpageを増やして続きを取得できます。',
   'mcp.imageLinks':

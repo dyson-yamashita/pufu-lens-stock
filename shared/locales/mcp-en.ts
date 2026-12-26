@@ -3,7 +3,7 @@ import { mcpJa } from './mcp-ja';
 export const mcpEn = {
   'mcp.stock_images.title': 'Attach an image to a stock',
   'mcp.stock_images.description':
-    'Attach one PNG, JPEG, GIF or WebP to an existing stock. Use the id returned by add_stock as stock_id. Supply raw Base64 without a data URL prefix, up to 5 MB per image and 5 images per stock. Requires stocks:write and access to the destination project. Attachments in public projects also appear on public pages. Images are excluded from AI summaries, questions and memory. Use a new UUID request_id per operation and reuse the same image and UUID for retries. get_stock returns the attachment list.',
+    'Attaches one PNG, JPEG, GIF or WebP to an existing stock (stock_id). In a public project the image appears on the public page and the filename is public too. The stock title and summary (original body in verbatim mode) are public. Personal notes stay private. Images are excluded from AI summaries, questions and memory. base64 excludes the data URL prefix. Limits are 5 MB per image and 5 images per stock. Requires stocks:write and project access. Each operation has a UUID request_id shared by retries of the same image.',
   'trueで要約せず本文をそのまま採用します。既定はfalse。メモリ更新は通常どおり実行します。':
     'When true, adopt the body unchanged without summarizing. Defaults to false. Memory updates still run.',
   '履歴の版番号を正しく指定してください。': 'Enter a valid memory history revision.',
@@ -14,7 +14,7 @@ export const mcpEn = {
 
   'mcp.memory.revision': 'Optional historical revision. Omit to read the latest memory.',
   'mcp.memory.history_description':
-    'List saved project memory versions, newest first, 24 per page, without their content. Pass next_before as before for the next page. Use get_project_memory with revision to read a version.',
+    'List saved project memory versions, newest first, 24 per page, without their content. next_before is the cursor for the next page. get_project_memory accepts revision to read a version.',
 
   '生成言語が変更されたため、全件更新が必要です。':
     'A full rebuild is needed because the generation language changed.',
@@ -28,7 +28,7 @@ export const mcpEn = {
   'mcp.memory.instructions':
     'Retrieve saved project memory with get_project_memory. Specify project_id; memories:read permission is required. Find past versions with list_project_memory_versions and pass revision to get_project_memory.',
   'mcp.memory.description':
-    "Get the selected project's saved memory (text, interests, knowledge with source article IDs, and questions), update status and article coverage. project_id is required; use an ID from list_projects. Requires memories:read. Returns memory: null when not yet generated. Does not generate or rebuild memories and does not retrieve account-wide user memory.",
+    "Get the selected project's saved memory (text, interests, knowledge with source article IDs, and questions), update status and article coverage. Requires a project_id from list_projects. Requires memories:read. Returns memory: null when not yet generated. Does not generate or rebuild memories and does not retrieve account-wide user memory.",
   'mcp.memory.project_id': 'ID of an account-owned project authorized for this connection.',
   プロジェクトメモリ取得: 'Get project memory',
   プロジェクトのメモリを閲覧: 'Read project memories',
@@ -58,8 +58,8 @@ export const mcpEn = {
     'This operation requires additional permission. Reconnect and grant access.',
   '処理に失敗しました。': 'Processing failed. Please try again.',
   プ譜の記述ガイドライン: 'Pufu writing guidelines',
-  'プ譜の作成・編集・レビューに必要な意味と記述方針を、出典付きの日本語JSONで取得します。create_pufu / update_pufu / add_pufu_phaseの前に参照し、獲得目標・勝利条件・中間目的・施策・廟算八要素の違いと関係を確認してください。sectionで範囲、detailで要約か詳細を指定できます。取得だけで既存プ譜を変更してはいけません。形式制約は作成・編集ツールの入力スキーマが正です。':
-    'Get source-attributed JSON guidance for writing, editing and reviewing pufus in the account language. Consult before create_pufu / update_pufu / add_pufu_phase to distinguish gaining goals, win conditions, intermediate purposes, measures and the eight planning elements. Select scope with section and summary or full detail with detail. Reading guidance must not change existing pufus. Creation and editing input schemas are authoritative for structural constraints.',
+  'mcp.get_pufu_guideline.description':
+    'Returns JSON guidance, sources and definitions of pufu elements and their relationships in the account language. section selects the scope and detail selects summary or full guidance. Saved pufus are unchanged.',
   コメント追加: 'Add comment',
   コメント一覧: 'List comments',
   追加: 'add',
@@ -67,14 +67,14 @@ export const mcpEn = {
   'request_idは操作ごとに新しいUUIDを使い、再送は同じ値を使います。本文は2,000文字以内です。':
     'Use a new UUID request_id for each operation and reuse it on retries. Text is limited to 2,000 characters.',
   'has_moreがtrueならpageを増やして続きを取得できます。':
-    'If has_more is true, increment page to retrieve more.',
+    'has_more indicates whether another page is available.',
   '指定されたデータが見つかりません。': 'The requested data was not found.',
   プロジェクト一覧: 'List projects',
   'アクセスを許可された保存先プロジェクトのID・名前・説明・全体一覧への表示設定を取得します。全体一覧に表示しないプロジェクトも含みます。':
     'Get IDs, names, descriptions and overall-list display settings for authorized destination projects, including projects hidden from the overall list.',
   ストック検索: 'Search stocks',
   'mcp.stocks.list.description':
-    'Search titles, summaries and notes. For verbatim stocks, the adopted body is also searchable. mode is keyword (default), semantic, or hybrid (combines keywords and meaning). Semantic search ranks up to 100 candidates by relevance. When semantic search runs, Workers AI processes the query and consumes AI search quota. Hybrid falls back to keyword when unavailable, failing or at capacity, returning search.fallback_reason. Check search.mode for the actual mode. Lists use compact excerpts by default; use get_stock for details. status represents fetching/summarization; source web means URL and user means text.',
+    'Search titles, summaries and notes. For verbatim stocks, the adopted body is also searchable. mode is keyword (default), semantic, or hybrid (combines keywords and meaning). Semantic search ranks up to 100 candidates by relevance. When semantic search runs, Workers AI processes the query and consumes AI search quota. Hybrid falls back to keyword when unavailable, failing or at capacity, returning search.fallback_reason. search.mode identifies the actual mode. Lists use compact excerpts by default. get_stock returns details. status represents fetching/summarization; source web means URL and user means text.',
   'keywordは部分一致。semanticは意味の近さ、hybridは両方をRRF統合します。空のqはkeyword一覧。意味検索の索引は保存・編集後に非同期更新されます。':
     'keyword uses substring matches. semantic uses meaning; hybrid combines both with RRF. Empty q lists keyword results. Search indexes update asynchronously after saves and edits.',
   '意味検索の最小類似度（0〜1、既定0.35）。高いほど意味の近い候補に絞ります。':
@@ -93,8 +93,8 @@ export const mcpEn = {
   'ストックの要約・要点・トピック・メモ・保存先を取得します。本文採用時はsummary.verbatim=trueでsummary.overviewに本文全体を返します。通常の本文取得や本文採用時の別取得はinclude_content=trueで指定し、contentは20,000文字までです。':
     "Get a stock's summary, key points, topics, notes and destination. Verbatim stocks return summary.verbatim=true and the full adopted body in summary.overview. Set include_content=true to retrieve the body separately; content is limited to 20,000 characters.",
   ストック追加: 'Add stock',
-  '指定プロジェクトにURLまたはテキストを保存します。type=urlならurl、type=textならtextを指定します。skip_summary=trueで要約せず、入力または取得した本文をそのまま採用します。省略時は従来どおり要約します。要約ありと本文採用は別のストックとして保存します。request_idは保存操作ごとに新しいUUIDを使い、再送では同じ値を使います。本文処理とメモリ更新は非同期です。':
-    'Save a URL or text to the selected project. Supply url for type=url, or text for type=text. Use a new UUID request_id per save and reuse it for retries. Set skip_summary=true to adopt the supplied or fetched body unchanged, without summarizing; the default is false. Summarized and verbatim saves are separate stocks. Body processing and memory updates run asynchronously.',
+  'mcp.add_stock.description':
+    'Saves a URL (type=url, url) or text (type=text, text) to the selected project. In public projects the public page shows the title, URL, summary, key points and topics. For text without a title, the first line of the body (up to 80 characters) becomes the title. The body is private by default. With skip_summary=true the body is published instead of a summary. The personal note stays private. Summarized and verbatim versions are separate stocks. Each operation has a UUID request_id shared by its retries. Body processing and memory updates are asynchronous.',
   'URLまたはテキストの入力内容を確認してください。': 'Check the URL or text input.',
   '問い・気づき検索': 'Search questions and insights',
   '問い・気づきを本文・記事タイトル・メモから検索します。ストックに紐づかない問い・気づきも含み、24件ずつ返します。プロジェクト未指定では全体一覧への表示がオンのプロジェクトが対象です。対象プロジェクトを指定した接続やproject_idの指定時は、そのプロジェクトの表示設定にかかわらず検索します。':
@@ -103,33 +103,33 @@ export const mcpEn = {
   '指定した問い・気づきと、任意の関連ストックのID・保存先、紐づくプ譜一覧pufusを取得します。pufus[].idをget_pufu/get_pufu_imageのpufu_idに指定すると、取得するプ譜を選べます。':
     'Get a question or insight, optional linked stock IDs and destinations, and associated pufus. Pass pufus[].id as pufu_id to get_pufu/get_pufu_image to select a pufu.',
   プ譜一覧: 'List pufus',
-  '本人のプ譜を24件ずつ取得します。問いへの紐付けがないプ譜も含みます。idをget_pufu/show_pufu/update_pufu/add_pufu_phaseのpufu_idに指定してください。全体一覧に非表示のプロジェクトは、project_idを指定すると取得できます。':
-    "Get the account's pufus in pages of 24, including pufus without questions. Pass id as pufu_id to get_pufu/show_pufu/update_pufu/add_pufu_phase. Specify project_id to include projects hidden from the overall list.",
+  'mcp.list_pufus.description':
+    'Lists up to 24 pufus per page, including pufus without questions. id identifies a pufu (pufu_id). Projects hidden from the overall list are included when individually authorized or selected by project_id.',
   プ譜作成: 'Create pufu',
   'mcp.pufu.create.description':
-    'Consult get_pufu_guideline first. Save projectScore in ProjectScoreModel format to the project as completed phase 1, without AI generation. In a public project, completed pufus linked to a publishable question or insight appear on the public page. question_ids and stock_ids may each associate up to 100 items in the same project. This is separate from the one-question/one-stock limit for AI generation in the app. Legacy question_id is optional and cannot be combined with question_ids. Each element needs a unique uuid; comment contains color and text. Use a new UUID request_id per operation, reusing identical content and UUID for retries. Reuse with different content returns 409. Limit: 256KiB. Requires pufus:write permission.',
+    'Saves projectScore in ProjectScoreModel format as completed phase 1 without AI generation. In public projects, linking to a publishable question or insight exposes the title, task and phase content, including comments inside elements, on the public page. Personal notes and timeline comments stay private. question_ids and stock_ids each accept up to 100 items in the same project. Legacy question_id excludes question_ids. Each element has a unique uuid and comment contains color and text. Identical retries with the same UUID request_id return the original creation result. Different content with that ID returns 409. Limit 256 KiB. Requires pufus:write.',
   プ譜編集: 'Update pufu',
   'mcp.pufu.update.description':
-    'Consult relevant get_pufu_guideline guidance first. Replace a saved pufu phase with projectScore. In a public project, links to publishable questions or insights determine whether a completed pufu appears on the public page. Changes to a published pufu are reflected there. Fetch current content and revision with get_pufu and preserve unchanged elements. revision is required; conflicts return 409. Omitted phase edits the latest phase. question_ids and stock_ids each change up to 100 associations; empty arrays clear them and omission preserves them. All associations must be within the same project. Legacy question_id cannot be combined with question_ids. Edits an existing phase without adding a phase. Limit: 256KiB.',
+    'Replaces a saved phase with a complete projectScore. Omitted phase selects the latest. In public projects, links to publishable questions or insights determine whether a completed pufu appears on the public page with its title, task and phases, including comments inside elements. Personal notes and timeline comments stay private. Requires the revision returned by get_pufu with pufu_id. Conflicts return 409. question_ids and stock_ids each accept up to 100 items in the same project. Empty arrays clear links and omission preserves them. Legacy question_id excludes question_ids. No phase is added. Limit 256 KiB. Requires pufus:write.',
   プ譜の局面追加: 'Add pufu phase',
   'mcp.pufu.append_phase.description':
-    'Add the next phase from the latest phase without rewriting existing phases. In a public project, the new phase of a completed pufu linked to a publishable question or insight also appears on the public page. Consult get_pufu_guideline and get_pufu for guidance, current content and revision. Omitted projectScore duplicates the latest phase. For changes, pass a complete ProjectScoreModel replacing only requested fields and preserving unchanged UUIDs, comments, colors, progress and array order. Optional reason (up to 2,000 characters) becomes the first private chronological comment in the new phase. revision and a new UUID request_id are required. Identical retries with the same request_id return the original result; different input reuse and revision conflicts return 409. Preserves question and stock links without AI generation. Limit 256KiB; requires pufus:write. Use update_pufu to edit existing phases.',
+    'Adds a phase without changing previous phases or associations. In public projects, completed pufus linked to a publishable question or insight show the title, task and new phase content, including comments inside elements, on the public page. Notes and timeline comments stay private. Optional reason (up to 2,000 characters) becomes the first private chronological comment in the new phase. Omitted projectScore duplicates the latest phase. Otherwise the complete ProjectScoreModel is saved. Requires revision and a UUID request_id per operation. Identical retries return the original result. Different input with that ID and revision conflicts return 409. No AI generation. Limit 256 KiB. Requires pufus:write.',
   プ譜取得: 'Get pufu',
   'pufu_idで指定したプ譜の最新局面を取得します。問いへの紐付けは不要です。projectScoreはPufu EditorのProjectScoreModel形式で、ID指定時は編集に必要なrevisionとphaseも返します。保存済みの内容を維持し、要約・補完は行いません。両ID指定時の紐付き不一致は404、作成未完了は409です。pufu_id省略時はquestion_idが必須で、最新の完成済みプ譜を選び、未作成ならprojectScore: nullを返します。':
-    'Get the latest phase by pufu_id; no question association is required. projectScore is the unchanged Pufu Editor ProjectScoreModel; selecting an ID also returns revision and phase for editing. Do not summarize or fill in saved content. Mismatched IDs return 404 and unfinished creation returns 409. When pufu_id is omitted, question_id is required; selects the latest completed pufu or returns projectScore: null when none exists.',
+    'Get the latest phase by pufu_id; no question association is required. projectScore is the unchanged Pufu Editor ProjectScoreModel; selecting an ID also returns revision and phase for editing. The saved content is returned without summarization or completion. Mismatched IDs return 404 and unfinished creation returns 409. When pufu_id is omitted, question_id is required; selects the latest completed pufu or returns projectScore: null when none exists.',
   プ譜画像取得: 'Get pufu image',
-  'プ譜のPNGと画像URLの取得用です。ユーザーへの表示にはshow_pufuを使います。指定した問い・気づきのプ譜からリクエスト時にPNGを生成し、pufu_idで取得先を選びます。MCP Apps非対応環境ではimage_urlとdownload_urlへの外部リンクも提示できます。リンクはURLを知る人が1時間閲覧でき、期限切れ・元のプ譜の更新や削除後は再取得が必要です。PNGはcontent内のtype: image、mimeType: image/pngのdataにもBase64文字列で返します。URLが使えない環境ではBase64をデコードしてPNGへ保存し、プレビューとダウンロードリンクを提示してください。URL発行に失敗した場合はimage_url_errorを確認してください。AIを使わず、保存済みのプ譜は更新しません。JSONが必要な場合はget_pufuを使います。ID指定時の未作成・紐づき不一致は404、作成未完了は409です。pufu_id省略時は最新の完成済みプ譜を選び、完成済みがなければnot_createdを返します。':
-    'Get a pufu PNG and image URLs. Use show_pufu for display. Generates a PNG from the saved pufu at request time; pufu_id selects the pufu. Clients without MCP Apps can present image_url and download_url as external links. Anyone with a link can view it for one hour; retrieve again after expiry, update or deletion. PNG is also returned as Base64 in content with type: image, mimeType: image/png and data. Where URLs are unavailable, decode Base64 into a PNG and offer preview/download. Check image_url_error if URL issuance fails. Uses no AI and does not update saved pufus. Use get_pufu for JSON. Missing or mismatched IDs return 404, unfinished creation returns 409. Omitted pufu_id selects the latest completed pufu or returns not_created.',
+  'mcp.get_pufu_image.description':
+    'Renders the latest saved phase as a PNG and returns Base64 in content (type: image, mimeType: image/png, data) plus viewing and download URLs. Anyone with a link can view it for up to one hour, even for private projects. Updates or deletion invalidate links. URL issuance failures return image_url_error. Without pufu_id, selects the latest completed pufu linked to question_id or returns not_created. Mismatched IDs return 404 and unfinished creation returns 409. No AI generation or pufu edits.',
   プ譜を表示: 'Show pufu',
-  'プ譜をユーザーに表示する際に使います。再表示の依頼でも過去の画像URLを使い回さず、確定済みのquestion_idとpufu_idを指定してこのツールを呼び直してください。指定した問い・気づきの保存済みプ譜を会話内のビューアーで表示し、拡大・移動・PNG保存ができます。pufu_id省略時は最新の完成済みプ譜を選びます。画像リンクは1時間有効で、ビューアーから同じプ譜IDを指定して再取得します。内容の分析にはget_pufu、Base64や画像URLの取得にはget_pufu_imageを使います。':
-    'Display a pufu to the user. For redisplay, call again with confirmed question_id and pufu_id instead of reusing old image URLs. Shows a saved pufu in the conversation viewer with zoom, pan and PNG saving. Omitted pufu_id selects the latest completed pufu. Links last one hour; the viewer refreshes using the same pufu ID. Use get_pufu for analysis, get_pufu_image for Base64 and image URLs.',
+  'mcp.show_pufu.description':
+    'Displays the latest saved phase in an in-chat viewer with zoom, pan and PNG download. Without pufu_id, selects the latest completed pufu linked to question_id. Anyone with the issued image link can view it for up to one hour, even for private projects. Updates or deletion invalidate links.',
   '画像リンクを発行できませんでした。再取得してください。':
     'The image link could not be issued. Please refresh.',
   'この問い・気づきのプ譜はまだ作成されていません。':
     'No pufu has been created for this question or insight yet.',
   '問い・気づき追加': 'Add question or insight',
   'mcp.question.add.description':
-    'Save a question or insight to a project. The text of questions or insights saved to a public project appears on its public page. Optional note (up to 2,000 characters) is excluded from public pages and AI memories. stock_ids can select multiple stocks in the same project; omitted or empty arrays are allowed. Legacy stock_id cannot be combined with stock_ids. Use a new UUID request_id per addition; retries must use the same content, including notes, and the same ID.',
+    'Save a question or insight to a project. The text of questions or insights saved to a public project appears on its public page. Optional note (up to 2,000 characters) is excluded from public pages and AI memories. stock_ids can select multiple stocks in the same project; omitted or empty arrays are allowed. Legacy stock_id cannot be combined with stock_ids. Each addition has a UUID request_id shared by retries with identical content, including notes.',
   '問い・気づきに添える任意のメモ。省略時は空文字。':
     'Optional note for the question or insight; empty string when omitted.',
   '認証が必要です。': 'Authentication is required.',
@@ -272,9 +272,9 @@ export const mcpEn = {
   'mcp.outputLanguage':
     'The account output language is {{language}}. Write newly authored prose in this language. Do not translate or modify existing saved text, pufus, UUIDs, comments or array order on reads.',
   'mcp.comments.add':
-    'Add a private chronological comment. target_type is stock, question or pufu; target_id is the target ID. For pufus supply an existing phase number; omit phase for stocks, questions and insights. Requires stocks:write for stocks or questions:write for questions, insights and pufus. Comments are excluded from public pages and memories. Use a new UUID request_id per operation and reuse it for retries. Text is limited to 2,000 characters.',
+    'Adds a private chronological comment of up to 2,000 characters. Even in a public project, the comment body is excluded from public pages and memory. Visibility of the target title, body and notes is unchanged. target_type is stock, question or pufu. target_id identifies the item. Only pufus take and require an existing phase number. Requires stocks:write for stocks or questions:write for questions, insights and pufus. Each operation has a UUID request_id shared by its retries.',
   'mcp.comments.list':
-    'Get private chronological comments in batches of 50, oldest first. target_type is stock, question or pufu; target_id is the target ID. For pufus supply an existing phase number; omit phase for stocks, questions and insights. Requires stocks:read for stocks or questions:read for questions, insights and pufus. Comments are excluded from public pages and memories. If has_more is true, increment page to retrieve more.',
+    'Get private chronological comments in batches of 50, oldest first. target_type is stock, question or pufu; target_id is the target ID. Only pufus take and require an existing phase number. Requires stocks:read for stocks or questions:read for questions, insights and pufus. Comments are excluded from public pages and memories. has_more indicates whether another page is available.',
   'mcp.imageLinks':
     'When a viewer is available, use show_pufu with the retrieved question_id and pufu_id for display or redisplay. Do not reuse old image URLs as Markdown images. For an existing viewer refresh, use this result without creating another display card. Without a viewer, offer these external links or a PNG saved from Base64.\n[Open image]({{image_url}})\n[Download PNG]({{download_url}})\nLink expires: {{expires_at}}',
   'mcp.imageReady':
