@@ -178,16 +178,17 @@ def revoke (m : Manager) (g : Grant) (s : State) : State :=
     { s with settings := replace g ⟨g.id, g.owner, [], none, true⟩ s.settings }
   else s
 
+def idleSeconds : Nat := 30 * 86400
+
 -- Lower-level callback guard: the provider has already validated a credential.
--- With settings present, the callback itself checks only the latest offline scope.
 def refreshAllowed (g : Grant) (rows : List Settings) : Bool :=
   let setting := lookup rows g
   let allowed := match setting with | none => g.scopes | some s => s.scopes
-  !revoked setting && allowed.contains .offline
+  !revoked setting && allowed.contains .offline && g.scopes.contains .offline
 
 def refreshTTL (g : Grant) (rows : List Settings) : Nat :=
   let allowed := match lookup rows g with | none => g.scopes | some s => s.scopes
-  if g.scopes.contains .offline && allowed.contains .offline then 30 else 0
+  if g.scopes.contains .offline && allowed.contains .offline then idleSeconds else 0
 
 def refreshCallback (g : Grant) (s : State) : State :=
   if refreshAllowed g s.settings then { s with refreshCount := s.refreshCount + 1 }
@@ -202,7 +203,7 @@ def mintRefresh (g : Grant) (issuanceRows : List Settings) : Option RefreshCrede
   if !revoked (lookup issuanceRows g) && refreshTTL g issuanceRows != 0 then some ⟨g⟩
   else none
 
--- The remaining validation (current/previous token, client, expiry, unwrap) is external.
+-- Token generation, client and unwrap checks are external. timedRefresh checks expiry.
 -- A true Bool cannot manufacture a credential absent from authorization-code issuance.
 def validateRefresh (providerValid : Bool) (credential : Option RefreshCredential) : Option Grant :=
   if providerValid then credential.map RefreshCredential.grant else none
@@ -212,6 +213,35 @@ def refresh (providerValid : Bool) (g : Grant) (issuanceRows : List Settings) (s
   match validateRefresh providerValid (mintRefresh g issuanceRows) with
   | none => s
   | some originalGrant => refreshCallback originalGrant s
+
+-- The provider checks KV's 60-second minimum both before and after the callback.
+def timedRefresh (valid : Bool) (g : Grant) (rows : List Settings) (s : State)
+    (expires start finish : Nat) : State × Nat :=
+  if start + 60 ≤ expires ∧ finish + 60 ≤ expires then
+    let next := refresh valid g rows s
+    if next.refreshCount = s.refreshCount then (s, expires)
+    else (next, finish + idleSeconds)
+  else (s, expires)
+
+theorem too_late_preserves_grant (valid : Bool) (g : Grant) (rows : List Settings) (s : State)
+    (expires start finish : Nat) (late : expires < start + 60 ∨ expires < finish + 60) :
+    timedRefresh valid g rows s expires start finish = (s, expires) := by
+  unfold timedRefresh
+  split
+  · omega
+  · rfl
+
+theorem denied_preserves_grant (valid : Bool) (g : Grant) (rows : List Settings) (s : State)
+    (expires start finish : Nat) (denied : refresh valid g rows s = s) :
+    timedRefresh valid g rows s expires start finish = (s, expires) := by
+  simp [timedRefresh, denied]
+
+theorem refresh_slides (g : Grant) (rows : List Settings) (s : State) (expires start finish : Nat)
+    (issued : mintRefresh g rows = some ⟨g⟩) (allowed : refreshAllowed g s.settings = true)
+    (early : start + 60 ≤ expires) (ready : finish + 60 ≤ expires) :
+    timedRefresh true g rows s expires start finish =
+      ({ s with refreshCount := s.refreshCount + 1 }, finish + 30 * 86400) := by
+  simp [timedRefresh, early, ready, refresh, validateRefresh, issued, refreshCallback, allowed, idleSeconds]
 
 def tool (required : Scope) (access : Access) (s : State) : State :=
   if access.scopes.contains required then { s with business := s.business + 1 } else s
@@ -361,10 +391,17 @@ theorem offline_removal_zero_ttl_example :
 def noOfflineGrant : Grant := ⟨7, 1, [.projectsRead], some [10]⟩
 def offlineAdded : State := ⟨[⟨7, 1, [.projectsRead, .offline], some [10], false⟩], 0, 9⟩
 
--- The callback alone has no credential/provenance guard, matching the implementation.
--- The public entry excludes this case through issuance and provider validation.
-theorem callback_alone_accepts_added_offline_example :
-    refreshCallback noOfflineGrant offlineAdded = { offlineAdded with refreshCount := 1 } := by decide
+theorem callback_rejects_added_offline_example :
+    refreshCallback noOfflineGrant offlineAdded = offlineAdded := by decide
+
+theorem renewed_beyond_initial_expiry_example :
+    let first := timedRefresh true grant [] initial idleSeconds 2500000 2500000
+    timedRefresh true grant [] first.1 first.2 3000000 3000000 =
+      ({ initial with refreshCount := 2 }, 5592000) := by decide
+
+theorem expired_during_callback_example :
+    timedRefresh true grant [] initial idleSeconds (idleSeconds - 60) idleSeconds =
+      (initial, idleSeconds) := by decide
 
 theorem added_offline_cannot_mint_example :
     mintRefresh noOfflineGrant offlineAdded.settings = none := by decide

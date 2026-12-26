@@ -81,6 +81,8 @@ B06の公開足あとでは、公開ID・公開状態・メモリ更新設定・
 
 B02の一覧は所有者・トークンの指定先・未アーカイブで絞り込み、`include_archived` を無視する。B03の `Connection.available_only_active_owned` を一覧の抽出にも適用する。[対応と前提](../formal/verification/specs/shortcut.md) · [実API照合](../tests/project-archive.test.ts)
 
+B03のMCP認可期限は初回コード交換から30日、以後は更新成功時から30日とする。更新前と設定照会後の期限、元の認可・最新設定のoffline_accessと解除を確認し、拒否時には期限を延長しない。設定・業務データを変更せず、設定照会後の解除による実行中処理の取消しは保証しない。[モデルと前提](../formal/verification/specs/connection.md) · [時刻を制御したOAuth照合](../tests/mcp-oauth.test.ts)
+
 B03・B05のプロジェクトアーカイブでは、本人のWebセッションだけが状態を変更できる。MCPは要求ごとに同じD1バッチで接続設定と未アーカイブの所有プロジェクトを読み、その時点の許可範囲との積集合を解決する。解決後の実行中要求は取り消さない。拒否でプロジェクト内容・版・関連・履歴・接続設定を変更しない。認証利用記録は対象外。[モデル・前提](../formal/verification/specs/connection.md) · [実API照合](../tests/project-archive.test.ts)
 
 B03では同じユーザーのCIMD認可の共存、登録済みクライアントの置換条件、grant IDによる個別解除を検証する。[認可単位の仕様と照合範囲](../formal/verification/specs/connection.md#同じ利用者による複数の認可)

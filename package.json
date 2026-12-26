@@ -21,7 +21,7 @@
     "build": "vite build",
     "build:production": "vite build --mode prod",
     "typecheck": "tsc --noEmit && pnpm --filter @pufu-lens/e2e typecheck && pnpm run quint:check",
-    "quint:check": "quint typecheck tests/models/StockMove.qnt && quint test tests/models/StockMove.qnt --backend=typescript && quint typecheck tests/models/QuestionEdit.qnt && quint test tests/models/QuestionEdit.qnt --backend=typescript && quint typecheck tests/models/ProjectArchive.qnt && quint test tests/models/ProjectArchive.qnt --backend=typescript",
+    "quint:check": "quint typecheck tests/models/StockMove.qnt && quint test tests/models/StockMove.qnt --backend=typescript && quint typecheck tests/models/QuestionEdit.qnt && quint test tests/models/QuestionEdit.qnt --backend=typescript && quint typecheck tests/models/ProjectArchive.qnt && quint test tests/models/ProjectArchive.qnt --backend=typescript && quint typecheck tests/models/McpRefresh.qnt && quint test tests/models/McpRefresh.qnt --backend=typescript",
     "quint:verify": "quint verify tests/models/StockMove.qnt --backend=apalache --invariant=noDuplicate --max-steps=4 --out-itf=stock-move.itf.json",
     "quint:compare": "quint verify tests/models/StockMove.qnt --backend=apalache --step=stepByContent --invariant=noDuplicate --max-steps=4",
     "quint:replay": "vitest run tests/quint-stock-move.test.ts --mode=quint-replay",
