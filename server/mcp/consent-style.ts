@@ -22,7 +22,7 @@ export const mcpConsentStyle = `
   --primary: #096c9e;
   --button: #0ea7ff;
   --button-hover: #0095e7;
-  --on-button: #15252d;
+  --on-button: #fff;
   --text: #213746;
   --muted: #496477;
   --border: #d6e7ef;
