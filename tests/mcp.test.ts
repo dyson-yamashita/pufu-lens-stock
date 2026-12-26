@@ -1162,6 +1162,12 @@ describe('MCPによるストックと問いの取得・追加', () => {
       }
       expect(descriptions.get('add_stock')).toContain('skip_summary=true');
       expect(descriptions.get('add_stock')).toContain(language === 'ja' ? '先頭行' : 'first line');
+      expect(descriptions.get('add_stock')).toContain(
+        language === 'ja' ? '短い本文は要約や要点に全文' : 'a short body in full',
+      );
+      expect(descriptions.get('add_stock')).toContain(
+        language === 'ja' ? '自動生成された公開の問い' : 'publicly visible AI-generated question',
+      );
       expect(descriptions.get('add_stock_image')).toContain(
         language === 'ja' ? 'ファイル名' : 'filename',
       );
