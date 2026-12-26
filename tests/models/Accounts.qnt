@@ -3,7 +3,7 @@ module Accounts {
   var web: int
   var logins: Set[int]
   var signedOut: Set[int]
-  var choosing: bool
+  var expectedWeb: int
   var linked: bool
   var live: bool
   var chatA: int
@@ -11,22 +11,27 @@ module Accounts {
   var writes: List[int]
   var expected: List[int]
 
-  action init = all {
-    web' = 1, logins' = Set(1, 2), signedOut' = Set(), choosing' = false,
+  action start(current: int): bool = all {
+    web' = current, logins' = Set(1, 2), signedOut' = Set(), expectedWeb' = current,
     linked' = true, live' = true,
     chatA' = 0, chatB' = 0, writes' = [], expected' = [],
   }
-  action selectAccount(target: int): bool = {
-    val ok = logins.contains(target) and target != web
+  // もう1人が個別ログアウトし、候補2件から選び直す状態も検査する。
+  action init = any { start(1), start(0) }
+  action selectAccount(target: int, fromPicker: bool): bool = {
+    // 未選択時のCookieを使う要求は、候補に使用中のキーがあれば確定させない。
+    val ok = logins.contains(target) and target != web and (not(fromPicker) or not(logins.contains(web)))
+    val valid = Set(1, 2).exclude(signedOut).contains(target)
+    val intended = valid and (not(fromPicker) or expectedWeb == 0)
     all {
       web' = if (ok) target else web, logins' = logins,
-      signedOut' = signedOut, choosing' = (choosing and not(ok)),
+      signedOut' = signedOut, expectedWeb' = if (intended) target else expectedWeb,
       linked' = linked, live' = live,
       chatA' = chatA, chatB' = chatB, writes' = writes, expected' = expected,
     }
   }
   action sameBrowser = all {
-    web' = web, logins' = logins, signedOut' = signedOut, choosing' = choosing,
+    web' = web, logins' = logins, signedOut' = signedOut, expectedWeb' = expectedWeb,
   }
   action changeAccess(revoke: bool): bool = all {
     sameBrowser, linked' = if (revoke) linked else false, live' = if (revoke) false else live,
@@ -41,7 +46,7 @@ module Accounts {
     web != 0,
     web' = 0, logins' = if (everyone) Set() else logins.exclude(Set(web)),
     signedOut' = if (everyone) Set(1, 2) else signedOut.union(Set(web)),
-    choosing' = true, linked' = linked, live' = live,
+    expectedWeb' = 0, linked' = linked, live' = live,
     chatA' = chatA, chatB' = chatB, writes' = writes, expected' = expected,
   }
   action save(id: int, viaWeb: bool): bool = {
@@ -60,25 +65,28 @@ module Accounts {
   action step = {
     nondet id = Set(0,1,2,3).oneOf()
     any {
-      selectAccount(id), signOut(false), signOut(true),
+      selectAccount(id,false), selectAccount(id,true), signOut(false), signOut(true),
       changeAccess(true), changeAccess(false),
       choose(true,id), choose(false,id), save(chatA,false), save(chatB,false), save(id,true),
     }
   }
 
-  val safeAccounts = (if (choosing) web == 0 else logins.contains(web))
+  val safeAccounts = web == expectedWeb and (web == 0 or logins.contains(web))
     and logins == Set(1, 2).exclude(signedOut) and writes == expected
-  run signOutTest = init.then(choose(true,2)).then(selectAccount(2))
-    .then(signOut(true)).then(selectAccount(1)).then(save(1,true)).then(save(chatA,false))
+  run signOutTest = start(1).then(choose(true,2)).then(selectAccount(2,false))
+    .then(signOut(true)).then(selectAccount(1,true)).then(save(1,true)).then(save(chatA,false))
     .expect(web == 0 and writes == [2])
-  run singleLogoutTest = init.then(selectAccount(2)).then(signOut(false))
-    .then(save(1,true)).then(selectAccount(2))
+  run singleLogoutTest = start(1).then(selectAccount(2,false)).then(signOut(false))
+    .then(save(1,true)).then(selectAccount(2,true))
     .expect(web == 0 and logins == Set(1) and writes == [])
-    .then(selectAccount(1)).then(save(1,true)).then(signOut(false))
+    .then(selectAccount(1,true)).then(save(1,true)).then(signOut(false))
     .expect(web == 0 and logins == Set() and writes == [1])
-  run twoChatsTest = init.then(choose(true,2)).then(choose(false,1))
+  run concurrentPickTest = start(0).then(selectAccount(1,true)).then(selectAccount(2,true))
+    .expect(web == 1 and logins == Set(1, 2))
+    .then(selectAccount(2,false)).expect(web == 2 and logins == Set(1, 2))
+  run twoChatsTest = start(1).then(choose(true,2)).then(choose(false,1))
     .then(save(chatA,false)).then(save(chatB,false)).then(changeAccess(false))
     .then(save(chatA,false)).expect(writes == [2,1])
-  run staleTest = init.then(selectAccount(2))
+  run staleTest = start(1).then(selectAccount(2,false))
     .then(save(1,true)).then(save(chatA,false)).expect(web == 2 and logins == Set(1,2) and writes == [])
 }

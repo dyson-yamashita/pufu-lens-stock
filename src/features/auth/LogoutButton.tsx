@@ -9,14 +9,12 @@ import './accounts.css';
 
 export default function LogoutButton({
   user,
-  multiple,
   icon = false,
   disabled = false,
   onLogout,
   onError,
 }: {
   user: User;
-  multiple: boolean;
   icon?: boolean;
   disabled?: boolean;
   onLogout: () => void;
@@ -26,16 +24,25 @@ export default function LogoutButton({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const title = t('ui.app.sign_out');
-  async function logout(all: boolean) {
+  async function logout(scope?: 'current' | 'all') {
     setBusy(true);
     setError('');
     try {
-      await send(all ? '/api/v1/logout?scope=all' : '/api/v1/logout');
-      if (multiple) window.location.replace('/');
+      // 別タブで追加・終了したログインも反映してから範囲を決める。
+      if (!scope) {
+        const { accounts } = await send<{ accounts: unknown[] }>('/api/auth/accounts');
+        if (accounts.length) {
+          setOpen(true);
+          setBusy(false);
+          return;
+        }
+      }
+      await send(scope === 'all' ? '/api/v1/logout?scope=all' : '/api/v1/logout');
+      if (open) window.location.replace('/');
       else onLogout();
     } catch (caught) {
       const message = applicationError((caught as Error).message);
-      if (multiple) setError(message);
+      if (open) setError(message);
       else onError(message);
       setBusy(false);
     }
@@ -48,11 +55,7 @@ export default function LogoutButton({
         disabled={disabled || busy}
         aria-label={title}
         title={title}
-        aria-haspopup={multiple ? 'dialog' : undefined}
-        onClick={() => {
-          if (multiple) setOpen(true);
-          else void logout(false);
-        }}
+        onClick={() => void logout()}
       >
         {icon ? <LogOut size={17} /> : title}
       </button>
@@ -75,7 +78,7 @@ export default function LogoutButton({
               type="button"
               className="button primary"
               disabled={busy}
-              onClick={() => void logout(false)}
+              onClick={() => void logout('current')}
             >
               {t('accounts.signOutCurrent')}
             </button>
@@ -83,7 +86,7 @@ export default function LogoutButton({
               type="button"
               className="button secondary"
               disabled={busy}
-              onClick={() => void logout(true)}
+              onClick={() => void logout('all')}
             >
               {t('accounts.signOutAll')}
             </button>

@@ -263,13 +263,7 @@ export function AppSidebar({
                   {config.demo && <span id="sidebar-demo-label">{t('ui.app.local_demo')}</span>}
                 </span>
               </button>
-              <LogoutButton
-                user={user}
-                multiple={!!config.hasSavedAccounts}
-                onLogout={() => setUser(null)}
-                onError={setError}
-                icon
-              />
+              <LogoutButton user={user} onLogout={() => setUser(null)} onError={setError} icon />
             </div>
           )}
         </div>

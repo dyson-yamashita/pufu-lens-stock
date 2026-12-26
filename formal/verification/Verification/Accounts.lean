@@ -32,6 +32,18 @@ theorem web_rejected (a b t : Nat) (o w m : Bool) (s : Login)
 theorem missing_session (a b t : Nat) (o w m : Bool) :
     switch a b t o w m none = a := by rfl
 
+-- When no session is active in the request, the commit must check every
+-- presented token, including any that a concurrent request already activated.
+def canPick (presented active : List Nat) : Bool :=
+  active.all (fun token => !(presented.contains token))
+
+theorem picker_guard (presented active : List Nat) :
+    canPick presented active = true ↔ ∀ t ∈ active, t ∉ presented := by
+  simp [canPick]
+
+theorem picker_examples :
+    canPick [1,2] [3] = true ∧ canPick [1,2] [1,3] = false := by decide
+
 -- The token identity survives switching. Both active and standby keys are revoked.
 def signOut (tokens : List Nat) (sessions : List (Nat × Bool)) : List (Nat × Bool) :=
   sessions.filter (fun key => !(tokens.contains key.1))

@@ -142,13 +142,7 @@ export default function Onboarding({
           </button>
         </form>
         <AccountSwitcher config={config} disabled={busy} />
-        <LogoutButton
-          user={user}
-          multiple={!!config.hasSavedAccounts}
-          disabled={busy}
-          onLogout={onLogout}
-          onError={setError}
-        />
+        <LogoutButton user={user} disabled={busy} onLogout={onLogout} onError={setError} />
       </main>
     </div>
   );

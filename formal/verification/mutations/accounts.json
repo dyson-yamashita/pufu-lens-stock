@@ -2,6 +2,12 @@
   "module": "Verification.Accounts",
   "mutations": [
     {
+      "name": "B21-double-selection",
+      "old": "!(presented.contains token)",
+      "new": "true",
+      "theorem": "picker_guard"
+    },
+    {
       "name": "B21-sign-out-standby",
       "old": "!(tokens.contains key.1)",
       "new": "!(tokens.contains key.1) || key.2",

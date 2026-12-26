@@ -24,6 +24,11 @@ type Options = {
 export function useAppData({ session, navigation, filters, setError }: Options) {
   const { user, setUser } = session;
   const trial = useTrial();
+  // 未認証になった画面の本人指定や設定を次のアカウント選択へ持ち越さない。
+  function sessionExpired() {
+    setUser(undefined);
+    window.location.replace('/');
+  }
   const {
     route,
     listProjectId,
@@ -141,7 +146,7 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
         );
       } catch (e) {
         if (controller.signal.aborted) return;
-        if ((e as ApiError).status === 401) setUser(null);
+        if ((e as ApiError).status === 401) sessionExpired();
         else if ((e as ApiError).status === 404 && route.projectId) navigate('stocks');
         else if ((e as ApiError).status === 404 && libraryProjectId) filterProject(null);
         else setError(applicationError((e as Error).message));
@@ -187,7 +192,7 @@ export function useAppData({ session, navigation, filters, setError }: Options) 
         return stock.status !== 'ready' && stock.status !== 'failed';
       } catch (error) {
         if (!controller.signal.aborted) {
-          if ((error as ApiError).status === 401) setUser(null);
+          if ((error as ApiError).status === 401) sessionExpired();
           if ([403, 404].includes((error as ApiError).status)) setOpenedStock(null);
           setStockError(applicationError((error as Error).message));
         }

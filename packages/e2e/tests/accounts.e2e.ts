@@ -60,4 +60,21 @@ test('ACCOUNT-001 プロフィールでアカウントを切り替え、片方�
   await expect(browser.locator('#profile-name')).toHaveValue(original);
   await expect(browser.locator('.account-switcher')).toHaveCount(0);
   await expect(browser.locator('.sidebar')).not.toContainText('切替先専用');
+
+  // ログイン候補が別タブで増えた場合も、現在の画面を読み直さずに全件終了できる。
+  expect(
+    await browser.evaluate(
+      async () => (await fetch('/api/__e2e__/second-account', { method: 'POST' })).status,
+    ),
+  ).toBe(204);
+  if (await menu.isVisible()) await menu.click();
+  await screen.getByRole('button', 'ログアウト', { exact: true }).click();
+  await screen.getByRole('button', 'すべてのアカウントからログアウト', { exact: true }).click();
+  await expect(browser.locator('.login-page')).toBeVisible();
+  await expect(browser.locator('.account-switcher')).toHaveCount(0);
+  expect(
+    await browser.evaluate(
+      async () => (await (await fetch('/api/auth/accounts', { method: 'POST' })).json()).accounts,
+    ),
+  ).toEqual([]);
 });

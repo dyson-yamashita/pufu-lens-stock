@@ -99,9 +99,12 @@ export async function activate(
   const remaining = saved.filter((l) => l.id !== id);
   const db = c.env.DB;
   const stamp = now();
-  const validSource =
-    '(? IS NULL OR EXISTS(SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?))';
-  const source = current?.token_hash ?? null;
+  // 使用中のセッションがない選択画面でも、同じ候補から別タブが先に
+  // 1件を有効化したら、古い Cookie による2件目の有効化を拒否する。
+  const validSource = current
+    ? 'EXISTS(SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?)'
+    : 'NOT EXISTS(SELECT 1 FROM sessions WHERE token_hash IN (SELECT value FROM json_each(?)) AND expires_at>?)';
+  const source = current?.token_hash ?? JSON.stringify(await Promise.all(savedTokens(c).map(hash)));
   const digest = await hash(next.token);
   // D1 の同一バッチで、開始元と切替先がまだ有効なときだけ後続の変更も行う。
   const statements = [
@@ -110,12 +113,12 @@ export async function activate(
           .prepare(
             `INSERT INTO sessions(token_hash,user_id,expires_at) SELECT ?,?,? WHERE ${validSource}`,
           )
-          .bind(digest, id, next.expires_at, source, source, stamp)
+          .bind(digest, id, next.expires_at, source, stamp)
       : db
           .prepare(
             `UPDATE sessions SET token_hash=? WHERE token_hash=? AND expires_at>? AND ${validSource}`,
           )
-          .bind(digest, previous!.token_hash, stamp, source, source, stamp),
+          .bind(digest, previous!.token_hash, stamp, source, stamp),
   ];
   // 切り替えと明示した追加ログインでは必ず元のセッションを残す。
   if (current && current.id !== id && (!options.login || options.previousHash)) {

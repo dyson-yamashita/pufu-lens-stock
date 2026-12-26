@@ -172,3 +172,19 @@ it('別タブの全件ログアウトが認証済みなら、切替の応答が�
   expect((await select('alice', { Cookie: late })).status).toBe(403);
   expect(await database.prepare('SELECT count(*) AS n FROM sessions').first('n')).toBe(0);
 });
+it('残りが2件ある選択画面から同じCookieで別々の候補を選んでも、先に確定した1件だけを開く', async () => {
+  await app.env.DB.prepare(
+    "UPDATE sessions SET token_hash='saved:' || token_hash WHERE user_id='alice'",
+  ).run();
+  const choices = { Cookie: 'stock_accounts=alice-session.bob-session' };
+  const first = await select('alice', choices);
+  expect(first.status).toBe(200);
+  const second = await select('bob', choices);
+  expect(second.status).toBe(409);
+  expect(second.headers.getSetCookie()).toHaveLength(0);
+  const next = first.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ');
+  expect((await select('bob', { Cookie: next })).status).toBe(200);
+});

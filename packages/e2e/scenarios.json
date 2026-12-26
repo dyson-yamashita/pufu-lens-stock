@@ -501,6 +501,7 @@
     "sources": [
       "src/app/App.tsx",
       "src/app/AppSidebar.tsx",
+      "src/app/useAppData.ts",
       "src/features/auth/AccountSwitcher.tsx",
       "src/features/auth/LogoutButton.tsx",
       "src/features/auth/accounts.css",
@@ -514,7 +515,7 @@
       "server/api/routes/public-endpoints.ts"
     ],
     "aspects": [
-      "ログイン済みの別アカウントに切り替え、プロフィールとプロジェクトを分離し、切り替えでは両方のログインを維持。サイドバーから現在のアカウントだけログアウトし、残したアカウントをログイン画面で選び直すまで開かない。Google認証の追加と期限切れはVitestで照合"
+      "ログイン済みの別アカウントに切り替え、プロフィールとプロジェクトを分離し、切り替えでは両方のログインを維持。サイドバーから現在のアカウントだけログアウトし、残したアカウントをログイン画面で選び直すまで開かない。ページを開いた後の別ログインの追加を反映して全件終了。Google認証の追加と期限切れはVitestで照合"
     ]
   },
   {
