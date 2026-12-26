@@ -1,4 +1,13 @@
 export const en: Record<string, string> = {
+  'accounts.multi':
+    'Multi-account connection. Project edits apply only to this account. Permission changes and disconnection apply to all accounts.',
+  'accounts.mcpHint':
+    'To use multiple accounts, select projects from your other accounts when connecting. Tell the assistant which nickname to use.',
+  'accounts.linked': 'Access granted to another account’s connection',
+  'accounts.linkedHint':
+    'These are the operations originally approved and currently active projects. Access may have been reduced or expired.',
+  'accounts.unlink': 'Remove access to this account',
+  'accounts.confirmUnlink': 'Remove access to this account from “{{name}}”?',
   'accounts.title': 'Switch accounts',
   'accounts.add': 'Add a Google account',
   'accounts.pending': 'Registration pending',

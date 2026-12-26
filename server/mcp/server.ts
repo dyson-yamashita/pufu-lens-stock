@@ -6,8 +6,10 @@ import type { Env, Principal } from '../env';
 import { allowedProjectIds } from '../features/projects/project-access';
 import { getMcpConnectionSettings, selectMcpProjects } from './connection-settings';
 import type { McpContext } from './oauth';
-import { createToolContext } from './tool-context';
-import { id } from './tool-schemas';
+import { linkedPrincipals } from './accounts';
+import { result } from './results';
+import { createToolContext, type McpToolContext, type AccountTools } from './tool-context';
+import { id, read } from './tool-schemas';
 import { registerCommentsTools } from './tools/comments';
 import { registerGuidelineTools } from './tools/guideline';
 import { registerMemoryTools } from './tools/memory';
@@ -16,14 +18,7 @@ import { registerPufuTools } from './tools/pufu';
 import { registerQuestionReadTools } from './tools/question-read';
 import { registerQuestionWriteTools } from './tools/question-write';
 import { registerStocksTools } from './tools/stocks';
-function createServer(
-  env: Env,
-  ctx: McpContext,
-  principal: Principal,
-  onRateLimit: (retryAfter: string) => void,
-) {
-  const context = createToolContext(env, ctx, principal, onRateLimit);
-  registerGuidelineTools(context);
+function registerDataTools(context: McpToolContext) {
   registerCommentsTools(context);
   registerProjectsTools(context);
   registerMemoryTools(context);
@@ -31,6 +26,44 @@ function createServer(
   registerQuestionReadTools(context);
   registerPufuTools(context);
   registerQuestionWriteTools(context);
+}
+
+function createServer(
+  env: Env,
+  ctx: McpContext,
+  principal: Principal,
+  onRateLimit: (retryAfter: string) => void,
+  accounts?: Map<string, Principal>,
+) {
+  // 操作ごとに専用の principal を閉じ込めた関数を選ぶ。一括要求でも選択状態は共有しない。
+  const routes = accounts ? new Map<string, AccountTools>() : undefined;
+  const context = createToolContext(env, ctx, principal, onRateLimit, { routes });
+  if (accounts && routes) {
+    for (const [accountId, target] of accounts) {
+      const handlers: AccountTools = new Map();
+      registerDataTools(createToolContext(env, ctx, target, onRateLimit, { handlers }));
+      routes.set(accountId, handlers);
+    }
+    context.register(
+      'list_accounts',
+      {
+        title: 'mcp.accountsTitle',
+        description: 'mcp.accountsList',
+        inputSchema: z.object({}),
+        annotations: read,
+        _meta: { securitySchemes: [{ type: 'oauth2', scopes: [] }] },
+      },
+      () =>
+        result({
+          accounts: Array.from(accounts, ([account_id, { user }]) => ({
+            account_id,
+            name: user.name,
+          })),
+        }),
+    );
+  }
+  registerGuidelineTools(context);
+  registerDataTools(context);
   context.server.server.setRequestHandler('tools/list', async () => ({
     tools: context.exposedTools,
   }));
@@ -57,7 +90,12 @@ async function isSingleRequest(request: Request) {
 export async function handleMcp(request: Request, env: Env, executionCtx: ExecutionContext) {
   const ctx = executionCtx as McpContext;
   const parsed = z
-    .object({ userId: id, projectId: id.nullable(), projectIds: z.array(id).nullable().optional() })
+    .object({
+      userId: id,
+      accountGroup: z.uuid().optional(),
+      projectId: id.nullable(),
+      projectIds: z.array(id).nullable().optional(),
+    })
     .safeParse(ctx.props);
   if (!parsed.success || !ctx.auth) return new Response('認証が必要です。', { status: 401 });
   const user = await env.DB.prepare(
@@ -100,7 +138,10 @@ export async function handleMcp(request: Request, env: Env, executionCtx: Execut
   };
   const permitted = allowedProjectIds(principal);
   const projects = selectMcpProjects(current.projects, permitted);
-  if (permitted !== null && !projects.length)
+  const group = parsed.data.accountGroup;
+  const accounts = group ? await linkedPrincipals(env, user.id, group) : undefined;
+  if (group && accounts && (permitted === null || projects.length)) accounts.set(group, principal);
+  if (!accounts && permitted !== null && !projects.length)
     return new Response(t('許可されたプロジェクトが見つかりません。'), { status: 403 });
   // 全件許可でも実際にアクセスできるIDを限定する。明示選択と区別して一覧設定を守る。
   principal.mcpAllProjects = permitted === null;
@@ -108,9 +149,15 @@ export async function handleMcp(request: Request, env: Env, executionCtx: Execut
   let retryAfter: string | undefined;
   const handler = createMcpHandler(
     () =>
-      createServer(env, ctx, principal, (seconds) => {
-        retryAfter = seconds;
-      }),
+      createServer(
+        env,
+        ctx,
+        principal,
+        (seconds) => {
+          retryAfter = seconds;
+        },
+        accounts,
+      ),
     {
       corsOptions: false,
       allowedHostnames: [new URL(env.APP_URL).hostname],

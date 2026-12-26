@@ -1,4 +1,13 @@
 export const ja: Record<string, string> = {
+  'accounts.multi':
+    '複数アカウント連携。プロジェクトの編集はこのアカウントのみ、操作権限の変更と解除は連携全体に適用されます。',
+  'accounts.mcpHint':
+    '複数のアカウントを使うときは、接続時の許可画面で他のアカウントのプロジェクトも選び、会話で使うニックネームを伝えます。',
+  'accounts.linked': '他のアカウントの接続に追加した許可',
+  'accounts.linkedHint':
+    '許可時の操作と現在有効なプロジェクトを表示します。接続の期限切れや権限の変更により、実際に使える範囲は狭くなることがあります。',
+  'accounts.unlink': 'このアカウントの許可を解除',
+  'accounts.confirmUnlink': '「{{name}}」からこのアカウントへのアクセスを解除しますか？',
   'accounts.title': 'アカウントの切り替え',
   'accounts.add': 'Google アカウントを追加',
   'accounts.pending': '初回登録待ち',

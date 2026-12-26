@@ -11,6 +11,7 @@ export type ViewerState = {
   updated: boolean;
 };
 const selection = z.object({
+  account_id: z.string().optional(),
   question_id: z.string().min(1).max(100).nullable().optional(),
   pufu_id: z.string().min(1).max(100).optional(),
 });
@@ -105,7 +106,11 @@ export class PufuViewerController {
       .object({ status: z.literal('not_created'), question_id: z.string() })
       .safeParse(result.structuredContent);
     if (empty.success) {
-      if (!this.confirmed) this.target = { question_id: empty.data.question_id };
+      if (!this.confirmed)
+        this.target = {
+          ...(this.target?.account_id ? { account_id: this.target.account_id } : {}),
+          question_id: empty.data.question_id,
+        };
       this.fail('この問い・気づきのプ譜はまだ作成されていません。', 'not_created');
       return;
     }
@@ -129,7 +134,10 @@ export class PufuViewerController {
       return;
     }
     // 問いの紐付けを変更・解除しても、同じプ譜を再取得する。
-    this.target = { pufu_id: image.pufu_id };
+    this.target = {
+      ...(this.target?.account_id ? { account_id: this.target.account_id } : {}),
+      pufu_id: image.pufu_id,
+    };
     this.confirmed = true;
     const expired = needsNewUrl(image, this.now());
     const alreadyDisplayed =

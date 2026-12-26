@@ -86,6 +86,9 @@ main {
 h1 { margin: 0; font-size: clamp(22px, 5vw, 28px); line-height: 1.5; }
 h1, p, .permission span { overflow-wrap: anywhere; }
 .identity { margin: 12px 0 20px; color: var(--muted); }
+.account-options {display:grid;gap:8px;margin-bottom:20px;overflow-wrap:anywhere;}
+.account-options .button {white-space:normal;overflow-wrap:anywhere;}
+.project-options strong {overflow-wrap:anywhere;}
 .connection-details {
   padding: 14px 16px;
   border: 1px solid var(--border);

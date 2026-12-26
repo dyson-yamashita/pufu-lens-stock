@@ -4,6 +4,18 @@ const revisionConflict =
   'The pufu is unfinished or the revision is stale. Once complete, call get_pufu with pufu_id for the latest phase and revision. Reapply changes only if the returned phase matches the target. Otherwise check the target phase in the web app.';
 
 export const mcpEn = {
+  'mcp.switchAccount': 'Switch to {{name}}',
+  'mcp.addAccount': 'Add a Google account',
+  'mcp.switchHint':
+    'Switching also changes the account in this browser and turns off push notifications for the previous account. Avoid adding accounts on shared devices.',
+  'mcp.alsoAllow': 'Also allow access to other accounts (optional)',
+  'mcp.alsoHint':
+    'The same connection can use the operations below on checked projects only. The client can see the accounts’ nicknames. Access continues after sign-out.',
+  'mcp.accountsTitle': 'List connected accounts',
+  'mcp.accountsList':
+    'Call list_accounts and pass the account_id chosen in this conversation to each data tool. When switching, use the new account ID. Ask the user if the choice is ambiguous.',
+  'mcp.accountId': 'Target account_id from list_accounts.',
+  'mcp.accountDenied': 'Account unavailable. Check the connection permissions.',
   'mcp.stock_images.title': 'Attach an image to a stock',
   'mcp.stock_images.description':
     'Attaches one PNG, JPEG, GIF or WebP to an existing stock (stock_id). In a public project the image appears on the public page and the filename is public too. The title, summary and key points are public and may include the full body for short texts or in verbatim mode. Personal notes stay private. Images are excluded from AI summaries, questions and memory. base64 excludes the data URL prefix. Limits are 5 MB per image and 5 images per stock. Requires stocks:write and project access. Each operation has a UUID request_id shared by retries of the same image.',

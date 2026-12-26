@@ -12,9 +12,9 @@ const options = (c: Context<AppEnv>) => ({
   path: '/',
 });
 
-export async function rememberMcpLogin(c: Context<AppEnv>) {
+export async function rememberMcpLogin(c: Context<AppEnv>, url = c.req.url) {
   const secret = randomSecret();
-  await c.env.OAUTH_KV!.put(`mcp-login:${await hash(secret)}`, c.req.url, { expirationTtl: 600 });
+  await c.env.OAUTH_KV!.put(`mcp-login:${await hash(secret)}`, url, { expirationTtl: 600 });
   setCookie(c, loginCookie(c), secret, { ...options(c), maxAge: 600 });
 }
 

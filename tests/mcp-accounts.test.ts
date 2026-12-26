@@ -1,0 +1,174 @@
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { testApp } from './helpers';
+import { allMcpScopes, callMcpTool, mcpAuthorizationRequest, mcpToken } from './mcp-helpers';
+let app: Awaited<ReturnType<typeof testApp>>;
+beforeEach(async () => {
+  app = await testApp();
+});
+afterEach(async () => app.dispose());
+const both = 'stock_session=alice-session; stock_accounts=bob-session';
+async function consent(Cookie = both) {
+  const { request, params, client_id, verifier } = await mcpAuthorizationRequest(app);
+  const target = '/oauth/authorize?' + params;
+  const page = await request(target, { headers: { Cookie } });
+  const html = await page.text();
+  const handle = /name="handle" value="([^"]+)"/.exec(html)![1];
+  const submit = (extra: string, session = Cookie, decision = 'approve') => {
+    const form = new URLSearchParams({ handle, decision, project_id: 'alice-project' });
+    if (extra) form.append('additional_project', extra);
+    allMcpScopes.forEach((s) => form.append('scope', s));
+    return request('/oauth/authorize', {
+      method: 'POST',
+      headers: {
+        Origin: app.env.APP_URL,
+        Cookie:
+          session +
+          '; ' +
+          page.headers
+            .getSetCookie()
+            .map((c) => c.split(';')[0])
+            .join('; '),
+      },
+      body: form,
+    });
+  };
+  async function connect() {
+    const response = await submit('bob-project');
+    expect(response.status).toBe(302);
+    const code = new URL(response.headers.get('Location')!).searchParams.get('code')!;
+    const token = await request('/oauth/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        client_id,
+        redirect_uri: 'https://chatgpt.com/callback',
+        code_verifier: verifier,
+        resource: app.env.APP_URL + '/mcp',
+      }),
+    });
+    return ((await token.json()) as { access_token: string }).access_token;
+  }
+  return { request, submit, connect, html, target };
+}
+
+it('同意画面で他のログインに切り替え、同じ認可要求の確認をやり直す', async () => {
+  const { html, submit, target, request } = await consent();
+  expect(html).toContain('name="additional_project" value="bob-project">');
+  const changed = await submit('', both, 'switch:bob');
+  expect(changed.headers.get('Location')).toBe(target);
+  const Cookie = changed.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ');
+  const page = await request(target, { headers: { Cookie } });
+  expect(await page.text()).toContain('name="project_id" value="bob-project"');
+});
+it('許可画面にない、同意時にログアウト済み、本人の追加先を拒否する', async () => {
+  const first = await consent('stock_session=alice-session');
+  expect((await first.submit('bob-project', both)).status).toBe(403);
+  expect(
+    (await (await consent()).submit('bob-project', 'stock_session=alice-session')).status,
+  ).toBe(403);
+  expect((await (await consent()).submit('alice-second')).status).toBe(403);
+});
+it('単独の既存接続で別アカウントを指定しても本人への保存に読み替えない', async () => {
+  const token = await mcpToken(app);
+  const result = await callMcpTool(app, token, 'add_question', {
+    account_id: 'unexpected',
+    project_id: 'alice-project',
+    text: '誤保存',
+    request_id: crypto.randomUUID(),
+  });
+  expect(result.isError).toBe(true);
+  expect(await app.env.DB.prepare('SELECT count(*) AS n FROM questions').first('n')).toBe(0);
+});
+it('複数許可では操作単位で対象を分離し、追加側での解除後も暗黙の保存を拒否する', async () => {
+  const { connect, request } = await consent();
+  const token = await connect();
+  const call = (name: string, args = {}) => callMcpTool(app, token, name, args);
+  const accounts = (await call('list_accounts')).structuredContent?.accounts as {
+    account_id: string;
+    name: string;
+  }[];
+  expect(accounts.map((a) => a.name).sort()).toEqual(['Alice', 'Bob']);
+  const alice = accounts.find((a) => a.name === 'Alice')!.account_id;
+  const bob = accounts.find((a) => a.name === 'Bob')!.account_id;
+  expect((await call('list_projects')).isError).toBe(true);
+  expect((await call('list_projects', { account_id: 'bob' })).isError).toBe(true);
+  for (const [account_id, id] of [
+    [bob, 'bob-project'],
+    [alice, 'alice-project'],
+  ]) {
+    const result = await call('list_projects', { account_id });
+    expect(result.structuredContent).toMatchObject({ projects: [{ id }] });
+  }
+  const question = {
+    text: '検証する問い',
+    project_id: 'bob-project',
+    request_id: crypto.randomUUID(),
+  };
+  expect((await call('add_question', { ...question, account_id: alice })).isError).toBe(true);
+  expect((await call('add_question', { ...question, account_id: bob })).isError).not.toBe(true);
+  expect(
+    (
+      await app.env.DB.prepare(
+        'SELECT p.user_id,q.project_id FROM questions q JOIN projects p ON p.id=q.project_id',
+      ).all()
+    ).results,
+  ).toEqual([{ user_id: 'bob', project_id: 'bob-project' }]);
+  const headers = { Origin: app.env.APP_URL, Cookie: 'stock_session=bob-session' };
+  const list = await request('/api/v1/mcp/connections', { headers });
+  expect(await list.json()).toMatchObject({
+    linked: [{ id: bob, projects: [{ id: 'bob-project' }] }],
+  });
+  const path = '/api/v1/mcp/linked/' + bob;
+  expect(
+    (
+      await request(path, {
+        method: 'DELETE',
+        headers: { ...headers, Cookie: 'stock_session=alice-session' },
+      })
+    ).status,
+  ).toBe(404);
+  expect((await request(path, { method: 'DELETE', headers })).status).toBe(200);
+  expect((await call('list_projects', { account_id: bob })).isError).toBe(true);
+  expect((await call('list_projects')).isError).toBe(true);
+  expect((await call('list_accounts')).structuredContent?.accounts).toHaveLength(1);
+  expect((await call('list_projects', { account_id: alice })).isError).not.toBe(true);
+});
+it('一方のアーカイブは他方を妨げず、権限縮小と接続解除は追加先にも反映する', async () => {
+  const { connect, request } = await consent();
+  const token = await connect();
+  const call = (name: string, args = {}) => callMcpTool(app, token, name, args);
+  await app.env.DB.prepare("UPDATE projects SET archived=1 WHERE id='alice-project'").run();
+  const accounts = (await call('list_accounts')).structuredContent?.accounts as {
+    account_id: string;
+    name: string;
+  }[];
+  expect(accounts.map((a) => a.name)).toEqual(['Bob']);
+  const args = { account_id: accounts[0].account_id };
+  expect((await call('list_projects', args)).isError).not.toBe(true);
+  const headers = {
+    Cookie: 'stock_session=alice-session',
+    Origin: app.env.APP_URL,
+    'Content-Type': 'application/json',
+  };
+  const listing = await request('/api/v1/mcp/connections', { headers });
+  const { connections } = (await listing.json()) as { connections: { id: string }[] };
+  const path = '/api/v1/mcp/connections/' + connections[0].id;
+  expect(
+    (
+      await request(path, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ client_name: 'test', keep_projects: true, scopes: [] }),
+      })
+    ).status,
+  ).toBe(200);
+  expect((await call('list_projects', args)).isError).toBe(true);
+  expect((await request(path, { method: 'DELETE', headers })).status).toBe(200);
+  expect(await app.env.DB.prepare('SELECT COUNT(*) AS n FROM mcp_account_links').first('n')).toBe(
+    0,
+  );
+});
