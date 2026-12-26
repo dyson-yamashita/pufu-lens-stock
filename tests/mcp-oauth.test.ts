@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../server/index';
+import { callMcpTool } from './mcp-helpers';
 import { testApp } from './helpers';
 import { parseHTML } from 'linkedom';
 
@@ -66,6 +67,7 @@ describe('MCP OAuth連携', () => {
       projects?: string[];
       clientId?: string;
       selectedScopes?: string;
+      requestedScopes?: string;
       user?: string;
       decision?: string;
       noCookie?: boolean;
@@ -79,7 +81,7 @@ describe('MCP OAuth連携', () => {
       client_id: client.client_id,
       redirect_uri: 'https://chatgpt.com/callback',
       response_type: 'code',
-      scope: scopes,
+      scope: options.requestedScopes ?? scopes,
       state: 'original-state',
       code_challenge: Buffer.from(digest).toString('base64url'),
       code_challenge_method: 'S256',
@@ -161,6 +163,48 @@ describe('MCP OAuth連携', () => {
     expect(document.querySelector('input[name="handle"]')?.getAttribute('value')).toBeTruthy();
     expect(auth.approve.status).toBe(302);
     expect((await exchange(auth)).status).toBe(200);
+  });
+  it('同意画面で読み取りだけを残すと一覧を取得でき、ストック追加は拒否される', async () => {
+    const selectedScopes = 'projects:read stocks:read questions:read memories:read';
+    const auth = await authorize({
+      selectedScopes,
+      requestedScopes: `${scopes} memories:read pufus:write`,
+    });
+    const { document } = parseHTML(auth.html);
+    for (const name of ['stocks:write', 'questions:write', 'pufus:write']) {
+      const checkbox = document.querySelector(
+        `input[type="checkbox"][name="scope"][value="${name}"]`,
+      );
+      expect(checkbox?.hasAttribute('checked')).toBe(true);
+      expect(checkbox!.hasAttribute('disabled') || checkbox!.hasAttribute('required')).toBe(false);
+    }
+    const tokens = (await (await exchange(auth)).json()) as { access_token: string; scope: string };
+    expect(tokens.scope.split(' ').sort()).toEqual(selectedScopes.split(' ').sort());
+    expect(tokens).not.toHaveProperty('refresh_token');
+    expect(
+      (
+        await callMcpTool(app, tokens.access_token, 'list_project_memory_versions', {
+          project_id: 'alice-project',
+        })
+      ).isError,
+    ).not.toBe(true);
+    for (const name of ['list_projects', 'list_stocks', 'list_questions', 'list_pufus']) {
+      const result = await callMcpTool(app, tokens.access_token, name);
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toBeDefined();
+    }
+    expect(
+      await callMcpTool(app, tokens.access_token, 'add_stock', {
+        project_id: 'alice-project',
+        type: 'text',
+        text: 'テスト',
+        request_id: crypto.randomUUID(),
+      }),
+    ).toMatchObject({
+      isError: true,
+      structuredContent: { status: 403 },
+      _meta: { 'mcp/www_authenticate': [expect.stringContaining('scope="stocks:write"')] },
+    });
   });
   it('認可情報を公開し未認証MCPを401で拒否する', async () => {
     const metadata = await request('/.well-known/oauth-protected-resource/mcp');
@@ -398,12 +442,6 @@ describe('MCP OAuth連携', () => {
       ).status,
     ).toBe(403);
     expect((await authorize({ noCookie: true })).approve.status).toBe(400);
-  });
-  it('継続アクセスを許可しない場合は更新トークンを発行しない', async () => {
-    const auth = await authorize({ selectedScopes: 'projects:read stocks:read questions:read' });
-    const response = await exchange(auth);
-    expect(response.status).toBe(200);
-    expect(await response.json()).not.toHaveProperty('refresh_token');
   });
   it('アーカイブ済みの候補を表示せず、IDを直接送信しても認可しない', async () => {
     await app.request('/api/v1/projects/alice-project/archive', {
