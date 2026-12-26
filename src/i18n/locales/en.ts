@@ -1,19 +1,20 @@
 export const en: Record<string, string> = {
   'manual.accountSwitch':
-    'In your profile, select “Add a Google account” to sign in to up to five accounts in this browser. Switching accounts keeps you signed in. Select “Sign out” in the sidebar to sign out of the current account or all accounts in this browser. You can choose any remaining account on the sign-in screen.',
+    'In your profile, open “How do I switch to another account?” and select a name or “Add a Google account”. You can stay signed in to up to five accounts in this browser. Switching keeps you signed in. Use “Sign out” in the sidebar to sign out of the current account or all accounts. Choose any remaining account on the sign-in screen.',
   'manual.accountMcp':
-    'Choose an account on the consent screen. To use more than one with this connection, check projects from other accounts. The same permissions apply and nicknames are shared with the client. Specify a nickname in chat, for example “Switch to my Work account.”',
+    'When you connect or reconnect via MCP, only the account selected on the consent screen is included. Permissions for previously added accounts do not carry over when you reconnect. Check the name and projects shown. To connect a different account, open “How do I switch to another account?” and choose a name before approving.',
   'manual.accountUnlink':
-    'Switching accounts or signing out on the web leaves the connection unchanged. Under Integrations → MCP, an additional account can remove its own access. Disconnecting from the main account removes the whole connection. Reconnect to change the additional projects.',
+    'Switching accounts or signing out on the web leaves the connection unchanged. For an existing multi-account connection, an additional account can remove its own access under Integrations → MCP. Disconnecting from the main account removes the whole connection.',
   'accounts.multi':
     'Multi-account connection. Project edits apply only to this account. Permission changes and disconnection apply to all accounts.',
   'accounts.mcpHint':
-    'To use multiple accounts, select projects from your other accounts when connecting. Tell the assistant which nickname to use.',
+    'When you connect or reconnect, only the account selected on the consent screen is included. To connect another account, open “How do I switch to another account?” and choose a name.',
   'accounts.linked': 'Access granted to another account’s connection',
   'accounts.linkedHint':
     'These are the operations originally approved and currently active projects. Access may have been reduced or expired.',
   'accounts.unlink': 'Remove access to this account',
   'accounts.confirmUnlink': 'Remove access to this account from “{{name}}”?',
+  'accounts.switchHelp': 'How do I switch to another account?',
   'accounts.title': 'Switch accounts',
   'accounts.add': 'Add a Google account',
   'accounts.pending': 'Registration pending',

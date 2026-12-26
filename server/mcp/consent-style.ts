@@ -86,9 +86,12 @@ main {
 h1 { margin: 0; font-size: clamp(22px, 5vw, 28px); line-height: 1.5; }
 h1, p, .permission span { overflow-wrap: anywhere; }
 .identity { margin: 12px 0 20px; color: var(--muted); }
-.account-options {display:grid;gap:8px;margin-bottom:20px;overflow-wrap:anywhere;}
-.account-options .button {white-space:normal;overflow-wrap:anywhere;}
-.project-options strong {overflow-wrap:anywhere;}
+.account-menu { margin: -12px 0 16px; }
+.account-menu summary { color: var(--primary); cursor: pointer; min-height: 44px; padding: 10px 0; font-weight: 600; }
+.account-options { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.account-options .button { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.account-options small { margin: 4px 0; }
+.project-options strong { display: block; padding: 4px 12px; overflow-wrap: anywhere; }
 .connection-details {
   padding: 14px 16px;
   border: 1px solid var(--border);
@@ -126,7 +129,20 @@ input[type=checkbox], input[type=radio] {
 }
 small { display: block; margin-top: 12px; color: var(--muted); font-size: 12px; }
 .project-options { margin-top: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; }
-.project-access:has(input[value="all"]:checked) .project-options { display: none; }
+.project-options small { margin: 4px 12px; }
+.project-access:has(input[name="project_access"][value="all"]:checked) .project-options .permission {
+  pointer-events: none;
+  background: none;
+  min-height: 0;
+  padding-block: 4px;
+  margin: 0;
+}
+.project-access:has(input[name="project_access"][value="all"]:checked) .project-options input { display: none; }
+.project-access:has(input[name="project_access"][value="all"]:checked) .project-options .permission::before {
+  content: "✓";
+  color: var(--primary);
+  font-weight: 700;
+}
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 24px; border-top: 1px solid var(--border); }
 .button {
   display: inline-flex;

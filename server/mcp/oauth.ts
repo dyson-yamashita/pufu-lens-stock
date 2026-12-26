@@ -14,14 +14,7 @@ import { mcpScopes, type McpConnection } from '../../shared/mcp';
 import type { AppEnv, Env } from '../env';
 import { cleanupIfAccountDeleted } from '../features/auth/account';
 import { activate } from '../features/auth/browser-accounts';
-import {
-  consentAccounts,
-  selectedAccounts,
-  saveLinks,
-  removeLinks,
-  linksForUser,
-  type ConsentAccounts,
-} from './accounts';
+import { consentAccounts, removeLinks, linksForUser, type ConsentAccounts } from './accounts';
 import { addGoogleAccount, googleConfigured, authenticate } from '../features/auth/auth';
 import { hash } from '../infrastructure/security';
 import {
@@ -89,7 +82,7 @@ function authorizationApp() {
     const snapshot: ConsentAccounts = {
       userId: principal.user.id,
       url: c.req.url,
-      additional: additional.map((a) => ({ id: a.id, projects: a.projects.map((p) => p.id) })),
+      additional: additional.map(({ id }) => ({ id })),
     };
     await c.env.OAUTH_KV!.put(
       `mcp-consent-user:${await hash(consent.handle)}`,
@@ -138,12 +131,15 @@ function authorizationApp() {
     <p class="identity">${escape(t('mcp.consentIdentity', { name: principal.user.name }))}</p>
     ${
       additional.length || showAdd
-        ? `<form class="account-options" method="post" action="/oauth/authorize">
-      <input type="hidden" name="handle" value="${escape(consent.handle)}">
-      ${additional.map((a) => `<button class="button secondary" name="decision" value="switch:${escape(a.id)}">${escape(t('mcp.switchAccount', { name: a.name + ' · ' + a.id.slice(0, 8) }))}</button>`).join('')}
-      ${showAdd ? `<button class="button secondary" name="decision" value="add">${escape(t('mcp.addAccount'))}</button>` : ''}
-      <small>${escape(t('mcp.switchHint'))}</small>
-    </form>`
+        ? `<details class="account-menu">
+      <summary>${escape(t('mcp.switchHelp'))}</summary>
+      <form class="account-options" method="post" action="/oauth/authorize">
+        <input type="hidden" name="handle" value="${escape(consent.handle)}">
+        ${additional.map((a) => `<button class="button secondary" name="decision" value="switch:${escape(a.id)}">${escape(t('mcp.switchAccount', { name: a.name + ' · ' + a.id.slice(0, 8) }))}</button>`).join('')}
+        ${showAdd ? `<button class="button secondary" name="decision" value="add">${escape(t('mcp.addAccount'))}</button>` : ''}
+        <small>${escape(t('mcp.switchHint'))}</small>
+      </form>
+    </details>`
         : ''
     }
     <div class="connection-details">
@@ -157,26 +153,12 @@ function authorizationApp() {
         <legend>${escape(t('アクセスを許可するプロジェクト'))}</legend>
         <label class="permission"><input type="radio" name="project_access" value="all" checked><span>${escape(t('すべてのプロジェクト'))}</span></label>
         <label class="permission"><input type="radio" name="project_access" value="selected"><span>${escape(t('選択したプロジェクト'))}</span></label>
-        <div class="project-options">${projectOptions}</div>
+        <div class="project-options">
+          <strong>${escape(t('mcp.projectsFor', { name: principal.user.name }))}</strong>
+          ${projectOptions || `<small>${escape(t('mcp.noProjects'))}</small>`}
+        </div>
         <small>${escape(t('プロジェクトを複数選択できます。すべてを選ぶと、今後作成するプロジェクトにもアクセスできます。'))}</small>
       </fieldset>
-      ${
-        additional.some((a) => a.projects.length)
-          ? `<fieldset>
-        <legend>${escape(t('mcp.alsoAllow'))}</legend>
-        <p>${escape(t('mcp.alsoHint'))}</p>
-        ${additional
-          .filter((a) => a.projects.length)
-          .map(
-            (a) => `<div class="project-options">
-          <strong>${escape(a.name)} · ${escape(a.id.slice(0, 8))}</strong>
-          ${a.projects.map((p) => `<label class="permission"><input type="checkbox" name="additional_project" value="${escape(p.id)}"><span>${escape(p.name)}</span></label>`).join('')}
-        </div>`,
-          )
-          .join('')}
-      </fieldset>`
-          : ''
-      }
       <fieldset>
         <legend>${escape(t('許可する操作'))}</legend>
         ${scopes}
@@ -230,6 +212,8 @@ function authorizationApp() {
       await c.env.OAUTH_KV!.delete(key);
       return new Response(null, { status: 302, headers: denied.headers });
     }
+    // 旧画面からの追加許可も受け付けない。新しい認可は表示中の本人に限る。
+    if (form.additional_project !== undefined) throw new HTTPException(403);
     if (
       form.project_access !== undefined &&
       !['all', 'selected'].includes(String(form.project_access))
@@ -261,46 +245,27 @@ function authorizationApp() {
     const scope = (Array.isArray(form.scope) ? form.scope : [form.scope]).filter(
       (value): value is string => typeof value === 'string',
     );
-    const additional = await selectedAccounts(c, snapshot, form.additional_project);
     const approved = await oauth.approveConsent(c.req.raw, handle, { scope });
     await c.env.OAUTH_KV!.delete(key);
     const details = await oauth.describeConsent(approved.request);
-    const accountGroup = additional.length ? crypto.randomUUID() : undefined;
-    // 通常クライアントでは発行と同時に旧認可が失効する。追加許可の保存を先に済ませる。
-    if (accountGroup)
-      await saveLinks(
-        c.env,
-        accountGroup,
-        principal.user.id,
-        details.clientName,
-        approved.request.scope,
-        additional,
-      );
-    const { redirectTo } = await oauth
-      .completeAuthorization({
-        request: approved.request,
+    const { redirectTo } = await oauth.completeAuthorization({
+      request: approved.request,
+      userId: principal.user.id,
+      scope: approved.request.scope,
+      metadata: {
+        client_name: details.clientName,
+        project_id: projectId,
+        project_name: projectId
+          ? (projects.find((project) => project.id === projectId)?.name ?? null)
+          : null,
+        project_ids: projectIds,
+      },
+      props: {
         userId: principal.user.id,
-        scope: approved.request.scope,
-        metadata: {
-          client_name: details.clientName,
-          accountGroup,
-          project_id: projectId,
-          project_name: projectId
-            ? (projects.find((project) => project.id === projectId)?.name ?? null)
-            : null,
-          project_ids: projectIds,
-        },
-        props: {
-          userId: principal.user.id,
-          projectId,
-          projectIds,
-          accountGroup,
-        } satisfies McpGrantProps,
-      })
-      .catch(async (error: unknown) => {
-        if (accountGroup) await removeLinks(c.env, principal.user.id, accountGroup);
-        throw error;
-      });
+        projectId,
+        projectIds,
+      } satisfies McpGrantProps,
+    });
     if (await cleanupIfAccountDeleted(c.env, principal.user.id))
       throw new HTTPException(401, { message: '退会済みのアカウントでは連携できません。' });
     approved.headers.set('Location', redirectTo);

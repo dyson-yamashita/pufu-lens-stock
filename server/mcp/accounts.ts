@@ -1,85 +1,24 @@
 import type { Context } from 'hono';
-import { HTTPException } from 'hono/http-exception';
-import { z } from 'zod';
 import type { User } from '../../shared/domain';
 import type { AppEnv, Env, Principal } from '../env';
 import { browserLogins, maxSaved } from '../features/auth/browser-accounts';
-import { activeMcpProjects } from './connection-settings';
 
 type Project = { id: string; name: string };
 export type ConsentAccounts = {
   userId: string;
   url: string;
-  additional: { id: string; projects: string[] }[];
+  additional: { id: string }[];
 };
 
 export async function consentAccounts(c: Context<AppEnv>) {
   const { saved } = await browserLogins(c);
-  const additional = await Promise.all(
-    saved
-      .filter((a) => a.onboarding_completed_at)
-      .map(async (a) => ({
-        id: a.id,
-        name: a.name,
-        projects: await activeMcpProjects(c.env, a.id, null),
-      })),
-  );
+  const additional = saved
+    .filter((a) => a.onboarding_completed_at)
+    .map(({ id, name }) => ({ id, name }));
   return { additional, canAdd: saved.length < maxSaved };
 }
 
-// 画面表示時と承認時の両方で、本人の有効なセッション・許可候補・所有者を照合する。
-export async function selectedAccounts(
-  c: Context<AppEnv>,
-  consent: ConsentAccounts,
-  input: unknown,
-) {
-  if (input === undefined) return [];
-  const result = z
-    .array(z.string().min(1).max(200))
-    .min(1)
-    .max(50 * maxSaved)
-    .safeParse(Array.isArray(input) ? input : [input]);
-  if (!result.success) throw new HTTPException(400);
-  const pending = new Set(result.data);
-  const { additional: current } = await consentAccounts(c);
-  const selected: { userId: string; projects: string[] }[] = [];
-  for (const shown of consent.additional) {
-    const account = current.find((account) => account.id === shown.id);
-    if (!account) continue;
-    const projects = account.projects.filter(
-      (p) => shown.projects.includes(p.id) && pending.delete(p.id),
-    );
-    if (projects.length) selected.push({ userId: shown.id, projects: projects.map((p) => p.id) });
-  }
-  if (pending.size) throw new HTTPException(403);
-  return selected;
-}
-
-export async function saveLinks(
-  env: Env,
-  group: string,
-  owner: string,
-  client: string,
-  scopes: string[],
-  accounts: Awaited<ReturnType<typeof selectedAccounts>>,
-) {
-  await env.DB.batch(
-    accounts.map((account) =>
-      env.DB.prepare(
-        'INSERT INTO mcp_account_links(id,group_id,owner_id,user_id,client_name,project_ids,scopes) VALUES(?,?,?,?,?,?,?)',
-      ).bind(
-        crypto.randomUUID(),
-        group,
-        owner,
-        account.userId,
-        client,
-        JSON.stringify(account.projects),
-        JSON.stringify(scopes),
-      ),
-    ),
-  );
-}
-
+// 発行済みの複数アカウント連携は、従来どおり参照・解除できる。
 export async function removeLinks(env: Env, owner: string, group: string) {
   await env.DB.prepare('DELETE FROM mcp_account_links WHERE owner_id=? AND group_id=?')
     .bind(owner, group)

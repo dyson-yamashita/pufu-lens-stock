@@ -6,9 +6,9 @@ export const mcpJa = {
   'mcp.addAccount': 'Google アカウントを追加',
   'mcp.switchHint':
     'このブラウザーのログイン先も切り替わり、元のアカウントのプッシュ通知はオフになります。共有端末での追加は避けてください。',
-  'mcp.alsoAllow': '他のアカウントにもアクセスを許可（任意）',
-  'mcp.alsoHint':
-    'チェックしたプロジェクトに限り、下の操作を同じ接続に許可します。連携先にはアカウントのニックネームも伝わります。ログアウト後も許可は続きます。',
+  'mcp.switchHelp': '他のアカウントに切り替えるには？',
+  'mcp.projectsFor': '{{name}} のプロジェクト',
+  'mcp.noProjects': '現在、対象のプロジェクトはありません。',
   'mcp.accountsTitle': '連携アカウント一覧',
   'mcp.accountsList':
     'list_accounts で利用できるアカウントを確認し、会話で指定された account_id を各データ操作に渡してください。対象が曖昧な場合は利用者に確認します。別のアカウントに切り替えるときはその ID を使います。',

@@ -85,15 +85,34 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     }
     await browser.emulateMedia({ colorScheme: 'light' });
     await expect(screen.getByLabel('プロジェクトのメモリを閲覧', { exact: true })).toBeChecked();
-    const extra = screen.getByLabel('切替先専用', { exact: true });
-    await expect(extra).not.toBeChecked();
-    await extra.check();
+    const toggle = screen.getByText('他のアカウントに切り替えるには？', { exact: true });
+    const switchAccount = browser.locator('button[value^="switch:"]');
+    const projects = browser.locator('.project-options');
+    await expect(toggle).toBeVisible();
+    await expect(switchAccount).not.toBeVisible();
+    await expect(projects).toBeVisible();
+    await expect(projects).toContainText(fixture.projectName);
+    await expect(screen.getByText('E2E追加プロジェクト', { exact: true })).toBeVisible();
+    await expect(screen.getByLabel('E2E追加プロジェクト', { exact: true })).not.toBeVisible();
+    await expect(screen.getByText('切替先専用', { exact: true })).toHaveCount(0);
+    await toggle.click();
+    await expect(switchAccount).toContainText('切替テスト');
+    await switchAccount.click();
+    await expect(projects).toContainText('切替先専用');
+    await expect(projects).toBeVisible();
+    await expect(projects).not.toContainText(fixture.projectName);
+    await expect(switchAccount).not.toBeVisible();
+    await toggle.click();
+    await switchAccount.click();
+    await expect(projects).toContainText(fixture.projectName);
+    await expect(projects).not.toContainText('切替先専用');
     await screen.getByLabel('選択したプロジェクト', { exact: true }).check();
     await expect(browser.locator('button.approve')).not.toBeVisible();
     await expect(browser.locator('button.selection-required')).toBeDisabled();
     await screen.getByLabel(fixture.projectName, { exact: true }).check();
     await expect(browser.locator('button.approve')).toBeVisible();
     await screen.getByLabel('E2E追加プロジェクト', { exact: true }).check();
+    await expect(browser.locator('input[name="additional_project"]')).toHaveCount(0);
     await screen.getByRole('button', '連携を許可', { exact: true }).click();
     await expect(screen.getByText('MCP callback received', { exact: true })).toBeVisible();
     const approvedCallback = new URL(await browser.evaluate(() => location.href));
@@ -108,7 +127,6 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     expect(deniedCallback.searchParams.get('error')).toBe('access_denied');
     expect(deniedCallback.searchParams.get('state')).toBe('e2e-mcp-state');
     await app.open('/#mcp');
-    await expect(browser.locator('.mcp-connections')).toContainText('複数アカウント連携');
     await expect(screen.getByRole('heading', '外部連携', { exact: true })).toBeVisible();
     await expect(
       browser.locator('.sidebar .nav-item').filter({ hasText: 'ショートカット連携' }),
@@ -208,6 +226,7 @@ test('MCP-001 連携先の名前・プロジェクト・権限を編集して再
     );
     const row = browser.locator('.mcp-integration .mcp-connections .token-row');
     await expect(row).toContainText('E2E ChatGPT');
+    await expect(row).not.toContainText('複数アカウント連携');
     const layout = await browser.evaluate(() => {
       const mcp = document.querySelector('.mcp-integration')!.getBoundingClientRect();
       const skills = document

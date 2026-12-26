@@ -1,6 +1,9 @@
-.account-switcher {
+section.account-switcher,
+.account-switcher .account-options {
   display: grid;
   gap: 10px;
+}
+.account-switcher {
   margin: 16px 0;
   padding: 16px;
   background: var(--wash);
@@ -9,6 +12,19 @@
   font-size: 14px;
   overflow-wrap: anywhere;
   line-height: 1.6;
+}
+details.account-switcher {
+  padding: 0;
+}
+.account-switcher summary {
+  min-height: 44px;
+  padding: 11px 16px;
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 600;
+}
+.account-switcher .account-options {
+  padding: 4px 16px 16px;
 }
 .account-switcher h3 {
   font-size: 15px;
