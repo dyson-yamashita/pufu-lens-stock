@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { translate } from '../../../shared/locale';
-import { mcpScopes, type McpConnection } from '../../../shared/mcp';
+import { mcpConnectionNoteLimit, mcpScopes, type McpConnection } from '../../../shared/mcp';
 import { applicationError, t, useLanguage } from '../../i18n/i18n';
 import { api } from '../../lib/api';
+
+// チェックを外して元に戻すと、同じ選択でも並び順が変わる。
+function sameSelection(selected: string[] | null, original: string[] | null) {
+  if (selected === null || original === null) return selected === original;
+  return selected.length === original.length && selected.every((id) => original.includes(id));
+}
 
 export default function McpConnectionEditor({
   connection,
@@ -16,14 +22,16 @@ export default function McpConnectionEditor({
   onCancel: () => void;
 }) {
   const { language } = useLanguage();
+  const noteHintId = useId();
+  const [note, setNote] = useState(connection.note ?? '');
   const [name, setName] = useState(connection.client_name);
-  const [projectIds, setProjectIds] = useState<string[] | null>(
+  const originalProjects =
     connection.project_ids === undefined
       ? connection.project_id
         ? [connection.project_id]
         : null
-      : connection.project_ids,
-  );
+      : connection.project_ids;
+  const [projectIds, setProjectIds] = useState(originalProjects);
   // 対象を操作するまで、アーカイブ中の選択や別画面の最新設定を維持する。
   const keepProjects = projectIds === connection.project_ids;
   const [scopes, setScopes] = useState(connection.scopes);
@@ -37,15 +45,27 @@ export default function McpConnectionEditor({
         setSaving(true);
         setError('');
         try {
+          const noteChanged = note !== (connection.note ?? '');
+          // メモだけの編集では別画面で変更された権限やプロジェクトを上書きしない。
+          const noteOnly =
+            noteChanged &&
+            name.trim() === connection.client_name.trim() &&
+            sameSelection(projectIds, originalProjects) &&
+            sameSelection(scopes, connection.scopes);
           const result = await api<{ connection: McpConnection }>(
             `/api/v1/mcp/connections/${encodeURIComponent(connection.id)}`,
             {
               method: 'PATCH',
-              body: JSON.stringify({
-                client_name: name.trim(),
-                ...(keepProjects ? { keep_projects: true } : { project_ids: projectIds }),
-                scopes,
-              }),
+              body: JSON.stringify(
+                noteOnly
+                  ? { note }
+                  : {
+                      ...(noteChanged ? { note } : {}),
+                      client_name: name.trim(),
+                      ...(keepProjects ? { keep_projects: true } : { project_ids: projectIds }),
+                      scopes,
+                    },
+              ),
             },
           );
           onSave(result.connection);
@@ -67,6 +87,21 @@ export default function McpConnectionEditor({
             maxLength={100}
           />
         </label>
+        <label>
+          {translate(language, 'mcp.note')}
+          <textarea
+            autoComplete="off"
+            rows={3}
+            maxLength={mcpConnectionNoteLimit}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder={translate(language, 'mcp.noteExample')}
+            aria-describedby={noteHintId}
+          />
+        </label>
+        <small className="mcp-note-hint" id={noteHintId}>
+          {translate(language, 'mcp.noteHint', { limit: mcpConnectionNoteLimit })}
+        </small>
         <fieldset>
           <legend>{t('ui.mcp_connections.project')}</legend>
           <label className="mcp-permission">

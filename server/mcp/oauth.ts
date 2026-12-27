@@ -10,7 +10,7 @@ import { getCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { resolveLanguage, translate } from '../../shared/locale';
-import { mcpScopes, type McpConnection } from '../../shared/mcp';
+import { mcpConnectionNoteLimit, mcpScopes, type McpConnection } from '../../shared/mcp';
 import type { AppEnv, Env } from '../env';
 import { cleanupIfAccountDeleted } from '../features/auth/account';
 import { activate } from '../features/auth/browser-accounts';
@@ -23,6 +23,14 @@ import {
   getMcpTokenSettings,
   selectMcpProjects,
 } from './connection-settings';
+import {
+  connectionNote,
+  createConsentNote,
+  deleteNote,
+  listNotes,
+  noteId,
+  saveNote,
+} from './connection-notes';
 import { mcpConsentStyle } from './consent-style';
 import { rememberMcpLogin } from './login';
 
@@ -163,6 +171,11 @@ function authorizationApp() {
         <legend>${escape(t('許可する操作'))}</legend>
         ${scopes}
       </fieldset>
+      <div class="connection-note">
+        <label for="connection-note">${escape(t('mcp.note'))}</label>
+        <textarea id="connection-note" name="note" maxlength="${mcpConnectionNoteLimit}" rows="3" autocomplete="off" placeholder="${escape(t('mcp.noteExample'))}" aria-describedby="note-hint"></textarea>
+        <small id="note-hint">${escape(t('mcp.noteHint', { limit: mcpConnectionNoteLimit }))}</small>
+      </div>
       <p class="selection-required">${escape(t('アクセスを許可するプロジェクトを選択してください。'))}</p>
       <div class="actions">
         <button class="button primary selection-required" type="button" disabled>${escape(t('連携を許可'))}</button>
@@ -245,27 +258,38 @@ function authorizationApp() {
     const scope = (Array.isArray(form.scope) ? form.scope : [form.scope]).filter(
       (value): value is string => typeof value === 'string',
     );
+    const note = connectionNote.optional().safeParse(form.note);
+    if (!note.success) throw new HTTPException(400, { message: '連携の設定を確認してください。' });
     const approved = await oauth.approveConsent(c.req.raw, handle, { scope });
     await c.env.OAUTH_KV!.delete(key);
     const details = await oauth.describeConsent(approved.request);
-    const { redirectTo } = await oauth.completeAuthorization({
-      request: approved.request,
-      userId: principal.user.id,
-      scope: approved.request.scope,
-      metadata: {
-        client_name: details.clientName,
-        project_id: projectId,
-        project_name: projectId
-          ? (projects.find((project) => project.id === projectId)?.name ?? null)
-          : null,
-        project_ids: projectIds,
-      },
-      props: {
+    const consentNoteId = note.data
+      ? await createConsentNote(c.env, principal.user.id, note.data)
+      : undefined;
+    const { redirectTo } = await oauth
+      .completeAuthorization({
+        request: approved.request,
         userId: principal.user.id,
-        projectId,
-        projectIds,
-      } satisfies McpGrantProps,
-    });
+        scope: approved.request.scope,
+        metadata: {
+          ...(consentNoteId ? { note_id: consentNoteId } : {}),
+          client_name: details.clientName,
+          project_id: projectId,
+          project_name: projectId
+            ? (projects.find((project) => project.id === projectId)?.name ?? null)
+            : null,
+          project_ids: projectIds,
+        },
+        props: {
+          userId: principal.user.id,
+          projectId,
+          projectIds,
+        } satisfies McpGrantProps,
+      })
+      .catch(async (error: unknown) => {
+        if (consentNoteId) await deleteNote(c.env, principal.user.id, consentNoteId).run();
+        throw error;
+      });
     if (await cleanupIfAccountDeleted(c.env, principal.user.id))
       throw new HTTPException(401, { message: '退会済みのアカウントでは連携できません。' });
     approved.headers.set('Location', redirectTo);
@@ -291,10 +315,21 @@ function authorizationApp() {
     } while (cursor);
     return result;
   };
+  const managementSettings = async (env: Env, userId: string, items: GrantSummary[]) => {
+    const [settings, notes] = await Promise.all([
+      getMcpConnectionSettings(
+        env,
+        userId,
+        items.map((grant) => grant.id),
+      ),
+      listNotes(env, userId, items),
+    ]);
+    return { ...settings, notes };
+  };
   const connection = (
     c: import('hono').Context<AppEnv>,
     grant: GrantSummary,
-    current: Awaited<ReturnType<typeof getMcpConnectionSettings>>,
+    current: Awaited<ReturnType<typeof managementSettings>>,
   ): McpConnection => {
     const settings = current.byGrant.get(grant.id);
     const projectIds: string[] | null = settings
@@ -308,6 +343,7 @@ function authorizationApp() {
     const projectId = projects.length === 1 ? projects[0].id : null;
     return {
       id: grant.id,
+      note: current.notes.get(noteId(grant)) ?? '',
       ...(grant.metadata?.accountGroup ? { multi_account: true } : {}),
       client_name:
         settings?.client_name ??
@@ -330,11 +366,7 @@ function authorizationApp() {
     const url = `${c.env.APP_URL}/mcp`;
     if (!enabled) return c.json({ enabled, url, connections: [] });
     const items = await grants(c);
-    const current = await getMcpConnectionSettings(
-      c.env,
-      c.get('principal').user.id,
-      items.map((grant) => grant.id),
-    );
+    const current = await managementSettings(c.env, c.get('principal').user.id, items);
     return c.json({
       enabled,
       url,
@@ -349,6 +381,7 @@ function authorizationApp() {
     const parsed = z
       .object({
         client_name: z.string().trim().min(1).max(100),
+        note: connectionNote.optional(),
         keep_projects: z.literal(true).optional(),
         project_id: z.string().min(1).max(200).nullable().optional(),
         project_ids: z.array(z.string().min(1).max(200)).min(1).max(100).nullable().optional(),
@@ -367,48 +400,54 @@ function authorizationApp() {
             (field) => field !== undefined,
           ).length === 1,
       )
+      .or(z.object({ note: connectionNote }).strict())
       .safeParse(await c.req.json().catch(() => null));
     if (!parsed.success)
       throw new HTTPException(400, { message: '連携の設定を確認してください。' });
     const data = parsed.data;
-    if (data.scopes.some((scope) => !grant.scope.includes(scope)))
-      throw new HTTPException(400, {
-        message: '権限を追加するには、接続先から連携をやり直してください。',
-      });
     const userId = c.get('principal').user.id;
-    // 名前・権限だけの編集では、アーカイブ中の選択も含めて保持する。
-    // 初回保存は元の認可を継承し、既存設定は同じUPSERTで対象列の上書きを避ける。
-    const projectIds = data.keep_projects
-      ? grantProjectIds(grant)
-      : data.project_ids !== undefined
-        ? data.project_ids === null
-          ? null
-          : [...new Set(data.project_ids)]
-        : data.project_id
-          ? [data.project_id]
-          : null;
-    if (!data.keep_projects && projectIds !== null) {
-      const projects = await activeMcpProjects(c.env, userId, projectIds);
-      if (projects.length !== projectIds.length)
-        throw new HTTPException(404, { message: 'プロジェクトが見つかりません。' });
-    }
-    const saved = await c.env.DB.prepare(
-      `INSERT INTO mcp_connection_settings (user_id,grant_id,client_name,project_id,scopes,project_ids) VALUES (?,?,?,?,?,?)
+    const changes: D1PreparedStatement[] = [];
+    if ('client_name' in data) {
+      if (data.scopes.some((scope) => !grant.scope.includes(scope)))
+        throw new HTTPException(400, {
+          message: '権限を追加するには、接続先から連携をやり直してください。',
+        });
+      // 名前・権限だけの編集では、アーカイブ中の選択も含めて保持する。
+      // 初回保存は元の認可を継承し、既存設定は同じUPSERTで対象列の上書きを避ける。
+      const projectIds = data.keep_projects
+        ? grantProjectIds(grant)
+        : data.project_ids !== undefined
+          ? data.project_ids === null
+            ? null
+            : [...new Set(data.project_ids)]
+          : data.project_id
+            ? [data.project_id]
+            : null;
+      if (!data.keep_projects && projectIds !== null) {
+        const projects = await activeMcpProjects(c.env, userId, projectIds);
+        if (projects.length !== projectIds.length)
+          throw new HTTPException(404, { message: 'プロジェクトが見つかりません。' });
+      }
+      changes.push(
+        c.env.DB.prepare(
+          `INSERT INTO mcp_connection_settings (user_id,grant_id,client_name,project_id,scopes,project_ids) VALUES (?,?,?,?,?,?)
       ON CONFLICT(user_id,grant_id) DO UPDATE SET client_name=excluded.client_name,scopes=excluded.scopes
       ${data.keep_projects ? '' : ', project_id=excluded.project_id, project_ids=excluded.project_ids'}
       WHERE mcp_connection_settings.revoked=0`,
-    )
-      .bind(
-        userId,
-        grant.id,
-        data.client_name,
-        projectIds?.length === 1 ? projectIds[0] : null,
-        JSON.stringify([...new Set(data.scopes)]),
-        projectIds === null ? null : JSON.stringify(projectIds),
-      )
-      .run();
+        ).bind(
+          userId,
+          grant.id,
+          data.client_name,
+          projectIds?.length === 1 ? projectIds[0] : null,
+          JSON.stringify([...new Set(data.scopes)]),
+          projectIds === null ? null : JSON.stringify(projectIds),
+        ),
+      );
+    }
+    if (data.note !== undefined) changes.push(saveNote(c.env, userId, grant, data.note));
+    const [saved] = await c.env.DB.batch(changes);
     if (!saved.meta.changes) throw new HTTPException(404);
-    const current = await getMcpConnectionSettings(c.env, userId, [grant.id]);
+    const current = await managementSettings(c.env, userId, [grant]);
     return c.json({ connection: connection(c, grant, current) });
   });
   app.delete('/api/v1/mcp/linked/:id', async (c) => {
@@ -424,15 +463,16 @@ function authorizationApp() {
     if (!grant) throw new HTTPException(404);
     // Retain a tombstone: a request authenticated before KV revocation must
     // never fall back to the original, possibly broader grant permissions.
-    await c.env.DB.prepare(
-      `INSERT INTO mcp_connection_settings (user_id,grant_id,client_name,project_id,scopes,revoked)
+    const userId = c.get('principal').user.id;
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO mcp_connection_settings (user_id,grant_id,client_name,project_id,scopes,revoked)
       VALUES (?,?,'',NULL,'[]',1) ON CONFLICT(user_id,grant_id) DO UPDATE SET revoked=1,scopes='[]'`,
-    )
-      .bind(c.get('principal').user.id, id)
-      .run();
-    if (grant.metadata?.accountGroup)
-      await removeLinks(c.env, c.get('principal').user.id, grant.metadata.accountGroup);
-    await c.env.OAUTH_PROVIDER!.revokeGrant(id, c.get('principal').user.id);
+      ).bind(userId, id),
+      deleteNote(c.env, userId, noteId(grant)),
+    ]);
+    if (grant.metadata?.accountGroup) await removeLinks(c.env, userId, grant.metadata.accountGroup);
+    await c.env.OAUTH_PROVIDER!.revokeGrant(id, userId);
     return c.json({ ok: true });
   });
   app.onError((error, c) => {

@@ -134,6 +134,7 @@ export default function McpConnections() {
                     <Layers size={19} aria-hidden="true" />
                     <div className="mcp-connection-details">
                       <strong>{connection.client_name}</strong>
+                      {connection.note && <p className="mcp-connection-note">{connection.note}</p>}
                       <p>
                         {connection.project_ids
                           ? connection.project_ids.length === 0

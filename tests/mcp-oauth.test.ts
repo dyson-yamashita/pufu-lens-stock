@@ -67,6 +67,7 @@ describe('MCP OAuth連携', () => {
       project?: string;
       projects?: string[];
       clientId?: string;
+      note?: string;
       selectedScopes?: string;
       requestedScopes?: string;
       user?: string;
@@ -115,6 +116,7 @@ describe('MCP OAuth連携', () => {
       decision: options.decision ?? 'approve',
       project_id: options.project ?? '',
     });
+    if (options.note !== undefined) form.set('note', options.note);
     if (options.projects) {
       form.set('project_access', 'selected');
       form.delete('project_id');
@@ -307,6 +309,62 @@ describe('MCP OAuth連携', () => {
     expect(auth.approve.status).toBe(302);
     expect((await exchange(auth)).status).toBe(200);
   });
+  it('連携メモは本人の管理画面だけに保存し、認可結果・トークン・ツールに含めない', async () => {
+    const lines = ['毎朝の業務用 <非公開>', '2行目', '3行目'];
+    const auth = await authorize({ note: lines.join('\r\n') });
+    const { document } = parseHTML(auth.html);
+    expect(document.querySelector('textarea[name="note"]')?.getAttribute('maxlength')).toBe('500');
+    expect(auth.approve.status).toBe(302);
+    expect(decodeURIComponent(auth.approve.headers.get('Location')!)).not.toContain('毎朝の業務用');
+    const response = await exchange(auth);
+    expect(response.status).toBe(200);
+    const token = (await response.json()) as Tokens;
+    expect(JSON.stringify(token)).not.toContain('毎朝の業務用');
+    const grant = await app.env.OAUTH_PROVIDER!.unwrapToken(token.access_token);
+    expect(JSON.stringify(grant)).not.toContain('毎朝の業務用');
+    const list = await callMcpTool(app, token.access_token, 'list_projects');
+    expect(list.isError).not.toBe(true);
+    expect(JSON.stringify(list)).not.toContain('毎朝の業務用');
+    const connections = async (Cookie: string) =>
+      (await (
+        await request('/api/v1/mcp/connections', { headers: { ...session, Cookie } })
+      ).json()) as { connections: { id: string; note: string }[] };
+    const {
+      connections: [own],
+    } = await connections(session.Cookie);
+    expect(own.note).toBe(lines.join('\n'));
+    expect(JSON.stringify(await connections('stock_session=bob-session'))).not.toContain(
+      '毎朝の業務用',
+    );
+    const edit = async (note: string) =>
+      request('/api/v1/mcp/connections/' + own.id, {
+        method: 'PATCH',
+        headers: { ...session, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note }),
+      });
+    const updated = '新'.repeat(498) + '\n終';
+    expect((await edit(updated)).status).toBe(200);
+    expect((await connections(session.Cookie)).connections[0].note).toBe(updated);
+    expect((await edit('')).status).toBe(200);
+    expect((await connections(session.Cookie)).connections[0].note).toBe('');
+  });
+
+  it('拒否・上限超過・認可失敗では連携メモを残さない', async () => {
+    expect((await authorize({ note: '取消', decision: 'deny' })).approve.status).toBe(302);
+    expect((await authorize({ note: '長'.repeat(501) })).approve.status).toBe(400);
+    const fail = vi
+      .spyOn(app.env.OAUTH_PROVIDER!, 'completeAuthorization')
+      .mockRejectedValueOnce(new Error('failed'));
+    try {
+      expect((await authorize({ note: '保存失敗' })).approve.status).toBe(500);
+    } finally {
+      fail.mockRestore();
+    }
+    expect(
+      await app.env.DB.prepare('SELECT count(*) AS count FROM mcp_connection_notes').first('count'),
+    ).toBe(0);
+  });
+
   it('同意画面で読み取りだけを残すと一覧を取得でき、ストック追加は拒否される', async () => {
     const selectedScopes = 'projects:read stocks:read questions:read memories:read';
     const auth = await authorize({
@@ -509,22 +567,29 @@ describe('MCP OAuth連携', () => {
       }),
     ).toMatchObject({ structuredContent: { question: { id: expect.any(String) } } });
   });
-  it('同じ DCR クライアントの再同意は以前の認可を置き換える', async () => {
-    const first = await authorize();
+  it('同じ DCR クライアントの再同意で以前のメモを引き継がず、退会でメモを削除する', async () => {
+    const first = await authorize({ note: '前の接続用' });
     expect((await exchange(first)).status).toBe(200);
     const grants = async () => {
       const listing = await request('/api/v1/mcp/connections', { headers: session });
       expect(listing.status).toBe(200);
-      return ((await listing.json()) as { connections: { id: string }[] }).connections;
+      return ((await listing.json()) as { connections: { id: string; note: string }[] })
+        .connections;
     };
     const previous = await grants();
     expect(previous).toHaveLength(1);
+    expect(previous[0].note).toBe('前の接続用');
     const renewed = await authorize({ clientId: first.client.client_id });
     expect((await exchange(renewed)).status).toBe(200);
     await app.drain();
     const current = await grants();
     expect(current).toHaveLength(1);
     expect(current[0].id).not.toBe(previous[0].id);
+    expect(current[0].note).toBe('');
+    expect((await request('/api/v1/me', { method: 'DELETE', headers: session })).ok).toBe(true);
+    expect(
+      await app.env.DB.prepare('SELECT count(*) AS count FROM mcp_connection_notes').first('count'),
+    ).toBe(0);
   });
   it('誤ったPKCE・他ユーザーの保存先・同意時のアカウント切替を拒否する', async () => {
     const auth = await authorize();
