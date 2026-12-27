@@ -179,6 +179,14 @@ export const legalEn = {
           type: 'paragraph',
           text: 'These Terms of Service (the “Terms”) govern the use of Pufu Lens (the “Service”) provided by the Pufu Lens operator (the “Operator”). To start, review these Terms and the [Privacy Policy](/en/privacy), enter a nickname (display name) after first sign-in, check both consent boxes and press OK. The registration screen is shown again on subsequent sign-ins until registration and consent are complete. Choose your display language during the same registration flow.',
         },
+        {
+          type: 'paragraph',
+          text: 'Pufu Lens is primarily intended for users in Japan and is not actively offered in the EU, EEA, or UK.',
+        },
+        {
+          type: 'paragraph',
+          text: 'Pufu Lens does not impose a separate age restriction. Users must meet Google Account requirements.',
+        },
       ],
     },
     {

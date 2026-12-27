@@ -159,11 +159,11 @@ export const faqJa: readonly FaqCategory[] = [
       },
       {
         id: 'contact',
-        question: '運営者に問い合わせできますか？',
+        question: '問い合わせやセキュリティ上の問題の報告先はどこですか？',
         answer: [
-          'お問い合わせについては ',
+          'セキュリティ上の問題を見つけた場合は、公開コメントではなく ',
           { text: 'pufu-lens@haluworks.com', href: 'mailto:pufu-lens@haluworks.com' },
-          ' にご連絡ください。',
+          ' へご連絡ください。パスワード、トークン、Cookieは送らないでください。一般のお問い合わせも同じアドレスで受け付けています。',
         ],
       },
       {

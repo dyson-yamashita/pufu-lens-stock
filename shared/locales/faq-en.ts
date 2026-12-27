@@ -160,15 +160,15 @@ export const faqEn: readonly FaqCategory[] = [
         id: 'operator',
         question: 'Who operates PufuLens?',
         answer:
-          'The developer, Yamashita, publishes articles about its development. The operator is identified in the terms as “Pufu Lens Operator.”',
+          'The developer, Yamashita, publishes articles about its development. The operator is identified in the terms as “Pufu Lens operator.”',
       },
       {
         id: 'contact',
-        question: 'Can I contact the operator?',
+        question: 'How can I contact the operator or report a security issue?',
         answer: [
-          'Please contact ',
+          'If you find a security issue, please email ',
           { text: 'pufu-lens@haluworks.com', href: 'mailto:pufu-lens@haluworks.com' },
-          ' with inquiries.',
+          ' instead of posting it publicly. Do not send passwords, tokens, or cookies. You can also use this address for general inquiries.',
         ],
       },
       {
