@@ -9,6 +9,10 @@ export const mcpEn = {
   'mcp.switchHint':
     'Switching also changes the account in this browser and turns off push notifications for the previous account. Avoid adding accounts on shared devices.',
   'mcp.switchHelp': 'How do I switch to another account?',
+  'mcp.note': 'Connection note (optional)',
+  'mcp.noteExample': 'For example, preparing weekly reports on Fridays',
+  'mcp.noteHint':
+    'Only you can see this note. It won’t be sent to the connected app. Up to {{limit}} characters.',
   'mcp.projectsFor': 'Projects for {{name}}',
   'mcp.noProjects': 'There are no active projects.',
   'mcp.accountsTitle': 'List connected accounts',

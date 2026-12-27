@@ -6,7 +6,7 @@
 
 リポジトリのルートで `pnpm install --frozen-lockfile` を実行する。Quintは開発依存に固定している。
 
-- `pnpm run quint:check` で5モデルの型と計17個の具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
+- `pnpm run quint:check` で5モデルの型と計19個の具体例を検査する。通常の `pnpm run typecheck` とCIにも含まれる。
 - `pnpm run test tests/quint-stock-move.test.ts` で下記の反例と対照例を再生する。通常のCIでも実行し、Javaや反例ファイルは不要。
 - `pnpm run quint:verify` で現行の移動判定を最大4操作までモデル検査する。`pnpm run quint:compare` は本文を直接比較する場合を同じ条件で検査する。どちらもこの範囲で `noDuplicate` の違反なし。モデル検査にはJava 21を用意する。Quint 0.35.0とApalache 0.62.4で確認した。初回はQuintがGitHubから検査ツールをダウンロードする。
 
@@ -24,9 +24,9 @@
 
 `pnpm exec quint verify tests/models/ProjectArchive.qnt --backend=apalache --invariant=safeArchive --max-steps=6` で6操作まで検査する。各操作を直列に扱い、[WebとMCPの実経路](../tests/project-archive.test.ts)と[設定保存](../tests/mcp-connection-settings.test.ts)はVitestで照合する。
 
-## MCP認可の更新
+## MCP認可の更新と連携メモ
 
-[認可期限モデル](../tests/models/McpRefresh.qnt)は更新可能な1件を対象に、1分・30日マイナス1分・30日の経過、更新許可の切替、解除、現・直前・初回トークンによる更新を組み合わせる。期限が最終許可時刻から30日後のままであること、直前世代が現世代より古いことを `pnpm exec quint verify tests/models/McpRefresh.qnt --backend=apalache --invariant=safeRefresh --max-steps=6` で6操作まで検査する。各更新は直列に扱い、秒単位の境界と並行処理の順序は[OAuthの実経路](../tests/mcp-oauth.test.ts)で照合する。
+[認可期限モデル](../tests/models/McpRefresh.qnt)は更新可能な1件を対象に、1分・30日マイナス1分・30日の経過、更新許可の切替、解除、現・直前・初回トークンによる更新を組み合わせる。連携メモは空欄または記入済みで開始し、本人による2種類の本文への変更・消去と他人による変更を試す。解除後はメモが空で、それ以外では本人の最後の指定を保持すること、メモの変更が更新許可に影響しないこと、期限が最終許可時刻から30日後のままであること、直前世代が現世代より古いことを `pnpm exec quint verify tests/models/McpRefresh.qnt --backend=apalache --invariant=safeRefresh --max-steps=6` で6操作まで検査する。各更新は直列に扱い、秒単位の境界と並行処理の順序は[OAuthの実経路](../tests/mcp-oauth.test.ts)で照合する。
 
 ## 修正前の反例を再生成する
 

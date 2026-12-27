@@ -129,6 +129,22 @@ input[type=checkbox], input[type=radio] {
 }
 small { display: block; margin-top: 12px; color: var(--muted); font-size: 12px; }
 .project-options { margin-top: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; }
+.connection-note { margin: 0 0 24px; }
+.connection-note label { font-weight: 600; }
+.connection-note textarea {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  resize: vertical;
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.connection-note small { margin-top: 6px; }
 .project-options small { margin: 4px 12px; }
 .project-access:has(input[name="project_access"][value="all"]:checked) .project-options .permission {
   pointer-events: none;

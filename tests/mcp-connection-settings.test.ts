@@ -27,6 +27,7 @@ const list = async () =>
     connections: {
       id: string;
       client_name: string;
+      note: string;
       project_id: string | null;
       project_ids: string[] | null;
       scopes: string[];
@@ -138,6 +139,56 @@ it('保存した名前・対象・権限を一覧と既存/更新トークンに
       })
     ).status,
   ).toBe(403);
+});
+it('既存接続のメモを個別に保存し、権限を変えずに更新・解除できる', async () => {
+  const { access_token } = await mcpTokens(app, 'alice-project', ['projects:read', 'stocks:read']);
+  await mcpTokens(app, 'alice-second', ['projects:read']);
+  const { connections } = await list();
+  const target = connections.find((c) => c.project_id === 'alice-project')!;
+  expect(target.note).toBe('');
+  const { id } = target;
+  const note = '個人用のメモ';
+  const saved = await update(id, { note });
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({ connection: { ...target, note } });
+  expect(
+    (await update(id, { client_name: '別のタブ', keep_projects: true, scopes: ['projects:read'] }))
+      .status,
+  ).toBe(200);
+  for (const [change, headers, status] of [
+    [{ note: '変更不可' }, { ...session, Cookie: 'stock_session=bob-session' }, 404],
+    [{ note: '変更不可' }, { ...session, Origin: 'https://other.example' }, 403],
+    [{ note: '長'.repeat(501) }, session, 400],
+    [{ note: 42 }, session, 400],
+    [{ note: '変更不可', scopes: ['stocks:write'] }, session, 400],
+    [
+      { note: '変更不可', client_name: '変更不可', keep_projects: true, scopes: ['stocks:write'] },
+      session,
+      400,
+    ],
+  ] as const)
+    expect((await update(id, change, headers)).status).toBe(status);
+  const issued = (await list()).connections;
+  expect(issued.find((c) => c.id === id)).toMatchObject({
+    note,
+    client_name: '別のタブ',
+    scopes: ['projects:read'],
+  });
+  expect(issued.find((c) => c.id !== id)?.note).toBe('');
+  expect((await update(id, { note: '改訂版' })).status).toBe(200);
+  const provider = app.env.OAUTH_PROVIDER!;
+  const active = await provider.listUserGrants('alice');
+  expect((await callMcpTool(app, access_token, 'list_stocks')).isError).toBe(true);
+  expect(
+    (await request('/api/v1/mcp/connections/' + id, { method: 'DELETE', headers: session })).status,
+  ).toBe(200);
+  // 解除前に読み込んだgrantからの遅れた保存もD1で拒否する。
+  using stale = vi.spyOn(provider, 'listUserGrants').mockResolvedValueOnce(active);
+  expect((await update(id, { note: '解除後の変更' })).status).toBe(404);
+  expect(stale).toHaveBeenCalledOnce();
+  expect(
+    await app.env.DB.prepare('SELECT count(*) AS count FROM mcp_connection_notes').first('count'),
+  ).toBe(0);
 });
 it('他人・CSRF・不正な入力・未認可の権限追加を拒否し設定を維持する', async () => {
   await mcpTokens(app, null, ['projects:read']);

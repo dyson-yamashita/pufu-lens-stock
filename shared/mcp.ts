@@ -15,7 +15,9 @@ export type McpLinkedAccount = {
   projects: { id: string; name: string }[];
   scopes: string[];
 };
+export const mcpConnectionNoteLimit = 500;
 export type McpConnection = {
+  note?: string;
   multi_account?: boolean;
   id: string;
   client_name: string;

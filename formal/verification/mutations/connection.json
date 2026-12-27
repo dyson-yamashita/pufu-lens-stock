@@ -2,6 +2,18 @@
   "module": "Verification.Connection",
   "mutations": [
     {
+      "name": "B03-note-owner",
+      "old": "owner = g.owner ∧ id = key",
+      "new": "id = key",
+      "theorem": "note_isolated"
+    },
+    {
+      "name": "B03-note-revoked",
+      "old": "managerAllowed m g && !revoked (lookup rows g) then",
+      "new": "managerAllowed m g then",
+      "theorem": "note_denied"
+    },
+    {
       "name": "B03-latest-scope-intersection",
       "old": "g.scopes.filter (fun scope => s.scopes.contains scope)",
       "new": "g.scopes",
