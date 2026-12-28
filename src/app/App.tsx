@@ -51,6 +51,9 @@ export default function App({
 }) {
   const { language } = useLanguage();
   const trial = useTrial();
+  useEffect(() => {
+    trial?.metrics.started();
+  }, [trial]);
   const [modal, setModal] = useState<ModalState>(null);
   const [creatingPufu, setCreatingPufu] = useState(false);
   const [query, setQuery] = useState('');
@@ -614,7 +617,11 @@ export default function App({
             </div>
           )}
           {trial && config.googleConfigured && (
-            <a className="button primary trial-start" href="/api/auth/google">
+            <a
+              className="button primary trial-start"
+              href="/api/auth/google"
+              onClick={trial.metrics.login}
+            >
               {t('trial.start')}
             </a>
           )}

@@ -85,6 +85,7 @@ export default function QuestionSettings({
         value={note}
         onInput={(event) => {
           const text = event.currentTarget.value;
+          trial?.metrics.editStarted();
           setNote((draft) => ({
             text,
             generation: draft?.generation ?? question.reflection_generation,
@@ -141,6 +142,7 @@ export default function QuestionSettings({
             disabled={busy || disabled}
             onChange={(value) => {
               setStocks(value);
+              trial?.metrics.editStarted();
               setSaved(false);
             }}
           />

@@ -6,6 +6,7 @@ import {
   type PufuListItem,
   type PufuScore,
 } from '../../../shared/pufu';
+import { createTrialMetrics } from './metrics';
 import type { Route } from '../../app/navigation';
 import { t } from '../../i18n/i18n';
 
@@ -62,8 +63,29 @@ function matches(
   );
 }
 
+// The editor may add transient measure IDs or reorder object keys on open.
+function scoreContent(score: PufuScore) {
+  return JSON.stringify(score, (key, value) => {
+    if (key === 'id') return undefined;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((k) => [k, value[k]]),
+    );
+  });
+}
+
 // One instance per anonymous App mount. Keep only plain data, never a session or an API client.
-export function createTrialData() {
+export function createTrialData(metrics = createTrialMetrics()) {
+  function update<T extends object>(row: T, patch: Partial<NoInfer<T>>) {
+    const changed = (Object.keys(patch) as (keyof T)[]).some(
+      (key) => JSON.stringify(row[key]) !== JSON.stringify(patch[key]),
+    );
+    Object.assign(row, patch);
+    if (changed) metrics.applied();
+    return row;
+  }
   const created_at = new Date().toISOString();
   const topics = ['time', 'anonymous'] as const;
   const project: Project = {
@@ -183,6 +205,7 @@ export function createTrialData() {
     };
   }
   return {
+    metrics,
     emptyDraft: () => meetingScore('time'),
     route(route: Route): Route {
       const { view, projectId, detailId } = route;
@@ -213,7 +236,7 @@ export function createTrialData() {
       return { stock: { ...find(stocks, id) } };
     },
     updateStock(id: string, patch: Partial<Pick<Stock, 'title' | 'note' | 'is_favorite'>>) {
-      return { ...Object.assign(find(stocks, id), patch) };
+      return { ...update(find(stocks, id), patch) };
     },
     stockQuestions(id: string) {
       return { questions: questions.filter((q) => q.stock_ids?.includes(id)).map(questionRow) };
@@ -242,13 +265,14 @@ export function createTrialData() {
       const question = makeQuestion(`question-${questions.length + 1}`, text, stockIds);
       latestQuestionId = question.id;
       questions.unshift(question);
+      metrics.applied();
       return { question: questionRow(question) };
     },
     updateQuestion(
       id: string,
       patch: Partial<Pick<QuestionDetail, 'text' | 'note' | 'is_favorite' | 'stock_ids'>>,
     ) {
-      return questionRow(Object.assign(find(questions, id), patch));
+      return questionRow(update(find(questions, id), patch));
     },
     pufus(favoritesOnly: boolean) {
       const rows = plans.filter((p) => !favoritesOnly || p.is_favorite).map(planRow);
@@ -261,11 +285,12 @@ export function createTrialData() {
       id: string,
       patch: Partial<Pick<Pufu, 'title' | 'is_favorite' | 'question_ids' | 'stock_ids'>>,
     ) {
-      return planRow(Object.assign(find(plans, id), patch));
+      return planRow(update(find(plans, id), patch));
     },
     applyPhase(id: string, number: number, score: PufuScore, append: boolean) {
       const plan = find(plans, id);
       const updated_at = new Date().toISOString();
+      const changed = append || scoreContent(plan.phases[number - 1].score) !== scoreContent(score);
       const saved = { ...plan.phases[number - 1], score, updated_at };
       plan.phases = plan.phases.map((p) => (p.number === number ? saved : p));
       if (append)
@@ -274,6 +299,7 @@ export function createTrialData() {
       plan.task = plan.score.gainingGoal.text;
       plan.first_phase_task = plan.phases[0].score.gainingGoal.text;
       plan.updated_at = updated_at;
+      if (changed) metrics.applied();
       return { revision: ++plan.revision, current_phase: plan.current_phase, updated_at };
     },
     comments(target: CommentTarget) {
@@ -298,6 +324,7 @@ export function createTrialData() {
         created_at: new Date().toISOString(),
       };
       comments.push(comment);
+      metrics.applied();
       return { comment };
     },
   };

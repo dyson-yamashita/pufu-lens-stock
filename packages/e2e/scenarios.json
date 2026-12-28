@@ -20,6 +20,8 @@
       "src/features/trial/context.ts",
       "src/features/trial/data.ts",
       "src/features/trial/TrialProvider.tsx",
+      "src/features/trial/metrics.ts",
+      "shared/trial-metrics.ts",
       "src/features/trial/trial.css",
       "src/features/stocks/StockDetail.tsx",
       "src/features/questions/Questions.tsx",
@@ -50,6 +52,8 @@
     "sources": [
       "src/features/auth/HomeEntry.tsx",
       "src/features/trial/TrialProvider.tsx",
+      "src/features/trial/metrics.ts",
+      "shared/trial-metrics.ts",
       "src/features/trial/data.ts",
       "src/lib/api.ts",
       "src/features/comments/Comments.tsx",
@@ -64,7 +68,7 @@
       "src/features/relations/RelationPicker.tsx"
     ],
     "aspects": [
-      "ストックと問いのメモ、コメント、タイトル、お気に入り、問いの候補を開いて関連を変更し選択済みのストックを確認、局面追加と編集を操作し、通信・入力の永続化がないこと、元の局面とリセット後の表示を確認"
+      "ストックと問いのメモ、コメント、タイトル、お気に入り、問いの候補を開いて関連を変更し選択済みのストックを確認、局面追加と編集を操作し、固定計測以外の通信・入力の永続化がないこと、元の局面とリセット後の表示を確認"
     ]
   },
   {
@@ -74,6 +78,8 @@
     "sources": [
       "src/features/auth/HomeEntry.tsx",
       "src/features/trial/TrialProvider.tsx",
+      "src/features/trial/metrics.ts",
+      "shared/trial-metrics.ts",
       "src/features/trial/data.ts",
       "src/lib/api.ts",
       "src/app/useAppNavigation.ts",
@@ -82,6 +88,7 @@
       "src/features/questions/QuestionForm.tsx"
     ],
     "aspects": [
+      "通常ログインは対象外。直リンク、編集キャンセルと未変更、計測障害、反映有無別のログイン遷移と送信内容を確認",
       "「編集」から問いを書き換え、同じタブで戻る・進むと編集を維持し、別タブの同じURLは初期値。Google導線の遷移後にローカルの本人セッションを戻し、編集が通常画面・APIに引き継がれないことを確認"
     ]
   },

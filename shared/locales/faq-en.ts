@@ -74,7 +74,7 @@ export const faqEn: readonly FaqCategory[] = [
         id: 'sign-in',
         question: 'Do I need to register or sign in?',
         answer:
-          'Normal use requires signing in with a Google account. On your first visit, register a nickname and agree to the Terms of Service and Privacy Policy to get started.',
+          'You can edit a sample before signing in. We count trial actions by day without sending or saving your edits. Normal use requires signing in with a Google account. On your first visit, register a nickname and agree to the Terms of Service and Privacy Policy to get started.',
       },
       {
         id: 'experience',

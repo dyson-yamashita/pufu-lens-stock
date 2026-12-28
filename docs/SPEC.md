@@ -150,7 +150,7 @@ Worker更新前に `0022_account_deletion.sql` を適用してください。`DE
 
 問いのラベルは作成元の「AI」「ユーザー」です。画面のフィルターは「AI」「ユーザー」「お気に入り」の3つで、選択中のフィルターを再度押すと解除して全件表示に戻ります。`GET /questions` は `project_id`、`q`、`source`（`all / ai / user`）、`favorite`（`true` のときお気に入りのみ）、`status`（`all / ready / processing / failed`）、`page` を受け付け、24件ずつ返します。既存の自動生成した問いの `source` は `ai` で、生成前・失敗時も同じ作成元です。内部の生成状態は `queued / generating / ready / failed` で保持し、生成待ちや失敗の状況は問い本文の領域で表示します。問いの生成失敗では記事の要約を保持し、問いだけを再試行できます。問いの生成は既存のArticleWorkflowで処理し、新しいCloudflareバインディングは不要です。本番では問い1件につきWorkers AIへの生成呼び出しが1回増えます（失敗時の再試行を除く）。
 
-問いの詳細画面の「編集」から、本文のある `ready` の問いを500文字まで書き換えられます。本人のWebセッションから `PATCH /questions/:id` に `text` と編集開始時の `mcp_version`（`version` として送信）を渡します。版が異なるときは409を返します。メモ・関連・作成元は保持し、新しい本文とメモでMCPの安全性を再判定します。Workerの更新前に `0069_question_text_edits.sql` を適用します。未ログインの試用ではサンプルだけを変更し、サーバーには送信しません。
+問いの詳細画面の「編集」から、本文のある `ready` の問いを500文字まで書き換えられます。本人のWebセッションから `PATCH /questions/:id` に `text` と編集開始時の `mcp_version`（`version` として送信）を渡します。版が異なるときは409を返します。メモ・関連・作成元は保持し、新しい本文とメモでMCPの安全性を再判定します。Workerの更新前に `0069_question_text_edits.sql` を適用します。未ログインの試用ではサンプルだけを変更し、編集内容は送信しません。[試用の集計](TRIAL_METRICS.md)は固定の操作区分だけを送ります。
 
 問いカードの日付横のスターで、お気に入りを登録・解除できます。未選択は背景透過の細い枠線、選択中は黄色の塗りつぶしです。`PATCH /questions/:id/favorite` に `{ "is_favorite": true }` または `false` を送り、保存した `id` と `is_favorite`（`0 / 1`）を返します。本人のWebセッションだけが変更でき、再読み込みやAI生成の再試行でも保持します。
 
@@ -782,10 +782,10 @@ Google Cloud Consoleでは「承認済みのリダイレクトURI」に上記の
 
 ## Cloudflareの本番設定
 
-本番URLはビルド時の環境変数 `APP_URL` で指定します。以下は既存の本体Worker・PDF専用Workerを更新する手順です。
+本番URLはビルド時の環境変数 `APP_URL` で指定します。以下は本体Worker・PDF専用Worker・試用計測Workerを更新する手順です。
 
 1. `pnpm exec cf auth login` でCloudflareアカウントにログインします。配備先の `stock-db`、OAuth用KV、`pufu-lens-stock-content` と `pufu-lens-memory-history` の非公開バケットを確認します。
-2. [`cloudflare.config.ts`](../cloudflare.config.ts) の本番モード `prod` でカスタムドメインを設定します。現行の本体は `pufu-lens.dev` に接続し、両Workerの `workers.dev` とプレビューURLは無効です。R2は両バケットとも公開アクセスを無効にし、メモリ履歴はWorkerバインディングから参照します。
+2. [`cloudflare.config.ts`](../cloudflare.config.ts) の本番モード `prod` でカスタムドメインを設定します。現行の本体は `pufu-lens.dev` に接続し、3つのWorkerの `workers.dev` とプレビューURLは無効です。R2は両バケットとも公開アクセスを無効にし、メモリ履歴はWorkerバインディングから参照します。
 3. 本体に既存のWorker Secretsが登録されていることを確認します。配備時に同じWorkerのSecretsを引き継ぎます。
 4. 本番環境の接続先でビルドを検証し、DB・Workerを順番に更新します。
 
@@ -798,7 +798,7 @@ Google Cloud Consoleでは「承認済みのリダイレクトURI」に上記の
    pnpm run deploy:workers
    ```
 
-`APP_URL` はパス・クエリ・フラグメント・認証情報を含まないHTTPSオリジンにします。末尾の `/` は除去されます。接続先が未設定・不正値・ローカル用IDの場合は本番ビルドが停止します。環境変数は本番ビルド時に検証し、`.cloudflare/output/v1` の設定へ記録します。`db:migrate:production` は記録されたD1 UUIDを読み、未適用のマイグレーションを適用します。`deploy:workers` はそのビルドを使ってPDF専用Worker、本体の順に配備します。両WorkerのObservabilityは `cloudflare.config.ts` で設定します。
+`APP_URL` はパス・クエリ・フラグメント・認証情報を含まないHTTPSオリジンにします。末尾の `/` は除去されます。接続先が未設定・不正値・ローカル用IDの場合は本番ビルドが停止します。環境変数は本番ビルド時に検証し、`.cloudflare/output/v1` の設定へ記録します。`db:migrate:production` は記録されたD1 UUIDを読み、未適用のマイグレーションを適用します。`deploy:workers` はそのビルドを使ってPDF専用Worker、試用計測Worker、本体の順に配備します。[計測設定と必要な権限](TRIAL_METRICS.md)も確認してください。各WorkerのObservabilityは `cloudflare.config.ts` で設定します。
 
 `cf 1.0.0` はpnpmワークスペース直下のこの構成を `cf build`・`cf dev` で検出できません。ローカル開発とビルドはViteプラグイン2系を直接起動します。`vite build --mode prod` が書いたBuild Outputは、`cf deploy --prebuilt` で読み込めます。[Viteプラグインの移行ガイド](https://developers.cloudflare.com/workers/vite-plugin/v2-beta/)
 
@@ -854,7 +854,7 @@ gh api repos/{owner}/{repo}/rulesets
 
 1. マージ前にPRの [CI](../.github/workflows/ci.yml) で検証し、必須チェック `Check` を通過させます。マージ後のデプロイではこの検証を繰り返しません。
 2. デプロイジョブは同時に1つだけ実行し、開始時点の `main` を取得します。デプロイジョブの `pnpm install --frozen-lockfile` はSecretsを渡さず実行します。`pnpm run build:production` にだけEnvironment secretsの `APP_URL`、`D1_DATABASE_ID`、`OAUTH_KV_ID` を渡します。Cloudflareのデプロイ認証情報やGoogle OAuthのSecretはビルドに渡しません。
-3. 最後のステップだけに `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` のSecretsを渡し、未設定なら値を表示せず停止します。未適用の本番D1マイグレーションを順に適用し、成功後に `pnpm run deploy:workers` でPDF専用Worker、本体Workerの順に更新します。PDF専用Workerの配置が失敗したら本体の更新を行いません。
+3. 最後のステップだけに `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` のSecretsを渡し、未設定なら値を表示せず停止します。未適用の本番D1マイグレーションを順に適用し、成功後に `pnpm run deploy:workers` でPDF専用Worker、試用計測Worker、本体Workerの順に更新します。先行Workerの配置が失敗したら本体の更新を行いません。
 
 依存関係は `pnpm-lock.yaml` と `pnpm install --frozen-lockfile` で固定します。脆弱性対策のoverrideと依存パッケージのビルド許可は `pnpm-workspace.yaml` にまとめ、許可済みの `esbuild`・`sharp`・`workerd` のビルドスクリプトだけを実行します。従来から実行していない `core-js-pure` のインストールスクリプトは、pnpm 11でも実行しないよう明示しています。`cf` とCloudflare Viteプラグインも開発依存として固定しています。
 

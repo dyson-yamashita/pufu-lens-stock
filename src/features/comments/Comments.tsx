@@ -222,6 +222,7 @@ function CommentThread({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onInput={(event) => {
+            trial?.metrics.editStarted();
             const value = event.currentTarget.value;
             updateDraft((current) => ({ ...current, body: value }));
           }}

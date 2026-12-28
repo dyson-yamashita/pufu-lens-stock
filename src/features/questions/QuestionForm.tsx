@@ -1,6 +1,6 @@
 import { useTrial } from '../trial/context';
 import { CircleHelp, LoaderCircle } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   userQuestionSchema,
   type Project,
@@ -25,6 +25,9 @@ export default function QuestionForm({
 }) {
   useLanguage();
   const trial = useTrial();
+  useEffect(() => {
+    trial?.metrics.editStarted();
+  }, [trial]);
   const projectFieldId = initialQuestion ? 'edit-question-project' : 'question-project';
   const [selectedId, setProject] = useState(projectId ?? projects[0]?.id ?? '');
   const project = projects.some((item) => item.id === selectedId) ? selectedId : '';

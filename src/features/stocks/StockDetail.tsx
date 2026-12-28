@@ -194,6 +194,7 @@ export function StockDetail({
               setTitle(displayTitle);
               setTitleError('');
               setEditingTitle(true);
+              trial?.metrics.editStarted();
             }}
           >
             <Pencil size={18} aria-hidden="true" />
@@ -543,7 +544,10 @@ export function StockDetail({
             id="edit-note"
             aria-describedby={stock.summary?.shortSource ? noteHintId : undefined}
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => {
+              trial?.metrics.editStarted();
+              setNote(e.target.value);
+            }}
             rows={4}
             maxLength={2000}
             disabled={busy}

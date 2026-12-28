@@ -18,6 +18,7 @@ import LanguageSelect from '../../i18n/LanguageSelect';
 import LegalLinks from '../legal/LegalLinks';
 import FeaturedPublicProjects from '../public-projects/FeaturedPublicProjects';
 import ThemeToggle from '../settings/ThemeToggle';
+import { createTrialMetrics } from '../trial/metrics';
 import { trialHref } from '../trial/context';
 import AccountSwitcher from './AccountSwitcher';
 import HomeSections from './HomeSections';
@@ -27,6 +28,7 @@ export function Login({ config, onLogin }: { config: Config; onLogin: () => Prom
   useLanguage();
   const { language } = useLanguage();
   const withdrawn = new URLSearchParams(window.location.search).get('withdrawn');
+  const [metrics] = useState(createTrialMetrics);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(
     new URLSearchParams(window.location.search).has('login_error')
@@ -69,7 +71,7 @@ export function Login({ config, onLogin }: { config: Config; onLogin: () => Prom
             {t('home.description_body')}
           </p>
           <div className="login-actions">
-            <a className="button secondary" href={trialHref}>
+            <a className="button secondary" href={trialHref} onClick={metrics.entry}>
               {t('trial.try')}
               <ArrowRight size={18} aria-hidden="true" />
             </a>

@@ -8,6 +8,7 @@ export const cfBin = fileURLToPath(new URL('../node_modules/cf/bin/cf', import.m
 export async function productionBuild() {
   const { rootConfig, workers } = await readBuildOutput(projectRoot);
   const main = workers.default;
+  const metrics = workers['pufu-lens-trial-metrics'];
   const pdf = workers['pufu-lens-pdf-parser'];
   if (
     rootConfig.buildContext.mode !== 'prod' ||
@@ -16,9 +17,11 @@ export async function productionBuild() {
     pdf?.config.name !== 'pufu-lens-pdf-parser' ||
     !main.assetsDir ||
     !main.bundleDir ||
+    metrics?.config.name !== 'pufu-lens-trial-metrics' ||
+    !metrics.bundleDir ||
     !pdf.bundleDir
   )
-    throw new Error('先に pnpm run build:production で本番用の2つのWorkerをビルドしてください。');
+    throw new Error('先に pnpm run build:production で本番用の3つのWorkerをビルドしてください。');
 
   const { APP_URL, DB, OAUTH_KV } = main.config.env ?? {};
   const appUrl = productionAppUrl(APP_URL?.type === 'text' ? APP_URL.value : undefined);
@@ -26,7 +29,7 @@ export async function productionBuild() {
     D1_DATABASE_ID: DB?.type === 'd1' ? DB.id : undefined,
     OAUTH_KV_ID: OAUTH_KV?.type === 'kv' ? OAUTH_KV.id : undefined,
   });
-  return { main: { ...main, assetsDir: main.assetsDir }, pdf, appUrl, databaseId };
+  return { main: { ...main, assetsDir: main.assetsDir }, pdf, metrics, appUrl, databaseId };
 }
 
 export async function databaseArgs(remote: boolean) {

@@ -7,11 +7,35 @@ async function watchTrial(browser: Browser, baseUrl: string | undefined, login =
   const address = new URL(baseUrl ?? 'about:blank');
   if (address.protocol !== 'http:' || address.hostname !== '127.0.0.1' || !address.port)
     throw new Error('ローカル専用です。');
+  const events: string[] = [];
   const unexpected: string[] = [];
   const bootstrap = ['/api/config', '/api/v1/me', '/api/public/featured-projects'];
   await browser.route('**/*', async (route) => {
     const request = route.request;
     const url = new URL(request.url);
+    if (
+      !signedIn &&
+      url.href === address.origin + '/api/trial-metrics' &&
+      request.method === 'POST'
+    ) {
+      const headers = new Headers(request.headers);
+      if (
+        headers.has('referer') ||
+        headers.has('cookie') ||
+        headers.has('authorization') ||
+        headers.get('content-type') !== 'application/x-trial-event' ||
+        JSON.stringify(request).includes('private-trial') ||
+        !/^(trial_entry_click|trial_started|trial_edit_started|trial_edit_applied|trial_login_click:(applied|unapplied))$/.test(
+          request.postData ?? '',
+        )
+      ) {
+        unexpected.push('invalid metric');
+        return route.abort();
+      }
+      events.push(request.postData!);
+      // Even a failed measurement must leave editing and navigation usable.
+      return route.fulfill({ status: 503 });
+    }
     // トップHTMLの既存フォント取得も外部に出さない。
     const font = url.origin === 'https://fonts.googleapis.com' && url.pathname === '/css2';
     const loginLink = login && url.href === address.origin + '/api/auth/google';
@@ -63,6 +87,7 @@ async function watchTrial(browser: Browser, baseUrl: string | undefined, login =
   };
   return {
     verify,
+    events,
     resumeAccount: () => {
       signedIn = true;
     },
@@ -75,7 +100,7 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   screen,
 }) => {
   const button = (name: string) => screen.getByRole('button', name, { exact: true });
-  const { verify } = await watchTrial(browser, app.baseUrl);
+  const { verify, events } = await watchTrial(browser, app.baseUrl);
   await app.clearState();
   await app.open('/');
   await expect(browser.locator('.google-button')).toHaveAttribute('href', '/api/auth/google');
@@ -246,11 +271,23 @@ test('TRIAL-001 未ログインのまま通常のプロジェクト画面で問�
   await browser.keyboard.press('Escape');
   await expect(browser.locator('.pufu-image-open')).toContainText('private-trial');
   await verify();
+  events.length = 0;
   await browser.reload();
   await expect(browser.locator('.pufu-related-questions')).toContainText(
     'Would time to think first make it easier to speak up?',
   );
   await expect(browser.locator('.pufu-image-open')).toContainText('Spend the first');
+  await button('Edit').click();
+  const freshMeasure = screen.getByLabel('Input measure', { exact: true });
+  await expect(freshMeasure).toBeVisible();
+  await button('Apply changes').click();
+  await expect(browser.locator('dialog .toast')).toContainText('Changes applied');
+  expect(events.slice().sort()).toEqual(['trial_edit_started', 'trial_started']);
+  await freshMeasure.fill('private-trial fresh');
+  await button('Apply changes').click();
+  await browser.keyboard.press('Escape');
+  await expect(browser.locator('.pufu-image-open')).toContainText('private-trial fresh');
+  expect(events.sort()).toEqual(['trial_edit_applied', 'trial_edit_started', 'trial_started']);
   await browser.evaluate(() => {
     window.location.hash = 'settings/meeting';
     return null;
@@ -265,7 +302,7 @@ test('TRIAL-002 試用中のメモ、コメント、関連、局面などの変�
   browser,
   screen,
 }) => {
-  const { verify } = await watchTrial(browser, app.baseUrl);
+  const { verify, events } = await watchTrial(browser, app.baseUrl);
   const button = (name: string) => screen.getByRole('button', name, { exact: true });
   const tab = (name: string) => screen.getByRole('tab', name, { exact: true });
   await app.clearState();
@@ -346,6 +383,12 @@ test('TRIAL-002 試用中のメモ、コメント、関連、局面などの変�
   await expect(browser.locator('.pufu-title-row')).toContainText('名前を出さずに意見を集める');
   await expect(browser.locator('.pufu-phase-number')).toHaveText('第1局面');
   await expect(button('次の局面へ')).toHaveCount(0);
+  expect(events.sort()).toEqual([
+    'trial_edit_applied',
+    'trial_edit_started',
+    'trial_entry_click',
+    'trial_started',
+  ]);
   await verify();
 });
 
@@ -354,13 +397,33 @@ signedInTest(
   async ({ app, browser, screen, fixture }) => {
     const cookies = await browser.cookies();
     await app.clearState();
-    const { verify, resumeAccount } = await watchTrial(browser, app.baseUrl, true);
+    const { verify, events, resumeAccount } = await watchTrial(browser, app.baseUrl, true);
     const button = (name: string) => screen.getByRole('button', name, { exact: true });
+    await app.open('/');
+    await browser.locator('.google-button').click();
+    await expect(screen.getByRole('heading', 'OAuth fixture')).toBeVisible();
+    expect(events).toEqual([]);
+    await app.open('/?trial=1#questions/meeting');
+    await expect(browser.locator('.question-open').first()).toBeVisible();
+    await browser.locator('.trial-start').click();
+    await expect(screen.getByRole('heading', 'OAuth fixture')).toBeVisible();
+    expect(events.splice(0).sort()).toEqual(['trial_login_click:unapplied', 'trial_started']);
     await app.open('/?trial=0');
     await expect(browser.locator('.trial-banner')).toHaveCount(0);
     await screen.getByRole('link', 'ログインなしで試す').click();
     await browser.locator('.question-open').last().click();
     const text = 'private-trial 自分で書き換えた問い';
+    await button('編集').click();
+    await browser.locator('#question-text').fill('private-trial draft');
+    await browser.keyboard.press('Escape');
+    await button('編集').click();
+    await button('変更を反映').click();
+    await expect(browser.locator('dialog')).toHaveCount(0);
+    expect(events.splice(0).sort()).toEqual([
+      'trial_edit_started',
+      'trial_entry_click',
+      'trial_started',
+    ]);
     await button('編集').click();
     await browser.locator('#question-text').fill(text);
     await button('変更を反映').click();
@@ -393,9 +456,13 @@ signedInTest(
     // OAuth往復だけをローカルのテストアカウントで代替する。
     await browser.locator('.trial-start').click();
     await expect(screen.getByRole('heading', 'OAuth fixture')).toBeVisible();
+    expect(events.filter((event) => event !== 'trial_started').sort()).toEqual([
+      'trial_edit_applied',
+      'trial_login_click:applied',
+    ]);
     await browser.setCookies(cookies);
     resumeAccount();
-    await app.open('/#questions/' + fixture.projectId);
+    await app.open('/?trial=1#questions/' + fixture.projectId);
     await expect(browser.locator('.breadcrumb-project')).toContainText(fixture.projectName);
     await expect(browser.locator('.trial-banner')).toHaveCount(0);
     await expect(browser.locator('.app-shell')).not.toContainText('private-trial');

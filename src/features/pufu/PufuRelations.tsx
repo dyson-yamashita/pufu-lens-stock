@@ -111,6 +111,7 @@ export default function PufuRelations({
           value={questions}
           onChange={(value) => {
             setQuestions(value);
+            trial?.metrics.editStarted();
             setSaved(false);
           }}
           disabled={busy || blocked || reloadPending}
@@ -123,6 +124,7 @@ export default function PufuRelations({
           value={stocks}
           onChange={(value) => {
             setStocks(value);
+            trial?.metrics.editStarted();
             setSaved(false);
           }}
           disabled={busy || blocked || reloadPending}
