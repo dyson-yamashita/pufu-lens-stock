@@ -8,10 +8,13 @@ import { legalPagesPlugin } from './scripts/legal-pages-plugin';
 import { socialImagePath } from './scripts/social-image';
 import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
-import { pdfWorker, stockWorker } from './cloudflare.config';
+import { pdfWorker, stockWorker, trialWorker } from './cloudflare.config';
 
 export default defineConfig(({ command, mode, isPreview }) => ({
   define: {
+    'import.meta.env.PUFU_TRIAL_METRICS': JSON.stringify(
+      String(mode === 'e2e' || (mode === 'prod' && process.env.TRIAL_METRICS_ENABLED === 'true')),
+    ),
     __PUFU_SOCIAL_IMAGE_PATH__: JSON.stringify(socialImagePath),
     'import.meta.env.PUFU_VITE_DEV_SERVER': JSON.stringify(String(command === 'serve')),
   },
@@ -23,7 +26,10 @@ export default defineConfig(({ command, mode, isPreview }) => ({
     pdfCmapsPlugin(),
     legalPagesPlugin(),
     cloudflare({
-      auxiliaryWorkers: [{ config: pdfWorker }],
+      auxiliaryWorkers: [
+        { config: pdfWorker },
+        ...(mode === 'prod' ? [{ config: trialWorker(process.env) }] : []),
+      ],
       // The application maintains its Env interface and pins Workers runtime types.
       types: { generate: false },
       remoteBindings: mode !== 'e2e',

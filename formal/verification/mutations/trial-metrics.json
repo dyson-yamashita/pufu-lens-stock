@@ -1,0 +1,29 @@
+{
+  "module": "Verification.TrialMetrics",
+  "mutations": [
+    {
+      "name": "B22-user",
+      "old": "enabled && anonymous && first",
+      "new": "enabled && first",
+      "theorem": "signed_in"
+    },
+    {
+      "name": "B22-origin",
+      "old": "r.exactUrl && r.sameOriginMetadata",
+      "new": "r.exactUrl",
+      "theorem": "rejected"
+    },
+    {
+      "name": "B22-accumulate",
+      "old": "then s.counts d k + 1 else s.counts d k }",
+      "new": "then 1 else s.counts d k }",
+      "theorem": "counted"
+    },
+    {
+      "name": "B22-retention",
+      "old": "if d < today - 89 then",
+      "new": "if d < today - 90 then",
+      "theorem": "expired"
+    }
+  ]
+}

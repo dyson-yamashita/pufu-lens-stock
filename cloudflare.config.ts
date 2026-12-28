@@ -1,3 +1,4 @@
+import { trialMetricsPath } from './shared/trial-metrics.ts';
 import {
   bindings,
   defineConfig,
@@ -186,3 +187,33 @@ export function stockWorker(
 }
 
 export default defineConfig(({ mode }) => ({ worker: stockWorker(mode, process.env) }));
+
+// A route in front of the app's Custom Domain. Never proxy to the instrumented app.
+export function trialWorker(env: NodeJS.ProcessEnv) {
+  const origin = productionAppUrl(env.APP_URL);
+  return defineWorker({
+    name: 'pufu-lens-trial-metrics',
+    entrypoint: 'server/trial-metrics.ts',
+    compatibilityDate,
+    workersDev: false,
+    previewUrls: false,
+    unsafe: { metadata: { keep_bindings: [] } },
+    observability: {
+      enabled: false,
+      redactQueryString: true,
+      logs: { enabled: false, invocationLogs: false, persist: false },
+      traces: { enabled: false, persist: false },
+      issues: { enabled: false },
+    },
+    triggers: [
+      triggers.fetch({ pattern: origin + trialMetricsPath + '*' }),
+      triggers.scheduled({ schedule: '10 15 * * *' }),
+    ],
+    env: {
+      APP_URL: bindings.text(origin),
+      ENABLED: bindings.text(String(env.TRIAL_METRICS_ENABLED === 'true')),
+      DB: bindings.d1({ id: productionResourceIds(env).databaseId }),
+      LIMITER: bindings.rateLimit({ namespace: '1002', simple: { limit: 60, period: 60 } }),
+    },
+  });
+}

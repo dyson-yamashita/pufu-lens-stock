@@ -9,7 +9,7 @@ const build = await productionBuild();
 const output = await mkdtemp(join(tmpdir(), 'pufu-release-'));
 try {
   await stageRelease(output, build, activeRelease(build.main.config.name));
-  for (const worker of [build.pdf, build.main]) {
+  for (const worker of [build.pdf, build.metrics, build.main]) {
     execFileSync(
       process.execPath,
       [cfBin, 'deploy', '--prebuilt', '--worker', worker.config.name],

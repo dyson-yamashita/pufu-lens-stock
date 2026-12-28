@@ -102,6 +102,7 @@ export default function PufuEditor({
     setError('');
     setNotice('');
     setEditing(true);
+    trial?.metrics.editStarted();
   }
   function importScore(score: PufuScore) {
     if (hasChanges() && !window.confirm(t('pufu.import_replace_confirm'))) return;

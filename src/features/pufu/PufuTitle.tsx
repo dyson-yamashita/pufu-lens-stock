@@ -118,6 +118,7 @@ export default function PufuTitle({
           setTitle(pufu.title ?? '');
           setError('');
           setEditing(true);
+          trial?.metrics.editStarted();
         }}
       >
         <Pencil size={18} aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { act, createElement, useLayoutEffect } from 'react';
+import { StrictMode, act, createElement, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -57,4 +57,55 @@ it('B20 試用側の分岐を忘れた子でも初回描画前からAPI送信と
   await expect(send('/api/v1/comments', { body: 'private-trial' })).rejects.toMatchObject(blocked);
   expect(fetch).not.toHaveBeenCalled();
   expect(events).not.toHaveBeenCalled();
+});
+
+it('StrictMode・再描画・リセット・連打でも試用の初回フラグを共有する', async () => {
+  const { window, document } = parseHTML('<div id="root"></div>');
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('document', document);
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  Object.assign(window, { history: { replaceState() {} }, scrollTo() {} });
+  vi.stubEnv('PUFU_TRIAL_METRICS', 'true');
+  const fetch = vi.fn(
+    async (_path: string, _options: RequestInit) => new Response(null, { status: 204 }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  const root = createRoot(document.getElementById('root')!);
+  let current!: NonNullable<ReturnType<typeof useTrial>>;
+  function TrialScreen() {
+    const trial = useTrial()!;
+    useLayoutEffect(() => {
+      current = trial;
+      trial.metrics.started();
+    });
+    return null;
+  }
+  const render = () =>
+    act(async () =>
+      root.render(
+        createElement(
+          StrictMode,
+          null,
+          createElement(TrialProvider, { children: createElement(TrialScreen) }),
+        ),
+      ),
+    );
+  try {
+    await render();
+    current.updateStock('memo', { is_favorite: 1 });
+    await render();
+    await act(async () => current.reset());
+    expect(current.stock('memo').stock.is_favorite).toBe(0);
+    current.metrics.login();
+    current.metrics.login();
+    expect(fetch.mock.calls.map(([, options]) => options.body)).toEqual([
+      'trial_started',
+      'trial_edit_started',
+      'trial_edit_applied',
+      'trial_login_click:applied',
+    ]);
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllEnvs();
+  }
 });
