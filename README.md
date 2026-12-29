@@ -1,5 +1,7 @@
 # Pufu Lens
 
+[English](README.en.md) · [変更履歴](CHANGELOG.md) · [リリース手順](docs/RELEASING.md)
+
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-087EA4?logo=react&logoColor=white)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-5851DB?logo=vite&logoColor=white)](https://vite.dev/)
@@ -48,7 +50,7 @@ pnpm run dev
 | iPhone・MCP・Xとの連携           | [iOSショートカット](docs/SPEC.md#iosショートカット) / [MCP](docs/SPEC.md#mcp連携chatgptなど) / [X](docs/SPEC.md#x連携) |
 | Codex CLI・Claude Code向けスキル | [配布スキル一覧](skills/README.md)                                                                                     |
 | 開発環境・認証・AI設定           | [ローカル開発](docs/SPEC.md#ローカル開発)                                                                              |
-| 本番環境の構築・デプロイ         | [本番設定](docs/SPEC.md#cloudflareの本番設定)                                                                          |
+| 本番環境の構築・デプロイ         | [初回構築](docs/SELF_HOSTING.md) / [既存環境の更新](docs/SPEC.md#cloudflareの本番設定)                                 |
 | 開発・検証・E2E                  | [開発と検証](docs/SPEC.md#開発と検証) / [ブラウザーE2E](packages/e2e/README.md)                                        |
 | Quintでの反例探索                | [モデル検査とVitestでの再生](docs/QUINT.md)                                                                            |
 | 境界処理の形式検証               | [適用条件・検証対象・優先順位](docs/FORMAL_VERIFICATION.md) / [共通基盤・実行方法](formal/README.md)                   |
@@ -59,6 +61,8 @@ pnpm run dev
 
 ## ライセンス・商標
 
-独自ソースコードのライセンスは [BSD-3-Clause](LICENSE) です。第三者コードは各提供元のライセンスに従います：[Pufu editor（BSD-3-Clause）](public/licenses/pufu-editor.txt)、[Superpowers（MIT）](.agents/SUPERPOWERS-LICENSE)、[Miniflareパッチ（MIT）](patches/LICENSE-MIT)、[MCP Apps SDK](public/licenses/mcp-apps.txt)。
+独自ソースコードと配布スキルは [BSD-3-Clause](LICENSE) です。[第三者ライセンスとソースの入手先](licenses/README.md)も確認してください。Webビルドには `/licenses/THIRD_PARTY_NOTICES.txt` を自動生成します。
+
+プフィ、ロゴ、紹介画像は、改変版を含むアプリに同梱して利用・再配布できます。素材単体での利用・再配布や、公式と誤認させる利用には事前に別途許可が必要です。[対象ファイルとブランド素材の利用条件](public/licenses/BRAND.txt)をご確認ください。
 
 「プ譜」は株式会社ゴトーラボの登録商標です。

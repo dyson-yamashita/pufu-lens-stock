@@ -113,7 +113,7 @@ export function stockWorker(
     workersDev: false,
     previewUrls: false,
     ...(production && {
-      domains: ['pufu-lens.dev'],
+      domains: [new URL(variables.APP_URL).hostname],
       triggers: ['* * * * *', '5 15 * * *'].map((schedule) => triggers.scheduled({ schedule })),
       // Preserve dashboard variables and existing secrets without requiring optional secrets.
       unsafe: { metadata: { keep_bindings: ['plain_text', 'json', 'secret_text', 'secret_key'] } },

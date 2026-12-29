@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stockWorker } from '../cloudflare.config';
+import { stockWorker, trialWorker } from '../cloudflare.config';
 import {
   productionAppUrl,
   productionResourceIds,
@@ -17,6 +17,30 @@ describe('任意の検索インデックス名', () => {
 });
 
 describe('本番の workers.dev 公開', () => {
+  const env = {
+    APP_URL: 'https://Lens.Example.org/',
+    D1_DATABASE_ID: '11111111-1111-4111-8111-111111111111',
+    OAUTH_KV_ID: '11111111111111111111111111111111',
+  };
+
+  it('独自ドメインと本体・計測のオリジンを一致させ、開発時にはドメインを付けない', () => {
+    expect(stockWorker('prod', env)).toMatchObject({
+      domains: ['lens.example.org'],
+      env: { APP_URL: { value: 'https://lens.example.org' } },
+    });
+    expect(trialWorker(env).triggers).toContainEqual(
+      expect.objectContaining({ pattern: 'https://lens.example.org/api/trial-metrics*' }),
+    );
+    expect(stockWorker('development', env)).not.toHaveProperty('domains');
+  });
+
+  it.each(['https://*.example.org', 'https://127.0.0.1', 'https://[::1]'])(
+    'カスタムドメインに使えないホストを拒否する %s',
+    (APP_URL) => {
+      expect(() => stockWorker('prod', { ...env, APP_URL })).toThrow('APP_URL');
+    },
+  );
+
   it('本番の本体は既存のカスタムドメインでのみ公開する', () => {
     const worker = stockWorker('prod', {
       APP_URL: 'https://pufu-lens.dev/',
