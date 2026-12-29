@@ -8,7 +8,7 @@ Pufu Lens helps you turn reading notes into a project plan. Save articles and no
 
 ## Run locally
 
-Use **Node.js 24.22.0 or newer within 24.x** (recommended) or **26.12.0 or newer within 26.x**, with **pnpm 11.28.6**. If using Corepack, run `corepack enable` once.
+Use **Node.js 24.22.0 or newer within 24.x** (recommended) or **26.15.1 or newer within 26.x**, with **pnpm 11.28.6**. If using Corepack, run `corepack enable` once.
 
 ```sh
 git clone https://github.com/dyson-yamashita/pufu-lens-stock.git

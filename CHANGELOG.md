@@ -15,3 +15,8 @@
 
 - 本体Workerのカスタムドメインに `APP_URL` のホスト名を使います。更新前に対象ゾーンとホスト名を確認してください。公式環境と同じURLを使い続ける場合、設定変更は不要です。
   The main Worker now uses the hostname in `APP_URL`. Verify the target zone and hostname before deploying. Existing installations using the official origin need no configuration change.
+
+### Security
+
+- [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability) の修正を含む Node.js 26.15.1 を、ローカル開発で使う26系の最低版にしました。24系の最低版は24.22.0のままです。
+  Local development on Node.js 26 requires 26.15.1 or later to address CVE-2026-143945. The minimum for Node.js 24 remains 24.22.0.
