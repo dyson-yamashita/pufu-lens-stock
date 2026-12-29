@@ -32,6 +32,9 @@ it('ブラウザー配布物にライセンス全文とWASMの対応ソースを
     expect(notice.source).toContain(readFileSync(`node_modules/${name}/LICENSE`, 'utf8').trim());
   }
   expect(notice.source).toContain('Mozilla Public License Version 2.0');
+  expect(notice.source).toContain('tiny-skia 0.10.0');
+  expect(notice.source).toContain('Copyright (c) 2020 Yevhenii Reizner All rights reserved.');
+  expect(notice.source).toContain('Copyright (c) HarfBuzz developers');
   expect(notice.source).toContain('resvg-js/tree/9ca058462ac529120c8cc84ddcd6fef644cc5406');
   expect(result.output.map((item) => item.fileName)).not.toContain(licenseFile);
 });

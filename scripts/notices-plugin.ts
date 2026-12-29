@@ -35,6 +35,7 @@ function notice({ name, version, text }: Entry) {
       'The unmodified WASM and JavaScript are available in source form under MPL-2.0.',
       'Source: https://github.com/thx/resvg-js/tree/9ca058462ac529120c8cc84ddcd6fef644cc5406',
       read('licenses/MPL-2.0.txt'),
+      read('licenses/resvg-wasm-2.6.2.txt'),
     ].join('\n');
   }
   if (key === 'use-composed-ref@1.4.0') text = read('licenses/use-composed-ref.txt');

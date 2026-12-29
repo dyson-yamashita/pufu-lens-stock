@@ -8,7 +8,7 @@
 
 - [Pufu editor](../public/licenses/pufu-editor.txt) と [MCP Apps SDK](../public/licenses/mcp-apps.txt) は個別の表示も維持します。
 - Noto Sans CJK JP は [SIL OFL 1.1](../public/fonts/OFL.txt) です。[加工内容](../public/fonts/README.md)を参照してください。
-- [resvg-js 2.6.2 のソース](https://github.com/thx/resvg-js/tree/9ca058462ac529120c8cc84ddcd6fef644cc5406)（[MPL-2.0](MPL-2.0.txt)）に対応する `@resvg/resvg-wasm` のWASMをそのまま配布します。
+- [resvg-js 2.6.2 のソース](https://github.com/thx/resvg-js/tree/9ca058462ac529120c8cc84ddcd6fef644cc5406)（[MPL-2.0](MPL-2.0.txt)）に対応する `@resvg/resvg-wasm` のWASMをそのまま配布します。[Rust依存の許諾文](resvg-wasm-2.6.2.txt)には配布バイナリのSHA-256と、埋め込まれたソースパスから確認した版を記載しています。上流のリリースにCargo.lockは含まれないため、依存宣言から補った参考版は分けて掲載しています。
 - [use-composed-ref 1.4.0](https://github.com/Andarist/use-composed-ref/tree/ea2c9d969f2f90a349f4c99338b806423824cea2) はパッケージにMIT指定のみがあり、[標準の許諾文](use-composed-ref.txt)を補っています。
 - [アイコンの出典と許諾文](icons.txt)はLucideのFeather由来部分と、エディターがreact-icons経由で使う4セット分です。
 

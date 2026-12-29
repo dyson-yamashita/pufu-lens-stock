@@ -52,7 +52,7 @@ pnpm exec cf deploy --prebuilt --worker pufu-lens-trial-metrics --dry-run
 pnpm exec cf deploy --prebuilt --worker pufu-lens-stock --dry-run
 ```
 
-出力のドメイン、アカウント、DB・KVの接続先を確認してください。次の2コマンドは実際のDBを更新し、PDF・計測・本体の順で公開します。エラー時は次に進まず、失敗原因を確認します。配備に失敗してもDBの変更は残ります。
+ドライランの `APP_URL` とDB・KVのIDを照合します。アカウントはダッシュボードと `CLOUDFLARE_ACCOUNT_ID` で確認します。`.cloudflare/output/v1/workers/` の下にある `default/worker.config.json` の `domains` と `pufu-lens-trial-metrics/worker.config.json` の `triggers` が自分のホストを指すことを確認してください。次の2コマンドは実際のDBを更新し、PDF・計測・本体の順で公開します。エラー時は次に進まず、失敗原因を確認します。配備に失敗してもDBの変更は残ります。
 
 ```sh
 pnpm run db:migrate:production && pnpm run deploy:workers
@@ -71,5 +71,5 @@ Use the [local demo](../README.en.md#run-locally) to try the app without a Cloud
 3. Use the Node.js and pnpm versions in the README. Run the shell block in step 1 above from the repository root, substituting your Cloudflare account ID. Record the D1 UUID and KV namespace ID. Keep both buckets private.
 4. In **Workers & Pages**, create a new Worker named `pufu-lens-stock` with the maintenance code in step 2. Deploy a single version at 100% traffic. Disable workers.dev and preview URLs. Under **Settings → Domains & Routes → Add → Custom Domain**, attach your hostname and wait for HTTPS to return 503. This supplies the proxied hostname required by the metrics route and the active version required by asset retention. Never replace a running installation with this placeholder.
 5. Create a Google OAuth web client for your own origin with redirect URI `https://YOUR_HOST/api/auth/google/callback`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as encrypted secrets under **Settings → Variables and Secrets** on the main Worker only. Deploy the settings.
-6. Run the build and three dry runs in step 3 above with your own HTTPS origin, D1 UUID and 32-character KV ID. Confirm the destination account, domain and bindings before running the migration and deployment commands. The real commands change D1 and publish the PDF, metrics and main Workers in that order. Stop on errors. A failed deployment does not undo migrations.
+6. Run the build and three dry runs in step 3 above with your own HTTPS origin, D1 UUID and 32-character KV ID. Match `CLOUDFLARE_ACCOUNT_ID` against the dashboard and check the dry-run origin, DB and KV IDs. Under `.cloudflare/output/v1/workers/`, check `domains` in `default/worker.config.json` and `triggers` in `pufu-lens-trial-metrics/worker.config.json` before migrating or deploying. The real commands change D1 and publish the PDF, metrics and main Workers in that order. Stop on errors. A failed deployment does not undo migrations.
 7. Check the homepage, `demo: false` at `/api/config`, signed-out rejection on private endpoints, Google login, saving a note and `/licenses/THIRD_PARTY_NOTICES.txt`. With metrics disabled the dedicated route should return 404 for `/api/trial-metrics`. For updates repeat only step 3 of the Japanese guide, preserving any optional search and metrics settings. The upstream deployment workflow does not deploy forks.
