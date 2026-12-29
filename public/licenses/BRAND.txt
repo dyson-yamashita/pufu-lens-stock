@@ -1,0 +1,28 @@
+Pufu Lens ブランド素材の利用条件 / Brand asset terms
+
+対象素材 / Covered files
+- public/pufi-feedback.png
+- src/features/auth/pufi-card.webp
+- public/pufu-lens-brand.webp
+- public/pufu-lens-logo.jpg
+- public/pufu-lens-wordmark.svg
+- public/pufu-lens-wordmark-dark.svg
+- docs/screenshots/readme-pufu-lens.png
+
+上記のプフィ、ロゴ、ワードマーク、紹介画像には、この利用条件が適用されます。
+Pufu Lens アプリ（改変版を含む）の一部として、ソースコードやビルド成果物への
+同梱、アプリの運用・表示、再配布を許可します。リポジトリに同梱する紹介文書も
+含みます。素材単体での利用・再配布や、公式のサービス・配布物・公認版と誤認
+させる利用には、事前に別途許可が必要です。コードには BSD-3-Clause が適用されます。
+「プ譜」は株式会社ゴトーラボの登録商標です。第三者の商標の使用許諾は含みません。
+
+These terms apply to the Pufi illustrations, logos, wordmarks and promotional
+image listed above. You may use, display and redistribute them as part of
+the Pufu Lens application, including modified versions, self-hosted instances,
+source distributions, builds and the accompanying repository documentation.
+Standalone use or redistribution of the assets and any use that could imply
+an official service, distribution or endorsement require separate prior
+permission. The code is licensed under BSD-3-Clause. 「プ譜」 is a registered
+trademark of 株式会社ゴトーラボ. This grant covers no third-party trademarks.
+
+許可の問い合わせ / Permission requests: pufu-lens@haluworks.com

@@ -4,6 +4,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import prefixSelector from 'postcss-prefix-selector';
 import { pufuViewerPlugin } from './scripts/pufu-viewer-plugin';
 import { pdfCmapsPlugin } from './scripts/pdf-cmaps-plugin';
+import { licenseFile, noticesPlugin } from './scripts/notices-plugin';
 import { legalPagesPlugin } from './scripts/legal-pages-plugin';
 import { socialImagePath } from './scripts/social-image';
 import { existsSync, readFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { parseEnv } from 'node:util';
 import { pdfWorker, stockWorker, trialWorker } from './cloudflare.config';
 
 export default defineConfig(({ command, mode, isPreview }) => ({
+  environments: { client: { build: { license: { fileName: licenseFile } } } },
   define: {
     'import.meta.env.PUFU_TRIAL_METRICS': JSON.stringify(
       String(mode === 'e2e' || (mode === 'prod' && process.env.TRIAL_METRICS_ENABLED === 'true')),
@@ -22,6 +24,7 @@ export default defineConfig(({ command, mode, isPreview }) => ({
   envDir: mode === 'e2e' || mode === 'prod' ? false : undefined,
   plugins: [
     react(),
+    noticesPlugin(),
     pufuViewerPlugin(),
     pdfCmapsPlugin(),
     legalPagesPlugin(),

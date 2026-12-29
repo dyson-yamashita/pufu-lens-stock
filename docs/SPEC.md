@@ -782,10 +782,10 @@ Google Cloud Consoleでは「承認済みのリダイレクトURI」に上記の
 
 ## Cloudflareの本番設定
 
-本番URLはビルド時の環境変数 `APP_URL` で指定します。以下は本体Worker・PDF専用Worker・試用計測Workerを更新する手順です。
+新しいアカウントでは[初回構築手順](SELF_HOSTING.md)で配信中の初版と認証情報を準備します。本番URLはビルド時の環境変数 `APP_URL` で指定します。以下は本体Worker・PDF専用Worker・試用計測Workerを更新する手順です。
 
 1. `pnpm exec cf auth login` でCloudflareアカウントにログインします。配備先の `stock-db`、OAuth用KV、`pufu-lens-stock-content` と `pufu-lens-memory-history` の非公開バケットを確認します。
-2. [`cloudflare.config.ts`](../cloudflare.config.ts) の本番モード `prod` でカスタムドメインを設定します。現行の本体は `pufu-lens.dev` に接続し、3つのWorkerの `workers.dev` とプレビューURLは無効です。R2は両バケットとも公開アクセスを無効にし、メモリ履歴はWorkerバインディングから参照します。
+2. [`cloudflare.config.ts`](../cloudflare.config.ts) の本番モード `prod` では `APP_URL` のホスト名を本体のカスタムドメインに設定します。IPアドレスやワイルドカードは使用できません。公式環境は `pufu-lens.dev` を使用します。3つのWorkerの `workers.dev` とプレビューURLは無効です。R2は両バケットとも公開アクセスを無効にし、メモリ履歴はWorkerバインディングから参照します。
 3. 本体に既存のWorker Secretsが登録されていることを確認します。配備時に同じWorkerのSecretsを引き継ぎます。
 4. 本番環境の接続先でビルドを検証し、DB・Workerを順番に更新します。
 
@@ -810,7 +810,7 @@ Workers AI、Browser Run、Workflowsの利用量に応じた費用が発生し�
 
 ### GitHub Actionsによる自動デプロイ
 
-[CI](../.github/workflows/ci.yml) は、`main` 向けPRの作成・更新時に検証のみを実行します。[Cloudflare Deploy](../.github/workflows/cloudflare-deploy.yml) は、PRのマージなどで `main` が更新されたとき、または `main` を指定した手動実行で起動し、本番設定でビルドしてから既存の本番環境へデプロイします。PRの更新時はデプロイ用ワークフロー自体が起動しません。元リポジトリ `dyson-yamashita/pufu-lens-stock` の `main` だけがデプロイ対象です。forkのPRや別ブランチからはデプロイしません。main更新時の差分がREADME、通常の文書、または `docs/screenshots/` の説明画像だけの場合、本番デプロイを省略します。前回の失敗からの復旧などで再デプロイする場合は、Actionsから `main` を指定して手動実行できます。
+[CI](../.github/workflows/ci.yml) は、`main` 向けPRの作成・更新時に検証のみを実行します。[Cloudflare Deploy](../.github/workflows/cloudflare-deploy.yml) は、PRのマージなどで `main` が更新されたとき、または `main` を指定した手動実行で起動し、本番設定でビルドしてから既存の本番環境へデプロイします。PRの更新時はデプロイ用ワークフロー自体が起動しません。元リポジトリ `dyson-yamashita/pufu-lens-stock` の `main` だけがデプロイ対象です。forkのPRや別ブランチからはデプロイしません。main更新時の差分が日英のREADME、CHANGELOG、通常の文書、または `docs/screenshots/` の説明画像だけの場合、本番デプロイを省略します。前回の失敗からの復旧などで再デプロイする場合は、Actionsから `main` を指定して手動実行できます。
 
 初期設定として、リポジトリの **Settings → Environments → New environment** で `production` を作成し、Environment secretsに次の2つを登録してください。値をIssue・PR・チャットや設定ファイルに貼り付けないでください。
 

@@ -14,6 +14,8 @@ describe('変更内容によるアプリ検証の選択', () => {
     expect(
       requiresApplicationValidation([
         'README.md',
+        'README.en.md',
+        'CHANGELOG.md',
         'docs/SPEC.md',
         'docs/superpowers/plans/example.md',
         'packages/e2e/README.md',
@@ -111,7 +113,13 @@ describe('CIのGit差分判定', () => {
 describe('変更内容による本番デプロイの選択', () => {
   it('README、通常の文書と説明用スクリーンショットだけなら省略する', () => {
     expect(
-      requiresProductionDeployment(['README.md', 'docs/SPEC.md', 'docs/screenshots/setup.png']),
+      requiresProductionDeployment([
+        'README.md',
+        'README.en.md',
+        'CHANGELOG.md',
+        'docs/SPEC.md',
+        'docs/screenshots/setup.png',
+      ]),
     ).toBe(false);
   });
 

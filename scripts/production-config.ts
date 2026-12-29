@@ -8,6 +8,13 @@ export function productionAppUrl(value: string | undefined): string {
     url.pathname !== '/' ||
     url.search ||
     url.hash ||
+    // Only a concrete DNS name can back the Worker's Custom Domain.
+    url.hostname.length > 253 ||
+    !url.hostname.includes('.') ||
+    url.hostname
+      .split('.')
+      .some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) ||
+    /^\d+(?:\.\d+){3}$/.test(url.hostname) ||
     /(^|\.)(localhost|invalid)\.?$/.test(url.hostname)
   ) {
     throw new Error(
